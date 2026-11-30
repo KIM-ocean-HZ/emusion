@@ -1,0 +1,110 @@
+// Runs whole sessions of the music engine against a stand-in for the Web Audio API, to check that
+// every part of a session (arrive, awaken, settle, end) runs without errors in every scene, with
+// and without gaze, and that the music behaves as designed.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SCENES } from '../js/scenes.js';
+import { timeline, phaseAt, createThing, stepThing, scriptedAttention, MAX_SINGING } from '../js/score.js';
+import { uvToDirection, angleBetween, attentionFor } from '../js/geometry.js';
+
+// ---- a minimal stand-in for AudioContext that records started oscillators ----
+class Param {
+  constructor(v = 0) { this.value = v; }
+  setValueAtTime(v) { this.value = v; return this; }
+  linearRampToValueAtTime(v) { this.value = v; return this; }
+  setTargetAtTime(v) { this.value = v; return this; }
+  cancelScheduledValues() { return this; }
+}
+class Node {
+  constructor(ctx) { this.ctx = ctx; }
+  connect(n) { return n; }
+  disconnect() {}
+}
+class FakeContext {
+  constructor() {
+    this.currentTime = 0;
+    this.sampleRate = 8000;
+    this.state = 'running';
+    this.destination = new Node(this);
+    this.listener = { forwardX: new Param(), forwardY: new Param(), forwardZ: new Param(), upX: new Param(), upY: new Param(), upZ: new Param() };
+    this.started = [];
+  }
+  resume() { return Promise.resolve(); }
+  createGain() { const n = new Node(this); n.gain = new Param(1); return n; }
+  createBiquadFilter() { const n = new Node(this); n.frequency = new Param(); n.Q = new Param(); n.gain = new Param(); return n; }
+  createDynamicsCompressor() { const n = new Node(this); for (const k of ['threshold', 'knee', 'ratio', 'attack', 'release']) n[k] = new Param(); return n; }
+  createConvolver() { return new Node(this); }
+  createChannelSplitter() { return new Node(this); }
+  createPanner() { const n = new Node(this); n.positionX = new Param(); n.positionY = new Param(); n.positionZ = new Param(); return n; }
+  createBuffer(ch, len) { return { sampleRate: this.sampleRate, getChannelData: () => new Float32Array(len) }; }
+  createBufferSource() { const n = new Node(this); n.start = () => {}; n.stop = () => {}; return n; }
+  createOscillator() {
+    const n = new Node(this);
+    n.frequency = new Param();
+    n.start = (t) => { this.started.push({ t, hz: () => n.frequency.value }); };
+    n.stop = () => {};
+    return n;
+  }
+}
+
+globalThis.window = { AudioContext: FakeContext };
+const { MusicEngine } = await import('../js/engine.js');
+
+// Looks at each woken thing in turn for 12 s, then at nothing for 6 s.
+function gazePlan(things, t, tl) {
+  const k = Math.floor(Math.max(0, t - tl.arrive) / 18);
+  const target = things[k % things.length];
+  const looking = (t - tl.arrive) % 18 < 12;
+  return looking ? target.dir : { x: 0, y: -1, z: 0 };
+}
+
+function runSession(scene, { interactive, minutes = 4, seed = 1 }) {
+  const music = new MusicEngine();
+  music.unlock();
+  const ctx = music.ctx;
+  const tl = timeline(minutes * 60);
+  const things = scene.things.map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
+  music.start(scene, things, tl, { seed });
+  clearInterval(music.timer); // drive the clock by hand instead
+  const dt = 0.05;
+  const sang = new Set();
+  let maxSinging = 0;
+  for (let now = 0; now < tl.total + 2; now += dt) {
+    ctx.currentTime = now;
+    const t = music.sessionTime();
+    const phase = phaseAt(t, tl);
+    const gaze = gazePlan(things, t, tl);
+    const att = interactive
+      ? Object.fromEntries(things.map((th) => [th.id, attentionFor(angleBetween(gaze, th.dir), th.def.r)]))
+      : scriptedAttention(things, t, tl);
+    let singing = things.filter((th) => th.state === 'singing').length;
+    for (const th of things) {
+      const a = stepThing(th, { dt, t, attention: att[th.id], phase, canSing: singing < MAX_SINGING });
+      if (a === 'sing') { singing++; sang.add(th.id); }
+      if (a === 'rest') singing--;
+      if (a) music.onAction(th, a);
+    }
+    music.attend(Object.fromEntries(things.map((th) => [th.id, th.att])));
+    maxSinging = Math.max(maxSinging, singing);
+    if (Math.round(now * 20) % 20 === 0) music.event(scene.events[0].kind, 0.7, scene.events[0].thing);
+    if (scene.ladder) music.setLadder(Math.floor(t / 60));
+    music.setBrightness(0.5);
+    music.pump(); // as its timer would
+  }
+  music.stop();
+  return { ctx, things, sang, maxSinging, counts: music.counts, tl };
+}
+
+for (const scene of SCENES) {
+  for (const interactive of [true, false]) {
+    test(`${scene.id}, ${interactive ? 'with' : 'without'} gaze: a whole session runs and every thing gets to sing`, () => {
+      const r = runSession(scene, { interactive });
+      assert.equal(r.sang.size, scene.things.length, `sang: ${[...r.sang].join(', ')}`);
+      assert.ok(r.maxSinging <= MAX_SINGING);
+      assert.ok(r.ctx.started.length > 500, `${r.ctx.started.length} oscillators started`);
+      const late = r.ctx.started.filter((o) => o.t > r.tl.total + 0.2);
+      assert.equal(late.length, 0, 'nothing is scheduled after the end');
+      for (const th of r.things) assert.notEqual(th.state, 'singing', `${th.id} stopped singing by the end`);
+    });
+  }
+}

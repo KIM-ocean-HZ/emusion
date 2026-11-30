@@ -1,0 +1,8 @@
+# Stand-in videos and stills from YouTube: internal demonstration only, never committed.
+assets/video/*
+assets/posters/*
+!assets/video/README.md
+!assets/posters/README.md
+.source/
+.cert/
+.sample-source/

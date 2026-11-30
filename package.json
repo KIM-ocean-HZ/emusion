@@ -1,0 +1,10 @@
+{
+  "name": "video-room",
+  "private": true,
+  "type": "module",
+  "description": "360° video with music that follows the scene and the gaze",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

@@ -1,0 +1,1233 @@
+{
+ "generated": "2026-11-30",
+ "sources": {
+  "vsco": {
+   "repo": "sgossner/VSCO-2-CE",
+   "name": "VSCO 2 Community Edition"
+  },
+  "vcsl": {
+   "repo": "sgossner/VCSL",
+   "name": "Versilian Community Sample Library"
+  }
+ },
+ "instruments": {
+  "harp": {
+   "source": "VSCO 2 Community Edition",
+   "licence": "CC0 1.0",
+   "folder": "Strings/Harp",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 38,
+     "file": "harp/D2.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 41,
+     "file": "harp/F2.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 45,
+     "file": "harp/A2.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 48,
+     "file": "harp/C3.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 52,
+     "file": "harp/E3.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 55,
+     "file": "harp/G3.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 76,
+     "file": "harp/E5.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 79,
+     "file": "harp/G5.m4a",
+     "duration": 5.93
+    },
+    {
+     "midi": 83,
+     "file": "harp/B5.m4a",
+     "duration": 4.39
+    },
+    {
+     "midi": 86,
+     "file": "harp/D6.m4a",
+     "duration": 3.88
+    },
+    {
+     "midi": 89,
+     "file": "harp/F6.m4a",
+     "duration": 2.33
+    },
+    {
+     "midi": 93,
+     "file": "harp/A6.m4a",
+     "duration": 3.58
+    }
+   ]
+  },
+  "cello": {
+   "source": "VSCO 2 Community Edition",
+   "licence": "CC0 1.0",
+   "folder": "Strings/Cello Section/susvib",
+   "sustain": true,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 38,
+     "file": "cello/D2.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 41,
+     "file": "cello/F2.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 45,
+     "file": "cello/A2.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 48,
+     "file": "cello/C3.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 52,
+     "file": "cello/E3.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 55,
+     "file": "cello/G3.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 59,
+     "file": "cello/B3.m4a",
+     "duration": 6.34
+    },
+    {
+     "midi": 62,
+     "file": "cello/D4.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 65,
+     "file": "cello/F4.m4a",
+     "duration": 7
+    }
+   ]
+  },
+  "violas": {
+   "source": "VSCO 2 Community Edition",
+   "licence": "CC0 1.0",
+   "folder": "Strings/Viola Section/susvib",
+   "sustain": true,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 50,
+     "file": "violas/D3.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 53,
+     "file": "violas/F3.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 57,
+     "file": "violas/A3.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 60,
+     "file": "violas/C4.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 64,
+     "file": "violas/E4.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 67,
+     "file": "violas/G4.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 71,
+     "file": "violas/B4.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 74,
+     "file": "violas/D5.m4a",
+     "duration": 7
+    }
+   ]
+  },
+  "violins": {
+   "source": "VSCO 2 Community Edition",
+   "licence": "CC0 1.0",
+   "folder": "Strings/Violin Section/susVib",
+   "sustain": true,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 57,
+     "file": "violins/A3.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 60,
+     "file": "violins/C4.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 64,
+     "file": "violins/E4.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 67,
+     "file": "violins/G4.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 71,
+     "file": "violins/B4.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 74,
+     "file": "violins/D5.m4a",
+     "duration": 7
+    }
+   ]
+  },
+  "cello-pizz": {
+   "source": "VSCO 2 Community Edition",
+   "licence": "CC0 1.0",
+   "folder": "Strings/Cello Section/pizzT",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 38,
+     "file": "cello-pizz/D2.m4a",
+     "duration": 2.5
+    },
+    {
+     "midi": 41,
+     "file": "cello-pizz/F2.m4a",
+     "duration": 2.5
+    },
+    {
+     "midi": 45,
+     "file": "cello-pizz/A2.m4a",
+     "duration": 2.5
+    },
+    {
+     "midi": 48,
+     "file": "cello-pizz/C3.m4a",
+     "duration": 2.5
+    },
+    {
+     "midi": 52,
+     "file": "cello-pizz/E3.m4a",
+     "duration": 1.93
+    },
+    {
+     "midi": 55,
+     "file": "cello-pizz/G3.m4a",
+     "duration": 2.5
+    },
+    {
+     "midi": 59,
+     "file": "cello-pizz/B3.m4a",
+     "duration": 2.41
+    },
+    {
+     "midi": 62,
+     "file": "cello-pizz/D4.m4a",
+     "duration": 0.93
+    },
+    {
+     "midi": 65,
+     "file": "cello-pizz/F4.m4a",
+     "duration": 0.87
+    }
+   ]
+  },
+  "horn": {
+   "source": "VSCO 2 Community Edition",
+   "licence": "CC0 1.0",
+   "folder": "Brass/F Horn/sus",
+   "sustain": true,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 38,
+     "file": "horn/D2.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 41,
+     "file": "horn/F2.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 45,
+     "file": "horn/A2.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 48,
+     "file": "horn/C3.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 62,
+     "file": "horn/D4.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 65,
+     "file": "horn/F4.m4a",
+     "duration": 6
+    }
+   ]
+  },
+  "flute": {
+   "source": "VSCO 2 Community Edition",
+   "licence": "CC0 1.0",
+   "folder": "Woodwinds/Flute/susvib",
+   "sustain": true,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 60,
+     "file": "flute/C4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 64,
+     "file": "flute/E4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 69,
+     "file": "flute/A4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 72,
+     "file": "flute/C5.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 76,
+     "file": "flute/E5.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 81,
+     "file": "flute/A5.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 84,
+     "file": "flute/C6.m4a",
+     "duration": 4.71
+    }
+   ]
+  },
+  "clarinet": {
+   "source": "VSCO 2 Community Edition",
+   "licence": "CC0 1.0",
+   "folder": "Woodwinds/Clarinet/susLong",
+   "sustain": true,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 50,
+     "file": "clarinet/D3.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 53,
+     "file": "clarinet/F3.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 58,
+     "file": "clarinet/As3.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 62,
+     "file": "clarinet/D4.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 65,
+     "file": "clarinet/F4.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 70,
+     "file": "clarinet/As4.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 74,
+     "file": "clarinet/D5.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 78,
+     "file": "clarinet/Fs5.m4a",
+     "duration": 5.79
+    }
+   ]
+  },
+  "glock": {
+   "source": "VSCO 2 Community Edition",
+   "licence": "CC0 1.0",
+   "folder": "Percussion/Glock",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 67,
+     "file": "glock/G4.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 72,
+     "file": "glock/C5.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 79,
+     "file": "glock/G5.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 84,
+     "file": "glock/C6.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 91,
+     "file": "glock/G6.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 96,
+     "file": "glock/C7.m4a",
+     "duration": 2.78
+    }
+   ]
+  },
+  "folk-harp": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Chordophones/Composite Chordophones/Folk Harp",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 36,
+     "file": "folk-harp/C2.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 40,
+     "file": "folk-harp/E2.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 44,
+     "file": "folk-harp/Gs2.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 48,
+     "file": "folk-harp/C3.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 52,
+     "file": "folk-harp/E3.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 56,
+     "file": "folk-harp/Gs3.m4a",
+     "duration": 4.07
+    },
+    {
+     "midi": 60,
+     "file": "folk-harp/C4.m4a",
+     "duration": 4.39
+    },
+    {
+     "midi": 64,
+     "file": "folk-harp/E4.m4a",
+     "duration": 4.1
+    },
+    {
+     "midi": 68,
+     "file": "folk-harp/Gs4.m4a",
+     "duration": 1.98
+    },
+    {
+     "midi": 72,
+     "file": "folk-harp/C5.m4a",
+     "duration": 2.08
+    },
+    {
+     "midi": 76,
+     "file": "folk-harp/E5.m4a",
+     "duration": 1.61
+    },
+    {
+     "midi": 80,
+     "file": "folk-harp/Gs5.m4a",
+     "duration": 1.26
+    }
+   ]
+  },
+  "strumstick": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Chordophones/Composite Chordophones/Strumstick/Finger",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 38,
+     "file": "strumstick/D2.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 42,
+     "file": "strumstick/Fs2.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 45,
+     "file": "strumstick/A2.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 49,
+     "file": "strumstick/Cs3.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 52,
+     "file": "strumstick/E3.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 55,
+     "file": "strumstick/G3.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 59,
+     "file": "strumstick/B3.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 62,
+     "file": "strumstick/D4.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 66,
+     "file": "strumstick/Fs4.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 69,
+     "file": "strumstick/A4.m4a",
+     "duration": 1.28
+    }
+   ]
+  },
+  "kalimba": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Idiophones/Plucked Idiophones/Kalimba, Tanzania",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 37,
+     "file": "kalimba/Cs2.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 43,
+     "file": "kalimba/G2.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 46,
+     "file": "kalimba/As2.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 49,
+     "file": "kalimba/Cs3.m4a",
+     "duration": 3.13
+    },
+    {
+     "midi": 53,
+     "file": "kalimba/F3.m4a",
+     "duration": 3.12
+    },
+    {
+     "midi": 58,
+     "file": "kalimba/As3.m4a",
+     "duration": 2.24
+    },
+    {
+     "midi": 65,
+     "file": "kalimba/F4.m4a",
+     "duration": 1.57
+    },
+    {
+     "midi": 70,
+     "file": "kalimba/As4.m4a",
+     "duration": 1.29
+    },
+    {
+     "midi": 73,
+     "file": "kalimba/Cs5.m4a",
+     "duration": 1.87
+    },
+    {
+     "midi": 76,
+     "file": "kalimba/E5.m4a",
+     "duration": 1.99
+    },
+    {
+     "midi": 80,
+     "file": "kalimba/Gs5.m4a",
+     "duration": 1.59
+    },
+    {
+     "midi": 85,
+     "file": "kalimba/Cs6.m4a",
+     "duration": 1.79
+    }
+   ]
+  },
+  "mbira": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Idiophones/Plucked Idiophones/Kalimba, Kenya",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 47,
+     "file": "mbira/B2.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 51,
+     "file": "mbira/Ds3.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 54,
+     "file": "mbira/Fs3.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 59,
+     "file": "mbira/B3.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 63,
+     "file": "mbira/Ds4.m4a",
+     "duration": 3.01
+    },
+    {
+     "midi": 66,
+     "file": "mbira/Fs4.m4a",
+     "duration": 3.5
+    },
+    {
+     "midi": 69,
+     "file": "mbira/A4.m4a",
+     "duration": 3.29
+    }
+   ]
+  },
+  "marimba": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Idiophones/Struck Idiophones/Marimba",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 36,
+     "file": "marimba/C2.m4a",
+     "duration": 3
+    },
+    {
+     "midi": 43,
+     "file": "marimba/G2.m4a",
+     "duration": 3
+    },
+    {
+     "midi": 47,
+     "file": "marimba/B2.m4a",
+     "duration": 3
+    },
+    {
+     "midi": 53,
+     "file": "marimba/F3.m4a",
+     "duration": 3
+    },
+    {
+     "midi": 60,
+     "file": "marimba/C4.m4a",
+     "duration": 3
+    },
+    {
+     "midi": 67,
+     "file": "marimba/G4.m4a",
+     "duration": 3
+    },
+    {
+     "midi": 71,
+     "file": "marimba/B4.m4a",
+     "duration": 1.86
+    }
+   ]
+  },
+  "vibes": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 55,
+     "file": "vibes/G3.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 59,
+     "file": "vibes/B3.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 62,
+     "file": "vibes/D4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 65,
+     "file": "vibes/F4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 69,
+     "file": "vibes/A4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 72,
+     "file": "vibes/C5.m4a",
+     "duration": 3.63
+    },
+    {
+     "midi": 76,
+     "file": "vibes/E5.m4a",
+     "duration": 5
+    }
+   ]
+  },
+  "vibes-bowed": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Idiophones/Struck Idiophones/Vibraphone/Bowed",
+   "sustain": true,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 45,
+     "file": "vibes-bowed/A2.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 52,
+     "file": "vibes-bowed/E3.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 55,
+     "file": "vibes-bowed/G3.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 62,
+     "file": "vibes-bowed/D4.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 69,
+     "file": "vibes-bowed/A4.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 76,
+     "file": "vibes-bowed/E5.m4a",
+     "duration": 7
+    }
+   ]
+  },
+  "balafon": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Idiophones/Struck Idiophones/Balafon/Soft Mallet",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 49,
+     "file": "balafon/Cs3.m4a",
+     "duration": 1.34
+    },
+    {
+     "midi": 53,
+     "file": "balafon/F3.m4a",
+     "duration": 0.87
+    },
+    {
+     "midi": 60,
+     "file": "balafon/C4.m4a",
+     "duration": 0.78
+    },
+    {
+     "midi": 65,
+     "file": "balafon/F4.m4a",
+     "duration": 0.67
+    },
+    {
+     "midi": 72,
+     "file": "balafon/C5.m4a",
+     "duration": 0.86
+    }
+   ]
+  },
+  "ocarina": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Aerophones/Edge-blown Aerophones/Ocarina, Typical/Sustains/SusVib",
+   "sustain": true,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 57,
+     "file": "ocarina/A3.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 60,
+     "file": "ocarina/C4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 63,
+     "file": "ocarina/Ds4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 66,
+     "file": "ocarina/Fs4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 69,
+     "file": "ocarina/A4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 72,
+     "file": "ocarina/C5.m4a",
+     "duration": 5
+    }
+   ]
+  },
+  "recorder": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/SusVib",
+   "sustain": true,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 53,
+     "file": "recorder/F3.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 56,
+     "file": "recorder/Gs3.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 60,
+     "file": "recorder/C4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 64,
+     "file": "recorder/E4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 68,
+     "file": "recorder/Gs4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 72,
+     "file": "recorder/C5.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 76,
+     "file": "recorder/E5.m4a",
+     "duration": 5
+    }
+   ]
+  },
+  "recorder-stac": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Staccato",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 60,
+     "file": "recorder-stac/C4.m4a",
+     "duration": 0.49
+    },
+    {
+     "midi": 64,
+     "file": "recorder-stac/E4.m4a",
+     "duration": 0.42
+    },
+    {
+     "midi": 68,
+     "file": "recorder-stac/Gs4.m4a",
+     "duration": 0.43
+    },
+    {
+     "midi": 72,
+     "file": "recorder-stac/C5.m4a",
+     "duration": 0.46
+    },
+    {
+     "midi": 76,
+     "file": "recorder-stac/E5.m4a",
+     "duration": 0.44
+    },
+    {
+     "midi": 79,
+     "file": "recorder-stac/G5.m4a",
+     "duration": 0.51
+    },
+    {
+     "midi": 82,
+     "file": "recorder-stac/As5.m4a",
+     "duration": 0.47
+    }
+   ]
+  },
+  "psaltery-bowed": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow",
+   "sustain": true,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 58,
+     "file": "psaltery-bowed/As3.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 62,
+     "file": "psaltery-bowed/D4.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 66,
+     "file": "psaltery-bowed/Fs4.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 70,
+     "file": "psaltery-bowed/As4.m4a",
+     "duration": 5.78
+    },
+    {
+     "midi": 74,
+     "file": "psaltery-bowed/D5.m4a",
+     "duration": 5.68
+    },
+    {
+     "midi": 78,
+     "file": "psaltery-bowed/Fs5.m4a",
+     "duration": 4.75
+    }
+   ]
+  },
+  "psaltery-pluck": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Chordophones/Zithers/Psaltery, Bowed and Plucked/Pluck",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 58,
+     "file": "psaltery-pluck/As3.m4a",
+     "duration": 3
+    },
+    {
+     "midi": 62,
+     "file": "psaltery-pluck/D4.m4a",
+     "duration": 3
+    },
+    {
+     "midi": 66,
+     "file": "psaltery-pluck/Fs4.m4a",
+     "duration": 3
+    },
+    {
+     "midi": 70,
+     "file": "psaltery-pluck/As4.m4a",
+     "duration": 3
+    },
+    {
+     "midi": 74,
+     "file": "psaltery-pluck/D5.m4a",
+     "duration": 3
+    },
+    {
+     "midi": 78,
+     "file": "psaltery-pluck/Fs5.m4a",
+     "duration": 3
+    }
+   ]
+  },
+  "piano": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Chordophones/Zithers/Upright Piano, Yamaha/Sustains",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 36,
+     "file": "piano/C2.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 43,
+     "file": "piano/G2.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 48,
+     "file": "piano/C3.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 55,
+     "file": "piano/G3.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 60,
+     "file": "piano/C4.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 67,
+     "file": "piano/G4.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 72,
+     "file": "piano/C5.m4a",
+     "duration": 4.45
+    },
+    {
+     "midi": 79,
+     "file": "piano/G5.m4a",
+     "duration": 3.83
+    },
+    {
+     "midi": 84,
+     "file": "piano/C6.m4a",
+     "duration": 1.9
+    }
+   ]
+  },
+  "hand-chimes": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Idiophones/Struck Idiophones/Hand Chimes",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 48,
+     "file": "hand-chimes/C3.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 52,
+     "file": "hand-chimes/E3.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 56,
+     "file": "hand-chimes/Gs3.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 60,
+     "file": "hand-chimes/C4.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 64,
+     "file": "hand-chimes/E4.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 68,
+     "file": "hand-chimes/Gs4.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 72,
+     "file": "hand-chimes/C5.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 76,
+     "file": "hand-chimes/E5.m4a",
+     "duration": 5.12
+    },
+    {
+     "midi": 80,
+     "file": "hand-chimes/Gs5.m4a",
+     "duration": 4.84
+    },
+    {
+     "midi": 84,
+     "file": "hand-chimes/C6.m4a",
+     "duration": 3.61
+    }
+   ]
+  },
+  "ocean-drum": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Membranophones/Other Membranophones/Ocean Drum",
+   "sustain": false,
+   "unpitched": true,
+   "samples": [
+    {
+     "variant": "1",
+     "file": "ocean-drum/1.m4a",
+     "duration": 8
+    },
+    {
+     "variant": "2",
+     "file": "ocean-drum/2.m4a",
+     "duration": 8
+    },
+    {
+     "variant": "3",
+     "file": "ocean-drum/3.m4a",
+     "duration": 8
+    }
+   ]
+  },
+  "shaker": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Idiophones/Struck Idiophones/Shaker, Small",
+   "sustain": false,
+   "unpitched": true,
+   "samples": [
+    {
+     "variant": "ShakerDouble_Down",
+     "file": "shaker/ShakerDouble_Down.m4a",
+     "duration": 0.26
+    },
+    {
+     "variant": "ShakerDouble_Up",
+     "file": "shaker/ShakerDouble_Up.m4a",
+     "duration": 0.13
+    }
+   ]
+  },
+  "slit-drum": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Idiophones/Struck Idiophones/Slit Drum",
+   "sustain": false,
+   "unpitched": true,
+   "samples": [
+    {
+     "variant": "Hi",
+     "file": "slit-drum/Hi.m4a",
+     "duration": 1.55
+    },
+    {
+     "variant": "Lo",
+     "file": "slit-drum/Lo.m4a",
+     "duration": 1.41
+    }
+   ]
+  }
+ }
+}
