@@ -54,6 +54,13 @@ const INSTRUMENTS = [
   { id: 'psaltery-pluck', lib: 'vcsl', dir: 'Chordophones/Zithers/Psaltery, Bowed and Plucked/Pluck', re: `BowedPsaltery_${N}_Main_Pluck_rr\\d\\.wav$`, range: ['C3', 'C7'], seconds: 3 },
   { id: 'piano', lib: 'vcsl', dir: 'Chordophones/Zithers/Upright Piano, Yamaha/Sustains', re: `Upright1_Sus_${N}_vl2_rr1\\.wav$`, range: ['C2', 'C7'], seconds: 6, max: 16 },
   { id: 'hand-chimes', lib: 'vcsl', dir: 'Idiophones/Struck Idiophones/Hand Chimes', re: `sus_${N}_r01_main\\.wav$`, range: ['C3', 'C7'], seconds: 6 },
+  { id: 'grand-piano', lib: 'vcsl', dir: 'Chordophones/Zithers/Grand Piano, Steinway B/Sus', re: `JHPiano_Sus_Close_${N}_vl2_rr1\\.wav$`, range: ['C2', 'C7'], seconds: 7, max: 16 },
+  { id: 'dan-tranh', lib: 'vcsl', dir: 'Chordophones/Zithers/Dan Tranh/Normal', re: `^${N}_f_1\\.wav$`, range: ['C2', 'C7'], seconds: 4 },
+  { id: 'tubular-bells', lib: 'vcsl', dir: 'Idiophones/Struck Idiophones/Tubular Bells 1', re: `chimes_${N}_(?:ff|f|p|pp|fff)_rr1\\.wav$`, range: ["C3", "C7"], seconds: 7 },
+  { id: 'harmonica', lib: 'vcsl', dir: 'Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Soft', re: `Hohner-Special20_Soft_${N}\\.wav$`, range: ['C3', 'C7'], seconds: 4, sustain: true },
+  { id: 'oboe', lib: 'vsco', dir: 'Woodwinds/Oboe/Sus', re: `Oboe_Sus_${N}_v1_Main\\.wav$`, range: ['C4', 'C7'], seconds: 5, sustain: true },
+  { id: 'solo-violin', lib: 'vsco', dir: 'Strings/Solo Violin/Arco Vib', re: `LLVln_ArcoVib_${N}_p\\.wav$`, range: ['G3', 'C7'], seconds: 6, sustain: true },
+  { id: 'muted-trumpet', lib: 'vsco', dir: 'Brass/Trumpet/straightM-sus', re: `Sum_SHTrumpet_straightM-sus_${N}_v1_rr1\\.wav$`, range: ['C3', 'C6'], seconds: 5, sustain: true },
   // Unpitched: the capture names the variant.
   { id: 'ocean-drum', lib: 'vcsl', dir: 'Membranophones/Other Membranophones/Ocean Drum', re: 'OceanDrum_Sus_(\\d)_Mid\\.wav$', seconds: 8, unpitched: true },
   { id: 'shaker', lib: 'vcsl', dir: 'Idiophones/Struck Idiophones/Shaker, Small', re: 'Mid_(ShakerDouble_(?:Down|Up))_rr1\\.wav$', seconds: 1, unpitched: true },

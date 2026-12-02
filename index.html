@@ -14,12 +14,12 @@
     <video id="vid" crossorigin="anonymous" playsinline webkit-playsinline preload="auto"></video>
 
     <a-scene
-      renderer="antialias: false; colorManagement: true"
+      renderer="antialias: false; colorManagement: true; maxCanvasWidth: -1; maxCanvasHeight: -1"
       xr-mode-ui="enabled: false"
       loading-screen="enabled: false"
       device-orientation-permission-ui="enabled: true">
       <a-sky id="preview" radius="480" rotation="0 -90 0" color="#10141a"></a-sky>
-      <a-videosphere id="sphere" radius="500" rotation="0 -90 0" visible="false"></a-videosphere>
+      <a-videosphere id="sphere" radius="500" rotation="0 -90 0" segments-width="128" segments-height="64" visible="false"></a-videosphere>
       <a-entity id="markers"></a-entity>
       <a-entity id="glows"></a-entity>
 
@@ -46,6 +46,29 @@
         <p id="credit" class="small"></p>
       </fieldset>
 
+      <fieldset>
+        <legend>How do you feel right now?</legend>
+        <div class="levels">
+          <label class="level"><input type="radio" name="level" value="high"><b>Very stressed</b><small>Almost nothing to do: slow, simple music under the place's sounds.</small></label>
+          <label class="level"><input type="radio" name="level" value="medium" checked><b>A bit tense</b><small>A gentle balance of music, nature and things that answer your gaze.</small></label>
+          <label class="level"><input type="radio" name="level" value="low"><b>Fairly calm, curious</b><small>More to explore: everything wakes, answers quickly and joins in.</small></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Looking around</legend>
+        <div class="levels">
+          <label class="level"><input type="radio" name="look" value="guide"><b>Guide me</b><small>The view drifts slowly from one thing to the next and stays while it sings. Drag, swipe or press a key to look yourself; it carries on when you rest.</small></label>
+          <label class="level"><input type="radio" name="look" value="free" checked><b>I'll look around</b><small>Drag, swipe with two fingers, use the arrow keys, or rest the pointer near the left or right edge to turn slowly.</small></label>
+        </div>
+      </fieldset>
+
+      <section id="mixer">
+        <h2>Nature sounds</h2>
+        <p class="small" id="mixerNote">Choose and balance the sounds of the place. Recordings: BBC Natural History Unit (BBC Sound Effects, RemArc licence).</p>
+        <div id="mixerRows"></div>
+      </section>
+
       <div class="row">
         <label>Length
           <select id="minutes">
@@ -61,7 +84,7 @@
         <button id="startVR" class="primary" hidden>Start in the headset</button>
         <button id="startLook" class="primary">Start: look around</button>
       </div>
-      <p class="small hint" id="howToLook">On a phone, move it around you. On a laptop, drag to look. Press E to end early.</p>
+      <p class="small hint" id="howToLook">On a phone, move it around you. On a laptop, drag, swipe or use the arrow keys; the Guide button lets the view drift on its own. Press E to end early.</p>
       <p id="status" class="status" role="status"></p>
       <p id="loading" class="small" aria-live="polite"></p>
 
@@ -88,5 +111,9 @@
     </main>
 
     <aside id="hud" hidden></aside>
+    <p id="lookHint" hidden></p>
+    <button id="guideBtn" type="button" hidden aria-pressed="false" title="Let the view drift slowly from thing to thing">Guide</button>
+    <button id="soundsBtn" type="button" hidden aria-label="Nature sounds">Sounds</button>
+    <div id="mixerFloat" class="panel floating" hidden></div>
   </body>
 </html>

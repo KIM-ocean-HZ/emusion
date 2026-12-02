@@ -1,4 +1,7 @@
-# Stand-in videos and stills from YouTube: internal demonstration only, never committed.
+# Playwright, when it is installed here for the browser checks.
+node_modules/
+# The videos and stills come from YouTube (credited, used for the presentation) and the
+# nature recordings from the BBC (RemArc licence): too large for Git or not ours to publish.
 assets/video/*
 assets/posters/*
 !assets/video/README.md
@@ -6,3 +9,5 @@ assets/posters/*
 .source/
 .cert/
 .sample-source/
+assets/ambience/
+.ambience-source/

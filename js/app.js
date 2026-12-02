@@ -5,23 +5,35 @@ import { SCENES } from './scenes.js';
 import { MusicEngine, instrumentsOf } from './engine.js';
 import { VideoSampler, SoundBands } from './analysis.js';
 import { OnsetDetector } from './detect.js';
-import { timeline, phaseAt, createThing, stepThing, scriptedAttention, MAX_SINGING, DWELL } from './score.js';
+import { timeline, phaseAt, createThing, stepThing, scriptedAttention } from './score.js';
+import { LEVELS, DEFAULT_LEVEL } from './levels.js';
 import { uvToDirection, directionToUv, angleBetween, attentionFor } from './geometry.js';
 import { saveLog, wireLogControls } from './log.js';
+import { Explorer } from './explore.js';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug') && params.get('debug') !== '0';
 const GLOW = params.get('glow') !== '0';
 const MUSIC_LEVEL = Number(params.get('music')) || 1;
 const AMBIENCE_LEVEL = Number(params.get('amb')) || 1;
-const QUALITY = ['hd', 'sd'].includes(params.get('q')) ? params.get('q') : (isPhoneOrTablet() ? 'sd' : 'hd');
+const Q_PARAM = ['uhd', 'hd', 'sd'].includes(params.get('q')) ? params.get('q') : null;
 const START_MINUTES = params.get('min');
-// Shorter parts for a quick demonstration or an automated check, e.g. ?arrive=15&gap=8
+// Shorter parts for a quick demonstration or an automated check, e.g. ?arrive=15&gap=8.
+// Without them, the stress level sets the arrive part and the waking gap.
 const TIMING = {
-  arrive: Number(params.get('arrive')) || 30,
+  arrive: Number(params.get('arrive')) || null,
   settle: Number(params.get('settle')) || 35,
-  gap: Number(params.get('gap')) || 14,
+  gap: Number(params.get('gap')) || null,
 };
+// Over the temporary link (not this computer or its network) the lighter video streams better.
+const REMOTE = !/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
+const HEVC = (() => {
+  try {
+    return document.createElement('video').canPlayType('video/mp4; codecs="hvc1.1.6.L180.B0"') !== '';
+  } catch {
+    return false;
+  }
+})();
 
 const $ = (id) => document.getElementById(id);
 const sceneEl = document.querySelector('a-scene');
@@ -31,6 +43,14 @@ const THREE = window.AFRAME.THREE;
 
 const state = { scene: SCENES[0], session: null, ending: false };
 
+// Looking around on a screen: the guide and the smoothed hand controls (see explore.js).
+const explorer = new Explorer({ sceneEl, cameraEl: $('camera') });
+explorer.blocked = () => !$('mixerFloat').hidden;
+explorer.onChange = (on) => {
+  $('guideBtn').setAttribute('aria-pressed', String(on));
+  $('guideBtn').textContent = on ? 'Guide: on' : 'Guide: off';
+};
+
 function isPhoneOrTablet() {
   const ua = navigator.userAgent;
   if (/OculusBrowser|Quest|Pico|Wolvic/i.test(ua)) return false;
@@ -39,7 +59,14 @@ function isPhoneOrTablet() {
 }
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
-const videoUrl = (scene) => `assets/video/${scene.video}-${QUALITY}.mp4`;
+// 5.7K HEVC where the computer decodes HEVC and the scene has an 8K source; 4K H.264 otherwise;
+// 2K on phones and over the temporary link. ?q= overrides.
+function qualityFor(scene) {
+  if (Q_PARAM) return Q_PARAM === 'uhd' && !scene.uhd ? 'hd' : Q_PARAM;
+  if (REMOTE || isPhoneOrTablet()) return 'sd';
+  return HEVC && scene.uhd ? 'uhd' : 'hd';
+}
+const videoUrl = (scene) => `assets/video/${scene.video}-${qualityFor(scene)}.mp4`;
 const posterUrl = (scene) => `assets/posters/${scene.video}.jpg`;
 
 // ---------- start screen ----------
@@ -68,7 +95,7 @@ function choose(i) {
   const scene = SCENES[i];
   state.scene = scene;
   const c = scene.credit;
-  $('credit').textContent = `Stand-in video: “${c.title}” by ${c.by} (YouTube), for internal demonstration only.`;
+  $('credit').textContent = `Video: “${c.title}” by ${c.by} (YouTube), used for a presentation.`;
   $('status').textContent = '';
   $('preview').setAttribute('src', posterUrl(scene));
   $('preview').setAttribute('color', '#ffffff');
@@ -77,6 +104,133 @@ function choose(i) {
   video.load();
   setStartEnabled(true);
   loadInstruments(scene);
+  setMix(scene.nature || {});
+  prefetchMix();
+}
+
+// ---------- nature sounds: the listener's mix ----------
+
+const natureEls = {};
+let ambienceList = [];
+
+async function loadAmbienceList() {
+  try {
+    const res = await fetch('assets/ambience/manifest.json');
+    if (!res.ok) throw new Error(res.status);
+    ambienceList = (await res.json()).ambiences;
+  } catch {
+    ambienceList = [];
+    $('mixerNote').textContent = 'The nature recordings are not prepared yet (run tools/prepare-ambience.mjs).';
+  }
+  const rows = [...ambienceList.map((a) => ({ id: a.id, label: a.label })), { id: 'video', label: 'The video\'s own sound' }];
+  const list = $('mixerRows');
+  list.innerHTML = '';
+  for (const r of rows) {
+    const row = document.createElement('label');
+    row.className = 'mixrow';
+    row.innerHTML = `<input type="checkbox"><span></span><input type="range" min="0" max="100" step="1">`;
+    row.querySelector('span').textContent = r.label;
+    const [box, slider] = row.querySelectorAll('input');
+    box.dataset.id = r.id;
+    slider.dataset.id = r.id;
+    box.addEventListener('change', () => { if (box.checked && Number(slider.value) === 0) slider.value = 50; applyMix(r.id); prefetchMix(); });
+    slider.addEventListener('input', () => { box.checked = Number(slider.value) > 0; applyMix(r.id); });
+    slider.addEventListener('change', prefetchMix);
+    list.appendChild(row);
+  }
+  setMix(state.scene.nature || {});
+  prefetchMix();
+}
+
+function setMix(mix) {
+  for (const slider of document.querySelectorAll('#mixerRows input[type=range]')) {
+    const v = Math.round(100 * (mix[slider.dataset.id] ?? 0));
+    slider.value = v;
+    slider.parentElement.querySelector('input[type=checkbox]').checked = v > 0;
+  }
+}
+
+function readMix() {
+  const mix = {};
+  for (const slider of document.querySelectorAll('#mixerRows input[type=range]')) {
+    const on = slider.parentElement.querySelector('input[type=checkbox]').checked;
+    mix[slider.dataset.id] = on ? Number(slider.value) / 100 : 0;
+  }
+  return mix;
+}
+
+// Each recording is downloaded whole, once, and played from memory (it stays compressed, 6–13 MB).
+// Streamed instead, every playing recording kept a connection to the server open, and with a
+// few of them the browser's limit of six connections per server starved the video, which then
+// stalled.
+const ambienceBlobs = {}; // id → promise of an object URL
+const ambienceUrls = {}; // id → object URL, once downloaded
+function fetchAmbience(id) {
+  const a = ambienceList.find((x) => x.id === id);
+  if (!a) return Promise.resolve(null);
+  ambienceBlobs[id] ??= fetch(`assets/ambience/${a.file}`)
+    .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(res.status))))
+    .then((blob) => { ambienceUrls[id] = URL.createObjectURL(blob); return ambienceUrls[id]; })
+    .catch((err) => { console.warn(`${id} could not be downloaded:`, err); delete ambienceBlobs[id]; return null; });
+  return ambienceBlobs[id];
+}
+
+// The recordings switched on in the start screen are fetched while it is open.
+function prefetchMix() {
+  for (const [id, level] of Object.entries(readMix())) if (id !== 'video' && level > 0) fetchAmbience(id);
+}
+
+// The others, one at a time, so that switching one on later never needs to stream: during a session
+// on a computer, and on any device when the Sounds panel is opened.
+let prefetching = null;
+function prefetchAll() {
+  prefetching ??= ambienceList.reduce((chain, a) => chain.then(() => fetchAmbience(a.id)), Promise.resolve());
+  return prefetching;
+}
+
+function natureEl(id) {
+  if (!natureEls[id]) {
+    const a = ambienceList.find((x) => x.id === id);
+    const el = new Audio();
+    el.crossOrigin = 'anonymous';
+    el.loop = true;
+    el.preload = 'auto'; // created only when switched on
+    natureEls[id] = el;
+    if (ambienceUrls[id]) {
+      el.src = ambienceUrls[id];
+      return el;
+    }
+    // Play straight away (this happens inside a click); while the download is not finished,
+    // stream, then move to the downloaded copy at the same moment in the recording.
+    el.src = `assets/ambience/${a.file}`;
+    fetchAmbience(id).then((url) => {
+      if (!url || el.src === url) return;
+      const at = el.currentTime;
+      const playing = !el.paused;
+      el.src = url;
+      el.currentTime = at;
+      if (playing) el.play().catch((err) => console.warn(`${id} did not continue:`, err));
+    });
+  }
+  return natureEls[id];
+}
+
+// Changing a level during a session (the click or drag allows starting playback).
+function applyMix(id) {
+  if (!state.session) return;
+  const level = readMix()[id] ?? 0;
+  if (id === 'video') {
+    music.setNature(id, level);
+    return;
+  }
+  if (level > 0) {
+    const el = natureEl(id);
+    music.addNature(id, el, level);
+    if (el.paused) el.play().catch((err) => console.warn(`${id} did not start:`, err));
+  } else {
+    music.setNature(id, 0);
+    natureEls[id]?.pause();
+  }
 }
 
 // The scene's recorded instruments load while the start screen is open. Starting earlier is
@@ -118,6 +272,9 @@ async function start(mode) {
   const scene = state.scene;
   const interactive = $('follow').checked;
   const minutes = Number(START_MINUTES) || Number($('minutes').value) || 4;
+  const level = LEVELS[document.querySelector('input[name="level"]:checked')?.value] || LEVELS[DEFAULT_LEVEL];
+  const guided = document.querySelector('input[name="look"]:checked')?.value === 'guide';
+  const mix = readMix();
 
   // These must all happen inside the tap or click.
   const audioReady = music.unlock();
@@ -125,6 +282,14 @@ async function start(mode) {
   if (!source) video.muted = false;
   video.currentTime = 0;
   const playing = video.play();
+  // Only the recordings that are switched on are loaded: browsers allow few media streams at once.
+  for (const a of ambienceList) {
+    if (!(mix[a.id] > 0)) continue;
+    const el = natureEl(a.id);
+    music.attachNature(a.id, el);
+    el.currentTime = 0;
+    el.play().catch((err) => console.warn(`${a.id} did not start:`, err));
+  }
   if (mode === 'vr') sceneEl.enterVR().catch((err) => console.warn('Could not enter VR:', err));
 
   setStartEnabled(false);
@@ -137,22 +302,32 @@ async function start(mode) {
     return;
   }
 
-  let total = Math.max(minutes * 60, TIMING.arrive + TIMING.settle + 10);
+  const timing = {
+    arrive: TIMING.arrive ?? level.interaction.arrive,
+    settle: TIMING.settle,
+    gap: TIMING.gap ?? level.interaction.gap,
+  };
+  let total = Math.max(minutes * 60, timing.arrive + timing.settle + 10);
   if (!scene.loop && Number.isFinite(video.duration)) total = Math.min(total, Math.floor(video.duration) - 2);
-  const tl = timeline(total, TIMING);
-  const things = scene.things.map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
-  music.start(scene, things, tl, { musicLevel: MUSIC_LEVEL, ambienceLevel: AMBIENCE_LEVEL });
+  const tl = timeline(total, timing);
+  const things = scene.things.slice(0, level.interaction.things)
+    .map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
+  music.start(scene, things, tl, { level, mix, musicLevel: MUSIC_LEVEL, ambienceLevel: AMBIENCE_LEVEL });
 
   const session = {
     scene,
     mode,
     interactive,
+    level,
+    mix,
     minutes: total / 60,
     tl,
     things,
     sampler: new VideoSampler(video),
     bands: source ? new SoundBands(music.ctx, source) : null,
     detectors: scene.events.map((ev) => ({ ...ev, det: new OnsetDetector(ev) })),
+    guided,
+    guideSeconds: 0,
     participant: $('participant').value.trim(),
     startedAt: new Date().toISOString(),
     actions: [],
@@ -175,7 +350,25 @@ async function start(mode) {
   $('reticle').hidden = sceneEl.is('vr-mode');
   fade(1, 0, 3000);
   if (DEBUG) showMarkers(things);
-  if (GLOW) showGlows(things);
+  if (GLOW && level.interaction.glow) showGlows(things);
+  $('soundsBtn').hidden = sceneEl.is('vr-mode');
+  $('guideBtn').hidden = sceneEl.is('vr-mode');
+  $('mixerFloat').appendChild($('mixer'));
+  explorer.begin(things, { guided });
+  if (!sceneEl.is('vr-mode')) showLookHint(guided);
+  if (!REMOTE && !isPhoneOrTablet()) setTimeout(prefetchAll, 8000); // after the video has a head start
+}
+
+// A short note on how to look around, which fades after a few seconds.
+function showLookHint(guided) {
+  const el = $('lookHint');
+  el.textContent = guided
+    ? 'The view drifts slowly on its own. Drag, swipe or use the arrow keys to look yourself.'
+    : (isPhoneOrTablet() ? 'Move the phone around you, or drag.' : 'Drag, swipe with two fingers, use the arrow keys, or rest the pointer near the left or right edge.');
+  el.classList.remove('gone');
+  el.hidden = false;
+  setTimeout(() => el.classList.add('gone'), 7000);
+  setTimeout(() => { el.hidden = true; }, 9000);
 }
 
 // Called every frame by the A-Frame component below.
@@ -198,6 +391,8 @@ function frame(dt) {
   const cam = viewCamera();
   if (!cam) return;
   cam.getWorldDirection(forward);
+  explorer.frame(dt, t, forward, phase);
+  if (explorer.guiding()) s.guideSeconds += dt;
   cam.getWorldQuaternion(quat);
   up.set(0, 1, 0).applyQuaternion(quat);
   music.setListener(forward, up);
@@ -209,7 +404,12 @@ function frame(dt) {
   // The most-attended things get the free voices first.
   let singing = s.things.filter((th) => th.state === 'singing').length;
   for (const th of [...s.things].sort((a, b) => attention[b.id] - attention[a.id])) {
-    const action = stepThing(th, { dt, t, attention: attention[th.id], phase, canSing: singing < MAX_SINGING });
+    const action = stepThing(th, {
+      dt, t, attention: attention[th.id], phase,
+      canSing: singing < s.level.interaction.maxSinging,
+      dwell: s.level.interaction.dwell,
+      notice: s.level.interaction.notice,
+    });
     if (!action) continue;
     if (action === 'sing') singing++;
     if (action === 'rest') singing--;
@@ -221,7 +421,7 @@ function frame(dt) {
     s.lastAttend = t;
     music.attend(Object.fromEntries(s.things.map((th) => [th.id, th.att])));
   }
-  if (GLOW) glow(s, t, dt);
+  if (GLOW && s.level.interaction.glow) glow(s, t, dt);
   if (t - s.lastLook >= 0.2) {
     s.lastLook = t;
     watch(s);
@@ -270,6 +470,7 @@ function finish(early) {
   if (!s || state.ending) return;
   state.ending = true;
   clearInterval(s.listenTimer);
+  explorer.end();
   music.fadeOut(early ? 3 : 6);
   fade(0, 1, early ? 2500 : 5500);
   saveLog({
@@ -279,7 +480,11 @@ function finish(early) {
     mode: s.mode,
     interactive: s.interactive,
     minutes: s.minutes,
-    quality: QUALITY,
+    quality: qualityFor(s.scene),
+    level: s.level.id,
+    nature: readMix(),
+    guided: s.guided,
+    guideSeconds: Math.round(s.guideSeconds),
     startedAt: s.startedAt,
     endedAt: new Date().toISOString(),
     endedEarly: early,
@@ -302,6 +507,10 @@ function finish(early) {
     $('hud').hidden = true;
     $('markers').innerHTML = '';
     $('glows').innerHTML = '';
+    $('soundsBtn').hidden = true;
+    $('guideBtn').hidden = true;
+    $('mixerFloat').hidden = true;
+    for (const el of Object.values(natureEls)) el.pause();
     $('end').hidden = false;
   }, early ? 3000 : 6000);
 }
@@ -361,7 +570,7 @@ function glow(s, t, dt) {
     let target = 0;
     if (th.state === 'singing') target = 0.3 + 0.08 * Math.sin((t * 2 * Math.PI) / 1.25);
     else if (th.state === 'stirring' || th.state === 'remembered') {
-      target = 0.24 * Math.min(1, th.dwell / DWELL) + 0.05 * th.att + (th.state === 'remembered' ? 0.08 * th.memory : 0);
+      target = 0.24 * Math.min(1, th.dwell / s.level.interaction.dwell) + 0.05 * th.att + (th.state === 'remembered' ? 0.08 * th.memory : 0);
     }
     th.glowLevel += (target - th.glowLevel) * (1 - Math.exp(-dt / 0.25));
     mesh.material.opacity = th.glowLevel;
@@ -394,7 +603,7 @@ function hud(s, t, phase) {
   el.hidden = false;
   const f = (x, n = 2) => (x == null ? '–' : Number(x).toFixed(n));
   const lines = [
-    `${s.scene.id}  ${phase}  ${f(t, 1)} / ${s.tl.total} s  ${s.interactive ? 'gaze' : 'no gaze'}  ${QUALITY}`,
+    `${s.scene.id}  ${phase}  ${f(t, 1)} / ${s.tl.total} s  ${s.interactive ? 'gaze' : 'no gaze'}  ${qualityFor(s.scene)}  stress ${s.level.id}  ${f(music.bpmAt(music.ctx.currentTime), 1)} bpm`,
     `brightness ${f(s.brightness)}  warm ${f(s.warm)}  ladder ${music.ladder}`,
     `sound low ${f(s.levels.low, 4)}  high ${f(s.levels.high, 4)}  events ${JSON.stringify(music.counts)}`,
     '',
@@ -423,11 +632,29 @@ sceneEl.addEventListener('exit-vr', () => {
 });
 
 $('startLook').addEventListener('click', () => start('look'));
+$('soundsBtn').addEventListener('click', () => {
+  $('mixerFloat').hidden = !$('mixerFloat').hidden;
+  prefetchAll();
+});
+$('guideBtn').addEventListener('click', () => explorer.setGuided(!explorer.guided));
+// The stress level suggests how to look around (guided when very stressed) until the listener
+// chooses for themselves.
+let lookChosen = false;
+for (const r of document.querySelectorAll('input[name="look"]')) r.addEventListener('change', () => { lookChosen = true; });
+function suggestLook() {
+  if (lookChosen) return;
+  const level = LEVELS[document.querySelector('input[name="level"]:checked')?.value] || LEVELS[DEFAULT_LEVEL];
+  const want = level.interaction.guide ? 'guide' : 'free';
+  const radio = document.querySelector(`input[name="look"][value="${want}"]`);
+  if (radio) radio.checked = true;
+}
+for (const r of document.querySelectorAll('input[name="level"]')) r.addEventListener('change', suggestLook);
+suggestLook();
 $('startVR').addEventListener('click', () => start('vr'));
 $('again').addEventListener('click', () => location.reload());
 window.addEventListener('keydown', (e) => {
   if (e.key === 'e' || e.key === 'E') finish(true);
-  if ((e.key === 'd' || e.key === 'D') && DEBUG) $('hud').hidden = !$('hud').hidden;
+  if ((e.key === 'h' || e.key === 'H') && DEBUG) $('hud').hidden = !$('hud').hidden;
 });
 
 const refreshLog = wireLogControls({ count: $('logCount'), download: $('download'), clear: $('clear') });
@@ -439,6 +666,7 @@ if (params.get('interactive') === '0') $('follow').checked = false;
 
 renderScenes();
 choose(0);
+loadAmbienceList();
 
 // For checking from the browser console or an automated test.
-window.videoRoom = { state, music, instrumentsOf };
+window.videoRoom = { state, music, instrumentsOf, natureEls, explorer };

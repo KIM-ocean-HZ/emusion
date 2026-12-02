@@ -187,6 +187,25 @@ const INSTRUMENTS = {
   },
 };
 
+// A DX7-style FM bell (the sound of much Japanese environmental music): a sine carrier with a
+// quickly fading high "tine" and a slow, glassy 3.5:1 partial.
+INSTRUMENTS.fmbell = function fmbell(ctx, out, t, hz, vel) {
+  const amp = gainNode(ctx);
+  const end = strike(amp.gain, t, 0.3 * vel, 4.5, 0.004);
+  const carrier = osc(ctx, 'sine', hz, t, end);
+  const tine = osc(ctx, 'sine', hz * 14, t, t + 0.4);
+  const tineDepth = ctx.createGain();
+  tineDepth.gain.setValueAtTime(hz * 0.9, t);
+  tineDepth.gain.setTargetAtTime(0, t, 0.05);
+  tine.connect(tineDepth).connect(carrier.frequency);
+  const glass = osc(ctx, 'sine', hz * 3.5, t, end);
+  const glassDepth = ctx.createGain();
+  glassDepth.gain.setValueAtTime(hz * 0.35, t);
+  glassDepth.gain.setTargetAtTime(hz * 0.05, t, 1.2);
+  glass.connect(glassDepth).connect(carrier.frequency);
+  carrier.connect(amp).connect(out);
+};
+
 export const KINDS = Object.keys(INSTRUMENTS);
 
 // Instruments that hold a note for a given length; the others ring out by themselves.
@@ -201,11 +220,34 @@ export const FALLBACK = {
   flute: 'flute', ocarina: 'flute', recorder: 'flute', 'recorder-stac': 'flute',
   cello: 'strings', violas: 'strings', violins: 'strings', horn: 'strings', clarinet: 'strings',
   'vibes-bowed': 'choir', 'psaltery-bowed': 'choir',
+  fmbell: 'fmbell',
+  'grand-piano': 'harp', 'dan-tranh': 'harp', 'tubular-bells': 'glass', harmonica: 'flute',
+  oboe: 'flute', 'solo-violin': 'strings', 'muted-trumpet': 'strings',
 };
 
 export function play(kind, ctx, out, t, midi, velocity, seconds) {
   const fn = INSTRUMENTS[kind] || INSTRUMENTS.glass;
   fn(ctx, out, Math.max(t, ctx.currentTime), midiToHz(midi), Math.max(0, Math.min(1.5, velocity)), seconds);
+}
+
+// One note of the ambient pad: two slightly detuned saws, softened by a low-pass filter that opens
+// a little as the note swells, over a sine an octave down. Slow to arrive, slow to leave.
+export function ambientPad(ctx, out, t, midi, level, seconds) {
+  const hz = midiToHz(midi);
+  const amp = gainNode(ctx);
+  const end = swell(amp.gain, t, level, seconds, 4, 7);
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.Q.value = 0.4;
+  lp.frequency.setValueAtTime(Math.min(2400, hz * 2), t);
+  lp.frequency.linearRampToValueAtTime(Math.min(4000, hz * 4), t + 4);
+  lp.frequency.setTargetAtTime(Math.min(2400, hz * 2), t + seconds, 2);
+  for (const cents of [-9, 8]) osc(ctx, 'sawtooth', hz * 2 ** (cents / 1200), t, end).connect(lp);
+  const sub = gainNode(ctx, 0.5);
+  osc(ctx, 'sine', hz / 2, t, end).connect(sub).connect(amp);
+  const saws = gainNode(ctx, 0.22);
+  lp.connect(saws).connect(amp);
+  amp.connect(out);
 }
 
 // One note of the bed's pad: two detuned triangles and a soft sine an octave down.

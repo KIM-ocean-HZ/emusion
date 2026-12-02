@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30",
+ "generated": "2026-12-02",
  "sources": {
   "vsco": {
    "repo": "sgossner/VSCO-2-CE",
@@ -1164,6 +1164,374 @@
      "midi": 84,
      "file": "hand-chimes/C6.m4a",
      "duration": 3.61
+    }
+   ]
+  },
+  "grand-piano": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Chordophones/Zithers/Grand Piano, Steinway B/Sus",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 36,
+     "file": "grand-piano/C2.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 40,
+     "file": "grand-piano/E2.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 44,
+     "file": "grand-piano/Gs2.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 48,
+     "file": "grand-piano/C3.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 52,
+     "file": "grand-piano/E3.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 56,
+     "file": "grand-piano/Gs3.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 60,
+     "file": "grand-piano/C4.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 64,
+     "file": "grand-piano/E4.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 68,
+     "file": "grand-piano/Gs4.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 72,
+     "file": "grand-piano/C5.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 76,
+     "file": "grand-piano/E5.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 80,
+     "file": "grand-piano/Gs5.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 84,
+     "file": "grand-piano/C6.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 88,
+     "file": "grand-piano/E6.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 92,
+     "file": "grand-piano/Gs6.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 96,
+     "file": "grand-piano/C7.m4a",
+     "duration": 6.59
+    }
+   ]
+  },
+  "dan-tranh": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Chordophones/Zithers/Dan Tranh/Normal",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 37,
+     "file": "dan-tranh/Cs2.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 42,
+     "file": "dan-tranh/Fs2.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 47,
+     "file": "dan-tranh/B2.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 51,
+     "file": "dan-tranh/Ds3.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 54,
+     "file": "dan-tranh/Fs3.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 59,
+     "file": "dan-tranh/B3.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 63,
+     "file": "dan-tranh/Ds4.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 66,
+     "file": "dan-tranh/Fs4.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 71,
+     "file": "dan-tranh/B4.m4a",
+     "duration": 2.21
+    }
+   ]
+  },
+  "tubular-bells": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Idiophones/Struck Idiophones/Tubular Bells 1",
+   "sustain": false,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 48,
+     "file": "tubular-bells/C3.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 52,
+     "file": "tubular-bells/E3.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 56,
+     "file": "tubular-bells/Gs3.m4a",
+     "duration": 7
+    },
+    {
+     "midi": 60,
+     "file": "tubular-bells/C4.m4a",
+     "duration": 7
+    }
+   ]
+  },
+  "harmonica": {
+   "source": "Versilian Community Sample Library",
+   "licence": "CC0 1.0",
+   "folder": "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Soft",
+   "sustain": true,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 48,
+     "file": "harmonica/C3.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 52,
+     "file": "harmonica/E3.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 55,
+     "file": "harmonica/G3.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 60,
+     "file": "harmonica/C4.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 64,
+     "file": "harmonica/E4.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 67,
+     "file": "harmonica/G4.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 72,
+     "file": "harmonica/C5.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 76,
+     "file": "harmonica/E5.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 79,
+     "file": "harmonica/G5.m4a",
+     "duration": 4
+    },
+    {
+     "midi": 84,
+     "file": "harmonica/C6.m4a",
+     "duration": 3.85
+    }
+   ]
+  },
+  "oboe": {
+   "source": "VSCO 2 Community Edition",
+   "licence": "CC0 1.0",
+   "folder": "Woodwinds/Oboe/Sus",
+   "sustain": true,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 62,
+     "file": "oboe/D4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 65,
+     "file": "oboe/F4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 70,
+     "file": "oboe/As4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 74,
+     "file": "oboe/D5.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 77,
+     "file": "oboe/F5.m4a",
+     "duration": 5
+    }
+   ]
+  },
+  "solo-violin": {
+   "source": "VSCO 2 Community Edition",
+   "licence": "CC0 1.0",
+   "folder": "Strings/Solo Violin/Arco Vib",
+   "sustain": true,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 55,
+     "file": "solo-violin/G3.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 60,
+     "file": "solo-violin/C4.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 64,
+     "file": "solo-violin/E4.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 67,
+     "file": "solo-violin/G4.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 72,
+     "file": "solo-violin/C5.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 76,
+     "file": "solo-violin/E5.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 79,
+     "file": "solo-violin/G5.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 84,
+     "file": "solo-violin/C6.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 88,
+     "file": "solo-violin/E6.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 91,
+     "file": "solo-violin/G6.m4a",
+     "duration": 6
+    },
+    {
+     "midi": 96,
+     "file": "solo-violin/C7.m4a",
+     "duration": 6
+    }
+   ]
+  },
+  "muted-trumpet": {
+   "source": "VSCO 2 Community Edition",
+   "licence": "CC0 1.0",
+   "folder": "Brass/Trumpet/straightM-sus",
+   "sustain": true,
+   "unpitched": false,
+   "samples": [
+    {
+     "midi": 48,
+     "file": "muted-trumpet/C3.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 55,
+     "file": "muted-trumpet/G3.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 58,
+     "file": "muted-trumpet/As3.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 62,
+     "file": "muted-trumpet/D4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 65,
+     "file": "muted-trumpet/F4.m4a",
+     "duration": 5
+    },
+    {
+     "midi": 69,
+     "file": "muted-trumpet/A4.m4a",
+     "duration": 5
     }
    ]
   },

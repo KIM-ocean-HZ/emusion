@@ -9,7 +9,7 @@ const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath
 const recorded = (id) => Boolean(manifest?.instruments?.[id]?.samples?.length);
 
 test('every scene is a complete score', () => {
-  assert.equal(SCENES.length, 4);
+  assert.equal(SCENES.length, 10);
   const ids = new Set();
   for (const s of SCENES) {
     assert.ok(!ids.has(s.id), `unique id ${s.id}`);
@@ -17,7 +17,14 @@ test('every scene is a complete score', () => {
     assert.ok(s.progressions.length >= 1);
     for (const prog of s.progressions) assert.ok(prog.length >= 2 && prog.every((c) => c.length >= 3));
     assert.ok(Array.isArray(s.home));
-    assert.ok(['synth', 'strings'].includes(s.pad), `${s.id} pad`);
+    assert.ok(s.pad && typeof s.pad.synth === 'number', `${s.id} pad`);
+    assert.ok(s.nature && Object.keys(s.nature).length >= 1, `${s.id} has default nature sounds`);
+    assert.ok(s.anchor && s.anchor.ambience in s.nature, `${s.id} anchors one of its own nature sounds`);
+    assert.ok(s.anchor.band[0] < s.anchor.band[1]);
+    assert.equal(s.loops.notes.length, s.loops.periods.length);
+    for (const id of [...s.loops.instruments, s.fragments.instrument]) assert.ok(id in FALLBACK, `${s.id}: ${id} has a stand-in`);
+    // Loop periods must not line up: no period is a multiple of another (to 0.5 s).
+    for (const a of s.loops.periods) for (const b of s.loops.periods) if (a < b) assert.ok(Math.abs(b / a - Math.round(b / a)) * a > 0.5, `${a} and ${b} line up`);
     assert.equal(s.things.length, 5);
     const thingIds = new Set(s.things.map((t) => t.id));
     assert.equal(thingIds.size, 5);
@@ -33,15 +40,13 @@ test('every scene is a complete score', () => {
       if (g.at) assert.ok(thingIds.has(g.at), `${s.id} groove sits at a real thing`);
       if (!g.unpitched) assert.ok(g.instrument in FALLBACK);
     }
-    for (const z of s.listen || []) {
-      assert.ok(thingIds.has(z.thing), `${s.id} listen zone at a real thing`);
-      assert.ok(z.band[0] < z.band[1]);
-    }
+    assert.ok(thingIds.has(s.anchor.thing), `${s.id} anchor at a real thing`);
     for (const ev of s.events) {
       assert.ok(thingIds.has(ev.thing), `${s.id} event answers from a real thing`);
       assert.ok(['low', 'high'].includes(ev.band));
     }
     if (s.ladder) assert.equal(s.ladder.thresholds.length + 1, s.progressions.length);
+    if (s.scale) assert.ok(s.scale.length === 5 && s.scale[0] === 0, `${s.id} scale has five notes from the tonic`);
     assert.ok(s.credit && s.credit.url.startsWith('https://'));
   }
 });
@@ -52,18 +57,20 @@ test('every instrument a scene uses has recorded samples (after tools/prepare-sa
       ...s.things.map((t) => t.instrument),
       ...(s.groove || []).map((g) => g.instrument),
       ...s.events.flatMap((e) => [e.instrument, e.texture].filter(Boolean)),
-      ...(s.pad === 'strings' ? ['cello', 'violas', 'violins'] : []),
+      ...(s.pad.strings ? ['cello', 'violas'] : []),
+      ...s.loops.instruments,
+      s.fragments.instrument,
     ];
-    for (const id of used) assert.ok(recorded(id), `${s.id}: ${id} is in the sample manifest`);
+    for (const id of used) if (id !== 'fmbell') assert.ok(recorded(id), `${s.id}: ${id} is in the sample manifest`);
   }
 });
 
-test('the four scenes do not share a lead instrument', () => {
+test('no two scenes share more than two lead instruments', () => {
   const leads = SCENES.map((s) => new Set(s.things.map((t) => t.instrument)));
   for (let i = 0; i < leads.length; i++) {
     for (let j = i + 1; j < leads.length; j++) {
       const shared = [...leads[i]].filter((x) => leads[j].has(x));
-      assert.ok(shared.length <= 1, `${SCENES[i].id} and ${SCENES[j].id} share ${shared.join(', ')}`);
+      assert.ok(shared.length <= 2, `${SCENES[i].id} and ${SCENES[j].id} share ${shared.join(', ')}`);
     }
   }
 });

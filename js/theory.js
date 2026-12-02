@@ -16,10 +16,11 @@ export const PENTA = [0, 2, 4, 7, 9];
 export const midiToHz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 
 // MIDI note for a pentatonic degree (0 = the root; 5 = the root an octave up; -1 = a sixth below).
-export function pentaMidi(root, degree) {
+// A scene may use another five-note scale (for example the Japanese yo scale, 0 2 5 7 9).
+export function pentaMidi(root, degree, scale = PENTA) {
   const octave = Math.floor(degree / 5);
   const index = ((degree % 5) + 5) % 5;
-  return root + 12 * octave + PENTA[index];
+  return root + 12 * octave + scale[index];
 }
 
 // The chord for phrase number n of a progression (chords repeat).

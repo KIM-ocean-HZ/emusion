@@ -190,3 +190,94 @@ changes the left–right balance by 2 dB or less (it was 6–7 dB for everything
 source is centred when faced and in the left ear when on the left. The whole output still leans
 about 5 dB towards the surf on the beach, because the surf really is in front and dominates; in
 the other scenes it moves by about 1 dB.
+
+## Iteration 3: levels, nature sound, music and picture (30 November)
+
+The owner asked for six things after iteration 2b. What changed, and why:
+
+| Request (paraphrased from Chinese) | Change |
+| --- | --- |
+| Let others open it in their own browsers | A temporary link was opened from the owner's computer and later closed at the owner's request. It can be run locally from the README; the videos and nature recordings are downloaded by scripts, never committed |
+| Selectable, adjustable natural ambience | Eight BBC Natural History Unit recordings (waves, rainforest, light rain, mountain stream, breeze, dawn chorus, night crickets, lake shore), loudness-matched and looped without a seam; each place has a default mix; sliders on the start screen and a Sounds button during the session. Only switched-on recordings are loaded (browsers allow few media streams at once; with all eight loading, some never started) |
+| Stress levels by music, sound effects and interaction complexity (not the video) | Three levels chosen at the start ("How do you feel right now?"); see the table in the README. Rationale: the iso principle (meet the listener's state first); the most stressed level asks least and is slowest, simplest and most nature-led |
+| The natural ambience sounds poor | Two causes: the YouTube tracks are 128 kbit/s and partly mono, and iteration 2b placed band-passed copies of the same sound on top of the full sound, which causes comb filtering (hollow, phasing, worse when turning). Now the default sound is the BBC recordings at 256 kbit/s AAC, and the placed band is split off with a Linkwitz–Riley crossover so nothing is doubled; the video's own sound is off by default |
+| The ambient music lacks musicality, atmosphere and timbre: learn from popular nature-ambient music and redo it | Studied Eno (Music for Airports: single-note loops of incommensurate lengths; Thursday Afternoon: sine/DX7 tones over a drone), Yoshimura (Green: DX7 bells with field recordings at natural, irregular intervals) and Marconi Union (Weightless: tempo easing from about 60 to 50 bpm, no repeating melody). Rebuilt the bed (chorused saw pad, open voicings, slower harmony), added Eno-style loops placed around the listener, FM-bell/piano fragments with rubato, a long dark reverb and a wavering tape echo, and a tempo that eases down through the session |
+| The picture is poor: improve it to the best possible | Was 4K at 16 Mbit/s, shown through A-Frame's default 1920-pixel canvas limit. Now 8K sources where they exist; 5.7K HEVC at 45 Mbit/s for computers that decode HEVC, 4K H.264 at 35 Mbit/s otherwise, 2K at 10 Mbit/s for phones; the canvas renders at the screen's full resolution and the sphere has finer geometry. 8K itself is not used: decoding and uploading 8K frames to WebGL every frame is beyond most laptops and all phones, and Winter's source is only 4K |
+
+Sources consulted for the music (30 November 2026): reverbmachine.com deconstructions of Music for
+Airports, Discreet Music and Thursday Afternoon; Wikipedia and Light in the Attic on Yoshimura's
+Green; press coverage of Weightless (Mindlab study; its claims are contested and not relied on).
+
+## Iteration 4: ten places (2 December)
+
+**Decision (2 December 2026):** YouTube 360° videos may be used
+directly for the presentation, with their sources credited. This supersedes the "internal
+demonstration only" restriction above. The files still stay out of Git because of their
+size; `tools/prepare-videos.sh` downloads them.
+
+Six places were added after screening 17 more candidates (rejected: two that move, a timelapse
+aurora, a campfire that is mostly black, a river with parked campers, a dark creek, and a temple
+garden with tourists walking past the camera):
+
+| Place | Source | Palette and style |
+| --- | --- | --- |
+| Jungle waterfall | Naturescapes VR (8K) | Sparkle and flow: harp, hand chimes, violas, flute, mbira |
+| Mountain lake in snow | Naturescapes VR (8K) | Still, in D minor (minor pentatonic): grand piano, tubular bells, solo violin, cello, glockenspiel |
+| Autumn forest | 360 VR Explore (8K) | Pastoral: oboe, marimba, strumstick, pizzicato cello, clarinet, a fingerpicked figure |
+| Desert at dusk | Tranquil Earth VR (4K) | Western: harmonica, muted trumpet, bowed vibraphone, plucked psaltery, kalimba |
+| Rocky coast | Tranquil Earth VR (8K) | Sunlit swell: folk harp, horn, violas, glockenspiel, kalimba |
+| Japanese garden | TMSOFT (4K) | Zen, in the Japanese yo scale with chords that have no thirds: đàn tranh, tubular bells, flute, bowed psaltery, balafon |
+
+Seven instruments were added from the same CC0 libraries for them (grand piano, đàn tranh, tubular
+bells, harmonica, oboe, solo violin, muted trumpet), and a scene may now name its own five-note
+scale. No two places share more than two of their five lead instruments.
+
+Picture: in Chrome on the owner's computer (Apple M4 Max) the 5.7K HEVC file played at 60 rendered
+frames per second with no dropped video frames, at the screen's full Retina resolution. Two 4K/2K
+files of the Beach came out broken because an interrupted encode overlapped a new one; the
+preparation script now checks that every file decodes and skips places that are already made.
+
+## Iteration 5: looking around, and smoothness (2 December)
+
+**Owner's feedback (paraphrased):** after long use, or after switching on nature sounds, the
+picture and sound stuttered, sometimes badly enough to break immersion. Dragging the mouse to look
+did not feel immersive. The owner suggested a camera that drifts slowly on its own to lead the
+exploration, on by default for the most stressed level, and asked about two alternatives: the view
+following the mouse (likely too sensitive, and the Sounds button could not be clicked) and W A S D.
+
+### Looking around
+
+| Option | Verdict |
+| --- | --- |
+| **Guide (chosen, default for "Very stressed")** | The view drifts slowly round the place (3.2°/s), slows evenly into each thing that has woken, stays while it sings (about 14 s, swaying by 2°), then moves on. A guided session opens on a slow tour timed to reach the first thing as it wakes. Any hand on the controls takes over at once; after 9 s of rest the guide carries on. Since the music follows the view, the guide also plays the piece: every woken thing gets to sing, in every place (unit-tested). |
+| **Edge glide (chosen, replaces "follow the mouse")** | Keeps the owner's idea without its two problems: the middle 60% of the screen does nothing, and the pointer turns the view only when it rests near the left or right edge, slowly (up to 22°/s, easing in). The strip with the buttons never turns the view. |
+| **Smoothed drag, two-finger swipe, arrow keys and W A S D (chosen)** | All eased, so the picture glides instead of following every twitch of the hand; a drag glides briefly after letting go. |
+| Walking with W A S D | Not possible: a 360° video is filmed from one spot, so the keys can only turn. |
+| Pointer lock (game-style mouse look) | Rejected: hides the pointer, so the Sounds button would need a key; feels like a game. |
+| Head tracking with the webcam | Rejected: asks for the camera, and its processing competes with smooth video. |
+
+The guide follows the 360° video literature's "auto-pilot" idea (Lin et al., *Tell Me Where to
+Look*, CHI 2017, compared an auto-pilot with visual guides for focus in 360° video) but adds what
+this project needs: it drifts at a pace meant to calm rather than to show events, and it hands
+control back the moment the viewer wants it. Whether stressed viewers prefer being guided is a
+question for the user study; the log now records whether a session started guided and how many
+seconds the guide moved the view.
+
+### Smoothness
+
+Measured with `tools/perf-check.mjs` (Chrome, Beach at 5.7K, Apple M4 Max), looking for anything
+that builds up over a long session or appears when nature sounds are added. No leak: the Web Audio
+nodes alive stayed between 60 and 180 and JavaScript memory between 14 and 24 MB over six minutes.
+What was found and changed:
+
+| Cause | Effect | Change |
+| --- | --- | --- |
+| Nature recordings streamed from the server, one connection each | With four or five on, Chrome's limit of six connections per server starved the video, which stalled ("waiting") | Each recording is downloaded whole once (6–13 MB, compressed) and played from memory; on a computer all of them are fetched quietly in the background once a session runs |
+| The picture was read back at full size five times a second for brightness and movement | About 10 ms of the page's main thread each time at 5.7K | Shrunk on the graphics card first, then read back at 64 × 32: 2.7 ms |
+| The listener's direction was automated at every frame | The browser then works out every panner's direction for every sample (a dozen HRTF panners, 120 frames a second) | Plain values, skipped when the view has hardly moved |
+| A video encode running on the same computer during testing | Everything stutters: the encoder and the player share the media engine and the processor | Not a fault of the page: close heavy work before a session (said in the README) |
+
+After the changes, with six nature recordings playing: 120 frames per second, the slowest frame
+11 ms, no video frames dropped, no stalls, and no gap between audio render calls longer than
+20 ms, for the whole run except the first second (the picture appearing behind the fade from
+black, and the measuring probe itself starting).

@@ -1,31 +1,39 @@
-// The music, generated live with the Web Audio API.
+// The music and the nature sound, generated and mixed live with the Web Audio API.
 //
-//   the place   the video's own sound: most of it surrounds you; the parts that come from something
-//               visible (the surf, the stream, birds) are placed at that thing and stay there as
-//               you turn; looking at one brings it closer
-//   bed         a pad (synthesised, or a string section) that changes chord once per 10-second
-//               breath and swells with it, plus a low drone; its brightness follows the picture
-//   groove      each scene's own accompaniment pattern (a plucked figure, a shaker, piano arpeggios)
-//   things      one voice per thing in the scene, placed in 3D at the thing's direction. The thing
-//               you look at is louder, brighter and drier; the others recede.
-//   events      answers to moments in the video (a wave, a bird call), placed on the beat
+// The music follows what ambient records that sit well with nature sound do (Brian Eno's Music for
+// Airports and Thursday Afternoon, Hiroshi Yoshimura's Green, Marconi Union's Weightless):
+//
+//   bed         a warm pad, widened by a slow chorus, changing chord once per breath or more slowly,
+//               voiced open (bass, fifths, added ninths); its brightness follows the picture
+//   loops       Eno's tape-loop idea: a few single held notes, each repeating on its own period
+//               (19.7 s, 23.5 s, 25.9 s…), so their combinations never repeat. Each comes from its
+//               own place around you.
+//   fragments   Yoshimura-like: a short figure on an FM bell or piano every half-minute or so, at
+//               uneven intervals, never the same twice
+//   things      one voice per thing in the scene, placed at the thing; the one you look at comes close
+//   groove      a soft pulse for the calmer levels only
+//   events      answers to moments in the video (a wave, a bird call)
+//   space       a long, dark reverb and a tape echo whose repeats darken and waver
+//   tempo       eases down across the session (as Weightless slows from about 60 to 50 bpm)
+//
+//   nature      the chosen nature recordings, surrounding the listener; the band of the scene's own
+//               recording that matches a visible source (the surf, the stream) is split off with a
+//               complementary crossover and placed at that source, so nothing is doubled
 //
 // Everything is scheduled a little ahead on the audio clock, one sixteenth note at a time.
 
-import {
-  STEP, PHRASE, PHRASE_STEPS, INHALE, pentaMidi, chordAt, fitToChord, vary, sparse, harmonyLine, seeded,
-} from './theory.js';
+import { PHRASE_STEPS, pentaMidi, chordAt, fitToChord, vary, sparse, harmonyLine, seeded } from './theory.js';
 import { phaseAt } from './score.js';
-import { play as synthPlay, padNote, SUSTAINED, FALLBACK } from './synth.js';
+import { play as synthPlay, ambientPad, SUSTAINED, FALLBACK } from './synth.js';
 import { SampleBank } from './sampler.js';
+import { LEVELS, DEFAULT_LEVEL, simplifyChord, tempoAt } from './levels.js';
+import { uvToDirection } from './geometry.js';
 
 const LOOKAHEAD = 0.3; // seconds scheduled in advance
 const START_DELAY = 0.15;
-const BED_FROM_PHRASE = 1; // the first breath is the place alone
-const DISTANCE = 3; // metres from the listener to every voice
-const SIXTEENTH = STEP / 2;
-const STEPS = PHRASE_STEPS * 2; // sixteenths per phrase
-const SURROUND = 0.6; // level of the place's sound that surrounds the listener, unplaced
+const DISTANCE = 3; // metres from the listener to every placed sound
+const STEPS = PHRASE_STEPS * 2; // sixteenths per phrase (two bars)
+const INHALE = 0.4; // share of each phrase over which the bed swells
 
 // Every instrument a scene needs, so they can be loaded before it starts.
 export function instrumentsOf(scene) {
@@ -35,8 +43,22 @@ export function instrumentsOf(scene) {
     if (ev.instrument) ids.add(ev.instrument);
     if (ev.texture) ids.add(ev.texture);
   }
-  if (scene.pad === 'strings') ['cello', 'violas', 'violins'].forEach((id) => ids.add(id));
+  for (const id of scene.loops?.instruments || []) ids.add(id);
+  if (scene.fragments) ids.add(scene.fragments.instrument);
+  if (scene.pad?.strings) ['cello', 'violas'].forEach((id) => ids.add(id));
+  ids.delete('fmbell'); // synthesised
   return [...ids];
+}
+
+// Keeps a share of a line's notes (always its first), for sparser melodies.
+function thin(line, share, rand) {
+  if (share >= 1) return line;
+  let first = true;
+  return line.map((d) => {
+    if (d == null) return null;
+    if (first) { first = false; return d; }
+    return rand() < share ? d : null;
+  });
 }
 
 export class MusicEngine {
@@ -45,15 +67,15 @@ export class MusicEngine {
     this.timer = 0;
     this.counts = {};
     this.bank = new SampleBank();
+    this.natureSources = {};
+    this.natureGains = {};
   }
 
-  // Loads a scene's instruments; can run before audio is unlocked.
   prepare(scene, onProgress) {
     return this.bank.load(instrumentsOf(scene), onProgress).catch((err) => console.warn(err));
   }
 
-  // Call synchronously inside the tap or click that starts the session (browsers only allow
-  // audio after a user gesture). Returns a promise that resolves once audio is running.
+  // Call synchronously inside the tap or click that starts the session.
   unlock() {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -67,13 +89,12 @@ export class MusicEngine {
     return Boolean(this.ctx && this.ctx.state === 'running');
   }
 
-  // Routes the video's own sound through the graph. Also call inside the gesture. Returns the
-  // source node for analysis, or null if the browser refuses (the video then plays its sound itself).
+  // The video's own sound: always analysed, heard only as loud as the listener chooses.
   attachVideo(video) {
     if (video.audioSource) return video.audioSource;
     try {
       video.audioSource = this.ctx.createMediaElementSource(video);
-      video.audioSource.connect(this.placeIn);
+      video.audioSource.connect(this.videoGain);
       return video.audioSource;
     } catch (err) {
       console.warn('The video sound cannot be analysed here:', err);
@@ -81,48 +102,92 @@ export class MusicEngine {
     }
   }
 
+  // A nature recording playing in an <audio> element (streamed, so long files cost little memory).
+  attachNature(id, audio) {
+    if (!this.natureSources[id]) this.natureSources[id] = this.ctx.createMediaElementSource(audio);
+    return this.natureSources[id];
+  }
+
   #buildBus() {
     const c = this.ctx;
     this.master = c.createGain();
     this.master.gain.value = 0;
     const comp = c.createDynamicsCompressor();
-    comp.threshold.value = -18;
-    comp.knee.value = 14;
-    comp.ratio.value = 2.5;
-    comp.attack.value = 0.02;
-    comp.release.value = 0.4;
+    comp.threshold.value = -16;
+    comp.knee.value = 18;
+    comp.ratio.value = 2;
+    comp.attack.value = 0.05;
+    comp.release.value = 0.6;
     this.master.connect(comp).connect(c.destination);
 
-    this.reverb = c.createConvolver();
-    this.reverb.buffer = this.#impulse(4.6);
-    const wet = c.createGain();
-    wet.gain.value = 0.5;
-    this.reverb.connect(wet).connect(this.master);
+    // Music: everything musical, softened at the top like tape.
+    this.music = c.createGain();
+    const warmth = c.createBiquadFilter();
+    warmth.type = 'highshelf';
+    warmth.frequency.value = 7000;
+    warmth.gain.value = -4;
+    this.music.connect(warmth).connect(this.master);
 
-    this.placeIn = c.createGain(); // the video's sound arrives here
-    this.ambience = c.createGain(); // ...and leaves, placed in the scene, through here
-    this.ambience.gain.value = 0;
-    this.ambience.connect(this.master);
+    // Space: a long dark reverb and a wavering tape echo, both returning into the music.
+    this.reverb = c.createConvolver();
+    this.reverb.buffer = this.#impulse(7);
+    const wet = c.createGain();
+    wet.gain.value = 0.6;
+    this.reverb.connect(wet).connect(this.music);
+
+    this.echo = c.createDelay(6);
+    this.echo.delayTime.value = 1.875;
+    const fb = c.createGain();
+    fb.gain.value = 0.42;
+    const darken = c.createBiquadFilter();
+    darken.type = 'lowpass';
+    darken.frequency.value = 2200;
+    const thinLow = c.createBiquadFilter();
+    thinLow.type = 'highpass';
+    thinLow.frequency.value = 180;
+    this.echo.connect(darken).connect(thinLow).connect(fb).connect(this.echo);
+    const echoOut = c.createGain();
+    echoOut.gain.value = 0.45;
+    thinLow.connect(echoOut).connect(this.music);
+    const echoToReverb = c.createGain();
+    echoToReverb.gain.value = 0.3;
+    echoOut.connect(echoToReverb).connect(this.reverb);
+    const wow = c.createOscillator();
+    wow.frequency.value = 0.27;
+    const wowDepth = c.createGain();
+    wowDepth.gain.value = 0.003;
+    wow.connect(wowDepth).connect(this.echo.delayTime);
+    wow.start();
+
+    // Nature: the recordings, and the video's own sound.
+    this.nature = c.createGain();
+    this.nature.gain.value = 1;
+    this.nature.connect(this.master);
+    this.videoGain = c.createGain();
+    this.videoGain.gain.value = 0;
+    this.videoGain.connect(this.nature);
   }
 
-  // A dark, diffuse reverb tail made from decaying, gently low-passed noise.
+  // A long, dark reverb: noise whose high frequencies die away faster than its lows, with a short
+  // pre-delay, independently in each channel.
   #impulse(seconds) {
     const c = this.ctx;
     const len = Math.floor(c.sampleRate * seconds);
+    const pre = Math.floor(c.sampleRate * 0.03);
     const buf = c.createBuffer(2, len, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       const d = buf.getChannelData(ch);
       let lp = 0;
-      for (let i = 0; i < len; i++) {
-        lp += 0.35 * (Math.random() * 2 - 1 - lp);
-        d[i] = lp * Math.exp((-6.9 * i) / len) * (i < c.sampleRate * 0.01 ? i / (c.sampleRate * 0.01) : 1);
+      for (let i = pre; i < len; i++) {
+        const x = (i - pre) / (len - pre);
+        const k = 0.6 * (1 - x) ** 2 + 0.04; // the filter closes as the tail goes on
+        lp += k * (Math.random() * 2 - 1 - lp);
+        d[i] = lp * Math.exp(-6.2 * x) * Math.min(1, (i - pre) / (c.sampleRate * 0.02));
       }
     }
     return buf;
   }
 
-  // HRTF for point sources (the voices); equal-power for the place's two broad channels, whose
-  // left–right movement as you turn must be clear across the whole spectrum.
   #panner(dir, model = 'HRTF') {
     const p = this.ctx.createPanner();
     p.panningModel = model;
@@ -141,56 +206,90 @@ export class MusicEngine {
     return p;
   }
 
-  // The place's sound. The recordings carry little left–right information of their own (two are
-  // mono), so most of it surrounds the listener, unplaced and unmoved by turning. Only the parts
-  // that come from something visible (the surf, the stream, birds in the canopy) are placed at that
-  // thing, where they stay as you turn. Looking at one brings it closer.
-  #buildPlace(scene, things) {
-    const c = this.ctx;
-    for (const n of this.placeNodes || []) n.disconnect();
-    this.placeIn.disconnect();
-    const bus = c.createGain();
-    bus.connect(this.ambience);
-    this.surround = c.createGain();
-    this.surround.gain.value = SURROUND;
-    this.placeIn.connect(this.surround).connect(bus);
-    const split = c.createChannelSplitter(2);
-    this.placeIn.connect(split);
-    const mono = c.createGain();
-    mono.gain.value = 0.5;
-    split.connect(mono, 0);
-    split.connect(mono, 1);
-    const nodes = [bus, this.surround, split, mono];
-    this.place = {};
-    for (const z of scene.listen || []) {
-      const th = things.find((x) => x.id === z.thing);
-      if (!th) continue;
-      const hp = c.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = z.band[0];
-      const lp = c.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = z.band[1];
-      const base = z.base ?? 0.5;
-      const g = c.createGain();
-      g.gain.value = base;
-      // Low bands are placed by level (equal-power), because a head's shadow barely changes low
-      // frequencies and HRTF alone would leave their side unclear; higher bands use HRTF.
-      const p = this.#panner(th.dir, z.band[1] <= 2000 ? 'equalpower' : 'HRTF');
-      mono.connect(hp).connect(lp).connect(g).connect(p).connect(bus);
-      this.place[z.thing] = { gain: g, panner: p, base, max: z.gain, level: 0 };
-      nodes.push(hp, lp, g, p);
+  // A Linkwitz–Riley (24 dB/octave) filter: two Butterworth sections. Low and high halves at the
+  // same frequency sum back to a flat response, so splitting a sound this way doubles nothing.
+  #lr4(type, frequency) {
+    const a = this.ctx.createBiquadFilter();
+    const b = this.ctx.createBiquadFilter();
+    for (const f of [a, b]) {
+      f.type = type;
+      f.frequency.value = frequency;
+      f.Q.value = Math.SQRT1_2;
     }
-    this.placeNodes = nodes;
+    a.connect(b);
+    return { input: a, output: b };
   }
 
-  // Starts a session. `things` are the state objects from score.js (the engine reads their state);
-  // `tl` is the session timeline. Levels multiply the scene's own mix.
-  start(scene, things, tl, { seed = Date.now(), musicLevel = 1, ambienceLevel = 1 } = {}) {
+  // Routes the nature recordings attached so far. `mix` maps recording ids (and 'video') to levels.
+  #buildNature(scene, things, mix) {
+    for (const n of this.natureNodes || []) n.disconnect();
+    this.natureNodes = [];
+    this.place = {};
+    this.natureGains = {};
+    for (const [id, src] of Object.entries(this.natureSources)) this.#routeNature(id, src, mix[id] ?? 0);
+    this.videoGain.gain.value = mix.video ?? 0;
+  }
+
+  // One recording: straight into the surrounding nature bus, or, for the scene's anchor, split so
+  // that the band belonging to the visible source is placed at it and the rest surrounds.
+  #routeNature(id, src, level) {
+    const c = this.ctx;
+    const nodes = this.natureNodes;
+    src.disconnect();
+    const g = c.createGain();
+    g.gain.value = level;
+    src.connect(g);
+    this.natureGains[id] = g;
+    nodes.push(g);
+    const anchor = this.scene?.anchor;
+    const th = anchor && anchor.ambience === id && this.things.find((x) => x.id === anchor.thing);
+    if (!th) {
+      g.connect(this.nature);
+      return;
+    }
+    const [lo, hi] = anchor.band;
+    const below = this.#lr4('lowpass', lo);
+    const above = this.#lr4('highpass', hi);
+    g.connect(below.input);
+    g.connect(above.input);
+    below.output.connect(this.nature);
+    above.output.connect(this.nature);
+    const mono = c.createGain();
+    mono.channelCount = 1;
+    mono.channelCountMode = 'explicit';
+    mono.channelInterpretation = 'speakers';
+    const bandLo = this.#lr4('highpass', lo);
+    const bandHi = this.#lr4('lowpass', hi);
+    const placed = c.createGain();
+    placed.gain.value = anchor.base ?? 1;
+    const p = this.#panner(th.dir, hi <= 2000 ? 'equalpower' : 'HRTF');
+    g.connect(bandLo.input);
+    bandLo.output.connect(bandHi.input);
+    bandHi.output.connect(mono).connect(placed).connect(p).connect(this.nature);
+    this.place[anchor.thing] = { gain: placed, panner: p, base: anchor.base ?? 1, max: anchor.gain ?? 0.6, level: 0 };
+    nodes.push(below.input, below.output, above.input, above.output, bandLo.input, bandLo.output, bandHi.input, bandHi.output, mono, placed, p);
+  }
+
+  // A recording switched on during a session.
+  addNature(id, audio, level) {
+    const src = this.attachNature(id, audio);
+    if (this.natureGains[id]) this.setNature(id, level);
+    else if (this.scene) this.#routeNature(id, src, level);
+  }
+
+  setNature(id, level) {
+    const now = this.ctx?.currentTime ?? 0;
+    if (id === 'video') this.videoGain?.gain.setTargetAtTime(level, now, 0.3);
+    else this.natureGains[id]?.gain.setTargetAtTime(level, now, 0.3);
+  }
+
+  // Starts a session. `things` are the state objects from score.js; `tl` the session timeline.
+  start(scene, things, tl, { seed = Date.now(), level = LEVELS[DEFAULT_LEVEL], mix = {}, musicLevel = 1, ambienceLevel = 1 } = {}) {
     this.stop();
     const c = this.ctx;
     const now = c.currentTime;
-    Object.assign(this, { scene, things, tl, musicLevel });
+    Object.assign(this, { scene, things, tl, level });
+    this.lastListener = null;
     this.rand = seeded(seed);
     this.ladder = 0;
     this.counts = {};
@@ -198,34 +297,49 @@ export class MusicEngine {
     this.t0 = now + START_DELAY;
     this.step = 0;
     this.nextStepTime = this.t0;
-    this.chord = scene.progressions[0][0];
     this.swing = scene.swing || 0;
+    this.scale = scene.scale || undefined; // the major pentatonic unless the scene says otherwise
+    this.chord = this.#shape(scene.progressions[0][0]);
 
     this.master.gain.cancelScheduledValues(now);
     this.master.gain.setValueAtTime(0, now);
-    this.master.gain.linearRampToValueAtTime(0.9, now + 4);
-    this.ambience.gain.cancelScheduledValues(now);
-    this.ambience.gain.setValueAtTime(scene.ambience * ambienceLevel, now);
-    this.#buildPlace(scene, things);
+    this.master.gain.linearRampToValueAtTime(0.9, now + 5);
+    this.music.gain.value = level.music.level * musicLevel;
+    this.nature.gain.value = level.music.nature * ambienceLevel;
+    this.#buildNature(scene, things, mix);
 
-    // Bed: pad notes → filter (brightness) → swell (breath) → out
+    // Bed: pad notes → filter (brightness) → swell (breath) → dry + chorus → music
     this.bedFilter = c.createBiquadFilter();
     this.bedFilter.type = 'lowpass';
-    this.bedFilter.Q.value = 0.5;
-    this.bedFilter.frequency.value = 700;
+    this.bedFilter.Q.value = 0.4;
+    this.bedFilter.frequency.value = 900;
     this.bedSwell = c.createGain();
-    this.bedSwell.gain.value = 0.6;
+    this.bedSwell.gain.value = 0.7;
     this.bedOut = c.createGain();
-    this.bedOut.gain.value = musicLevel;
-    this.bedFilter.connect(this.bedSwell).connect(this.bedOut).connect(this.master);
+    this.bedFilter.connect(this.bedSwell).connect(this.bedOut).connect(this.music);
+    const merge = c.createChannelMerger(2);
+    [[0.019, 0.17], [0.024, 0.23]].forEach(([time, rate], ch) => {
+      const d = c.createDelay(0.1);
+      d.delayTime.value = time;
+      const lfo = c.createOscillator();
+      lfo.frequency.value = rate;
+      const depth = c.createGain();
+      depth.gain.value = 0.004;
+      lfo.connect(depth).connect(d.delayTime);
+      lfo.start(now);
+      this.bedSwell.connect(d).connect(merge, 0, ch);
+    });
+    const chorus = c.createGain();
+    chorus.gain.value = 0.6;
+    merge.connect(chorus).connect(this.bedOut);
     const bedSend = c.createGain();
-    bedSend.gain.value = 0.3;
+    bedSend.gain.value = 0.35;
     this.bedOut.connect(bedSend).connect(this.reverb);
 
-    // Drone: the tonic two octaves down and a fifth above it, entering slowly.
+    // Drone: the tonic two octaves down and its fifth, entering slowly.
     const droneGain = c.createGain();
     droneGain.gain.setValueAtTime(0, now);
-    droneGain.gain.linearRampToValueAtTime(scene.drone ?? 0.03, now + 14);
+    droneGain.gain.linearRampToValueAtTime(scene.drone ?? 0.025, now + 16);
     droneGain.connect(this.bedOut);
     this.drone = [0, 7].map((s, i) => {
       const o = c.createOscillator();
@@ -237,10 +351,7 @@ export class MusicEngine {
       return o;
     });
 
-    // Voices: input → focus filter → focus gain → 3D panner → out, with a focus-dependent reverb send.
-    this.voicesOut = c.createGain();
-    this.voicesOut.gain.value = musicLevel;
-    this.voicesOut.connect(this.master);
+    // Voices of things: input → focus filter → focus gain → 3D panner, with reverb and echo sends.
     this.voices = {};
     for (const th of things) {
       const input = c.createGain();
@@ -251,9 +362,12 @@ export class MusicEngine {
       gain.gain.value = 0.45;
       const send = c.createGain();
       send.gain.value = 0.35;
+      const echoSend = c.createGain();
+      echoSend.gain.value = 0.18;
       const panner = this.#panner(th.dir);
-      input.connect(filter).connect(gain).connect(panner).connect(this.voicesOut);
+      input.connect(filter).connect(gain).connect(panner).connect(this.music);
       gain.connect(send).connect(this.reverb);
+      gain.connect(echoSend).connect(this.echo);
       this.voices[th.id] = { input, filter, gain, send, panner, focus: 0 };
       th.voice = null;
       th.echo = null;
@@ -261,48 +375,97 @@ export class MusicEngine {
       th.motion = 0;
     }
 
-    // Groove: each pattern plays from its own place (or from all around if it has none).
-    this.grooves = (scene.groove || []).map((g) => {
+    // Loops: single held notes on incommensurate periods, each from its own place around you.
+    const L = scene.loops;
+    const count = L ? Math.min(level.music.loops, L.notes.length) : 0;
+    this.loops = [];
+    for (let i = 0; i < count; i++) {
+      const azimuth = (i * 137.5 + 30) * (Math.PI / 180); // golden-angle spread
+      const elevation = (8 + 14 * this.rand()) * (Math.PI / 180);
+      const dir = { x: Math.sin(azimuth) * Math.cos(elevation), y: Math.sin(elevation), z: -Math.cos(azimuth) * Math.cos(elevation) };
+      const input = c.createGain();
+      input.gain.value = 1;
+      input.connect(this.#panner(dir)).connect(this.music);
+      const send = c.createGain();
+      send.gain.value = 0.7;
+      input.connect(send).connect(this.reverb);
+      const echoSend = c.createGain();
+      echoSend.gain.value = 0.3;
+      input.connect(echoSend).connect(this.echo);
+      this.loops.push({
+        input,
+        instrument: L.instruments[i % L.instruments.length],
+        degree: L.notes[i],
+        octave: L.octave ?? 0,
+        period: L.periods[i % L.periods.length],
+        next: this.t0 + tl.arrive * 0.35 + this.rand() * L.periods[i % L.periods.length],
+      });
+    }
+
+    // Fragments: an occasional short figure, centred a little in front.
+    this.fragments = null;
+    if (scene.fragments && level.music.fragments) {
+      const input = c.createGain();
+      input.connect(this.#panner({ x: 0.3, y: 0.15, z: -0.94 })).connect(this.music);
+      const send = c.createGain();
+      send.gain.value = 0.6;
+      input.connect(send).connect(this.reverb);
+      const echoSend = c.createGain();
+      echoSend.gain.value = 0.4;
+      input.connect(echoSend).connect(this.echo);
+      this.fragments = { input, def: scene.fragments, k: 0, next: this.t0 + tl.arrive + 6 + 10 * this.rand() };
+    }
+
+    // Groove, for the calmer levels: each pattern from its own place.
+    this.grooves = level.music.groove > 0 ? (scene.groove || []).map((g) => {
       const input = c.createGain();
       input.gain.value = 0;
       const th = g.at && things.find((x) => x.id === g.at);
-      if (th) input.connect(this.#panner(th.dir)).connect(this.voicesOut);
-      else input.connect(this.voicesOut);
+      if (th) input.connect(this.#panner(th.dir)).connect(this.music);
+      else input.connect(this.music);
       const send = c.createGain();
-      send.gain.value = 0.25;
+      send.gain.value = 0.3;
       input.connect(send).connect(this.reverb);
       return { def: g, input };
-    });
+    }) : [];
 
     this.timer = setInterval(() => this.pump(), 40);
     this.pump();
   }
 
-  // Seconds since the session started, on the audio clock.
   sessionTime() {
     return this.ctx && this.t0 != null ? this.ctx.currentTime - this.t0 : -1;
   }
 
-  // The listener stays at the centre and turns with the head.
+  bpmAt(t) {
+    return tempoAt(this.level, t - this.t0, this.tl.total);
+  }
+
+  // The listener turns with the view. Plain values, not automation: automating the listener makes
+  // the browser work out every panner's direction for every sample, which with a dozen HRTF
+  // panners at a 120 Hz frame rate costs the audio thread a great deal; the HRTF panner already
+  // crossfades smoothly between directions. Changes under about a quarter of a degree are skipped.
   setListener(forward, up) {
     if (!this.running) return;
     const L = this.ctx.listener;
-    const now = this.ctx.currentTime;
+    const last = this.lastListener;
+    if (last && Math.abs(last[0] - forward.x) + Math.abs(last[1] - forward.y) + Math.abs(last[2] - forward.z)
+      + Math.abs(last[3] - up.x) + Math.abs(last[4] - up.y) + Math.abs(last[5] - up.z) < 0.004) return;
+    this.lastListener = [forward.x, forward.y, forward.z, up.x, up.y, up.z];
     if (L.forwardX) {
-      L.forwardX.setTargetAtTime(forward.x, now, 0.02);
-      L.forwardY.setTargetAtTime(forward.y, now, 0.02);
-      L.forwardZ.setTargetAtTime(forward.z, now, 0.02);
-      L.upX.setTargetAtTime(up.x, now, 0.02);
-      L.upY.setTargetAtTime(up.y, now, 0.02);
-      L.upZ.setTargetAtTime(up.z, now, 0.02);
+      L.forwardX.value = forward.x;
+      L.forwardY.value = forward.y;
+      L.forwardZ.value = forward.z;
+      L.upX.value = up.x;
+      L.upY.value = up.y;
+      L.upZ.value = up.z;
     } else {
       L.setOrientation(forward.x, forward.y, forward.z, up.x, up.y, up.z);
     }
   }
 
-  // How much each thing is attended to (0–1), a few times a second: the attended voice comes
-  // close (louder, brighter, drier), the rest recede, and the place's sound from that direction
-  // is brought forward.
+  // How much each thing is attended to (0–1): the attended voice comes close (louder, brighter,
+  // drier); the place's sound from that direction comes forward.
   attend(attention) {
     if (!this.voices || !this.running) return;
     const now = this.ctx.currentTime;
@@ -314,41 +477,33 @@ export class MusicEngine {
       v.gain.gain.setTargetAtTime(0.4 + 0.6 * f, now, 0.12);
       v.send.gain.setTargetAtTime(0.4 - 0.28 * f, now, 0.2);
     }
-    let most = 0;
     for (const [id, z] of Object.entries(this.place || {})) {
       const f = Math.max(0, Math.min(1, attention[id] || 0));
-      most = Math.max(most, f);
       if (Math.abs(f - z.level) < 0.02) continue;
       z.level = f;
       z.gain.gain.setTargetAtTime(z.base + z.max * f * f, now, 0.25);
     }
-    if (this.surround) this.surround.gain.setTargetAtTime(SURROUND * (1 - 0.25 * most), now, 0.3);
   }
 
-  // 0 (dark) to 1 (bright): opens the bed's filter.
   setBrightness(b) {
     if (!this.bedFilter) return;
-    const hz = 380 * 2 ** (Math.max(0, Math.min(1, b)) * 2.6);
-    this.bedFilter.frequency.setTargetAtTime(hz, this.ctx.currentTime, 1.5);
+    const hz = 450 * 2 ** (Math.max(0, Math.min(1, b)) * 2.4);
+    this.bedFilter.frequency.setTargetAtTime(hz, this.ctx.currentTime, 2);
   }
 
-  // Which progression the next breath uses (scenes with a ladder).
   setLadder(level) {
-    this.ladder = Math.max(0, Math.min(this.scene.progressions.length - 1, level));
+    this.ladder = this.level.music.ladder ? Math.max(0, Math.min(this.scene.progressions.length - 1, level)) : 0;
   }
 
-  // A moment found in the video: played on the next step.
   event(kind, strength, thingId) {
     this.counts[kind] = (this.counts[kind] || 0) + 1;
     this.queue.push({ kind, strength, thingId });
   }
 
-  // Called when a thing changes state (see score.js).
   onAction(th, action) {
     if (action === 'wake') th.glintNow = true;
     if (action === 'notice') th.noticeNow = true;
-    if (action === 'sing') th.voice = { line: vary(th.def.motif, 0), harm: null, cursor: 0, active: true };
-    // On 'rest' the current phrase plays to its end (see #thingStep).
+    if (action === 'sing') th.voice = { line: this.#line(th, 0), harm: null, cursor: 0, active: true };
   }
 
   fadeOut(seconds = 6) {
@@ -364,21 +519,24 @@ export class MusicEngine {
     this.timer = 0;
     if (this.drone) for (const o of this.drone) try { o.stop(); } catch { /* already stopped */ }
     this.drone = null;
-    for (const node of [this.bedOut, this.voicesOut]) node?.disconnect();
+    for (const node of [this.bedOut, ...(this.loops || []).map((l) => l.input), this.fragments?.input]) node?.disconnect();
+    for (const v of Object.values(this.voices || {})) v.panner.disconnect();
+    for (const g of this.grooves || []) g.input.disconnect();
   }
 
   // ---------- scheduling ----------
 
-  // Schedules everything due in the next LOOKAHEAD seconds. Called by the timer (and by tests).
   pump() {
     if (!this.running || !this.scene) return;
     const horizon = this.ctx.currentTime + LOOKAHEAD;
     while (this.nextStepTime < horizon) {
-      const swung = this.step % 2 ? this.swing * SIXTEENTH : 0;
-      this.#step(this.step, this.nextStepTime + swung);
+      const sixteenth = 15 / this.bpmAt(this.nextStepTime);
+      const swung = this.step % 2 ? this.swing * sixteenth : 0;
+      this.#step(this.step, this.nextStepTime + swung, sixteenth);
       this.step++;
-      this.nextStepTime += SIXTEENTH;
+      this.nextStepTime += sixteenth;
     }
+    this.#loopsAndFragments(horizon);
   }
 
   #play(kind, out, t, midi, velocity, seconds) {
@@ -390,34 +548,44 @@ export class MusicEngine {
     return this.bank.info(kind)?.sustain || SUSTAINED.has(FALLBACK[kind] || kind);
   }
 
-  #step(n, t) {
+  #shape(chord) {
+    return this.level.music.simpleChords ? simplifyChord(chord) : chord;
+  }
+
+  #line(th, k) {
+    return thin(vary(th.def.motif, k, this.rand), this.level.music.melody, this.rand);
+  }
+
+  #step(n, t, sixteenth) {
     const s = n % STEPS;
     const phase = phaseAt(t - this.t0, this.tl);
     if (phase === 'end') return;
-    if (s === 0) this.#phrase(Math.floor(n / STEPS), t, phase);
-    this.#groove(s % 16, t, phase);
+    if (s === 0) this.#phrase(Math.floor(n / STEPS), t, phase, sixteenth * STEPS);
+    this.#groove(s % 16, t, phase, sixteenth);
     for (const th of this.things) {
-      if (th.noticeNow) this.#notice(th, t);
-      if (s % 2 === 0) this.#thingStep(th, s / 2, t, phase);
+      if (th.noticeNow) this.#notice(th, t, sixteenth);
+      if (s % 2 === 0) this.#thingStep(th, s / 2, t, phase, sixteenth * 2);
     }
-    while (this.queue.length) this.#playEvent(this.queue.shift(), t, phase);
+    while (this.queue.length) this.#playEvent(this.queue.shift(), t, phase, sixteenth);
   }
 
-  #phrase(index, t, phase) {
+  #phrase(index, t, phase, phraseSeconds) {
     const scene = this.scene;
-    this.chord = phase === 'settle' ? scene.home : chordAt(scene.progressions[this.ladder], index);
-    const sessionT = t - this.t0;
-    if (index >= BED_FROM_PHRASE) {
-      // Quieter as the session settles; the last breath is left to the place.
-      const left = this.tl.total - sessionT;
+    const every = this.level.music.chordEvery;
+    if (phase === 'settle') this.chord = this.#shape(scene.home);
+    else if (index % every === 0) this.chord = this.#shape(chordAt(scene.progressions[this.ladder], Math.floor(index / every)));
+    const left = this.tl.total - (t - this.t0);
+    if (index >= 1 && index % every === 0) {
       const fade = phase === 'settle' ? Math.max(0, Math.min(1, (left - 6) / 30)) : 1;
-      if (fade > 0) this.#bed(t, fade);
+      if (fade > 0) this.#bed(t, fade, phraseSeconds * every);
     }
-    // The breath: swell for INHALE seconds, then fall. The bed steps back while things sing.
+    // The echo repeats on a dotted quarter of the current tempo.
+    this.echo.delayTime.setTargetAtTime((phraseSeconds / 8) * 1.5, t, 2);
+    // The breath: swell, then fall. The bed steps back while things sing.
     const singing = this.things.filter((th) => th.state === 'singing').length;
     const room = 1 - 0.3 * Math.min(1, singing);
-    this.bedSwell.gain.setTargetAtTime(1 * room, t, 1.2);
-    this.bedSwell.gain.setTargetAtTime(0.55 * room, t + INHALE, 1.8);
+    this.bedSwell.gain.setTargetAtTime(1 * room, t, phraseSeconds * 0.12);
+    this.bedSwell.gain.setTargetAtTime(0.6 * room, t + phraseSeconds * INHALE, phraseSeconds * 0.18);
 
     for (const th of this.things) {
       th.echo = null;
@@ -426,30 +594,61 @@ export class MusicEngine {
         th.echo = sparse(vary(th.def.motif, th.phrases + 1, this.rand), this.rand);
         th.echoLevel = 0.34 * th.memory;
       }
-      if (th.state === 'stirring' && phase === 'awaken' && this.rand() < 0.45 + 0.5 * (th.motion || 0)) {
+      if (th.state === 'stirring' && phase === 'awaken' && this.rand() < (0.45 + 0.5 * (th.motion || 0)) * this.level.effects.glints) {
         th.glint = 2 + Math.floor(this.rand() * 12);
       }
     }
   }
 
-  #bed(t, fade) {
+  // The pad, voiced open: the root low, the other chord tones above it, held across the chord.
+  #bed(t, fade, seconds) {
     const scene = this.scene;
-    const notes = this.chord.map((s) => scene.key - 12 + s).sort((a, b) => a - b);
-    if (scene.pad === 'strings' && this.bank.has('violas')) {
-      const level = 0.16 * fade;
-      notes.forEach((midi, i) => {
-        const kind = i === 0 ? 'cello' : 'violas';
-        this.#play(kind, this.bedFilter, t, i === 0 ? midi - 12 : midi, level, PHRASE + 1.2);
+    const sorted = [...this.chord].sort((a, b) => a - b);
+    const notes = [scene.key - 24 + sorted[0], ...sorted.map((s) => scene.key - 12 + s)];
+    const synthLevel = (scene.pad?.synth ?? 0.03) * fade;
+    for (const midi of notes) ambientPad(this.ctx, this.bedFilter, t, midi, synthLevel, seconds + 1);
+    if (scene.pad?.strings && this.bank.has('violas')) {
+      const level = scene.pad.strings * fade;
+      sorted.forEach((s, i) => {
+        const midi = scene.key - 12 + s;
+        this.#play(i === 0 ? 'cello' : 'violas', this.bedFilter, t + i * 0.4, i === 0 ? midi - 12 : midi, level, seconds + 0.8);
       });
-      if (this.ladder >= 2) this.#play('violins', this.bedFilter, t, notes[notes.length - 1] + 12, level * 0.8, PHRASE + 1.2);
-    } else {
-      const level = (scene.padLevel ?? 0.026) * fade;
-      for (const midi of notes) padNote(this.ctx, this.bedFilter, t, midi, level, PHRASE + 1.5);
     }
   }
 
-  // The scene's accompaniment: plays while things are awake, fading as the session settles.
-  #groove(s16, t, phase) {
+  // Loops and fragments run on their own clocks, not on the beat.
+  #loopsAndFragments(horizon) {
+    const st = (time) => time - this.t0;
+    for (const l of this.loops) {
+      while (l.next < horizon) {
+        const phase = phaseAt(st(l.next), this.tl);
+        if (phase === 'end') { l.next = Infinity; break; }
+        const quiet = phase === 'settle' ? 0.6 : 1;
+        const midi = fitToChord(pentaMidi(this.scene.key + 12 * l.octave, l.degree, this.scale), this.scene.key, this.chord, false);
+        const seconds = Math.min(9, l.period * 0.4);
+        this.#play(l.instrument, l.input, l.next, midi, (0.26 + 0.1 * this.rand()) * quiet, seconds);
+        l.next += l.period;
+      }
+    }
+    const f = this.fragments;
+    if (!f) return;
+    while (f.next < horizon) {
+      const phase = phaseAt(st(f.next), this.tl);
+      if (phase !== 'awaken') { f.next = phase === 'end' ? Infinity : f.next + 8; if (phase === 'end') break; continue; }
+      const phrase = f.def.phrases[f.k % f.def.phrases.length];
+      const base = this.scene.key + 12 * (f.def.octave ?? 0);
+      let t = f.next;
+      phrase.forEach((d, i) => {
+        const midi = fitToChord(pentaMidi(base, d, this.scale), this.scene.key, this.chord, i === phrase.length - 1);
+        this.#play(f.def.instrument, f.input, t, midi, 0.32 + 0.12 * this.rand(), 3);
+        t += 0.55 + 0.45 * this.rand(); // rubato: never the same spacing twice
+      });
+      f.k++;
+      f.next += f.def.periods[f.k % f.def.periods.length];
+    }
+  }
+
+  #groove(s16, t, phase, sixteenth) {
     if (!this.grooves.length) return;
     const st = t - this.t0;
     let level = 0;
@@ -461,30 +660,29 @@ export class MusicEngine {
       const val = g.def.pattern[s16];
       if (val == null) continue;
       const accent = s16 % 4 === 0 ? 1 : 0.72;
-      const vel = g.def.level * level * accent * (0.9 + 0.2 * this.rand());
+      const vel = g.def.level * this.level.music.groove * level * accent * (0.9 + 0.2 * this.rand());
       g.input.gain.value = 1;
       if (g.def.unpitched) {
         this.bank.hit(g.def.instrument, this.ctx, g.input, t, val, vel);
       } else {
         const oct = Math.floor(val / sorted.length);
         const midi = this.scene.key + 12 * ((g.def.octave || 0) + oct) + sorted[val % sorted.length];
-        this.#play(g.def.instrument, g.input, t, midi, vel, this.#sustained(g.def.instrument) ? STEP * 1.8 : undefined);
+        this.#play(g.def.instrument, g.input, t, midi, vel, this.#sustained(g.def.instrument) ? sixteenth * 3.6 : undefined);
       }
     }
   }
 
-  // A thing has just been looked at: it answers at once with the opening of its motif.
-  #notice(th, t) {
+  #notice(th, t, sixteenth) {
     th.noticeNow = false;
     if (th.voice?.active) return;
     const notes = th.def.motif.filter((d) => d != null).slice(0, 2);
-    notes.forEach((d, i) => this.#note(th, d + (i ? 0 : 0), t + i * SIXTEENTH, 1, 0.5, null, 0));
+    notes.forEach((d, i) => this.#note(th, d, t + i * sixteenth, 1, 0.5, null, 0, sixteenth * 2));
   }
 
-  #thingStep(th, s, t, phase) {
+  #thingStep(th, s, t, phase, eighth) {
     if (th.glintNow) {
       th.glintNow = false;
-      if (!th.voice?.active) this.#note(th, firstNote(th.def.motif), t, s, 0.3, null, 0);
+      if (!th.voice?.active) this.#note(th, firstNote(th.def.motif), t, s, 0.3, null, 0, eighth);
     }
     const v = th.voice;
     if (v?.active) {
@@ -492,70 +690,69 @@ export class MusicEngine {
       const level = (singing ? 0.7 : 0.55) * (0.72 + 0.1 * Math.min(th.phrases, 3));
       const d = v.line[v.cursor];
       if (d != null) {
-        this.#note(th, d, t, s, level, v.line, v.cursor);
-        if (v.harm?.[v.cursor] != null) this.#note(th, v.harm[v.cursor], t, s, level * 0.5, v.harm, v.cursor);
+        this.#note(th, d, t, s, level, v.line, v.cursor, eighth);
+        if (v.harm?.[v.cursor] != null) this.#note(th, v.harm[v.cursor], t, s, level * 0.5, v.harm, v.cursor, eighth);
       }
       v.cursor++;
       if (v.cursor >= PHRASE_STEPS) {
         v.cursor = 0;
         if (singing && phase === 'awaken') {
           th.phrases++;
-          v.line = vary(th.def.motif, th.phrases, this.rand);
-          v.harm = th.phrases >= 2 ? harmonyLine(v.line) : null;
+          v.line = this.#line(th, th.phrases);
+          v.harm = th.phrases >= 2 && this.level.music.melody >= 0.8 ? harmonyLine(v.line) : null;
         } else {
           v.active = false;
         }
       }
       return;
     }
-    if (th.echo?.[s] != null) this.#note(th, th.echo[s], t, s, th.echoLevel, th.echo, s);
-    if (th.glint === s) this.#note(th, firstNote(th.def.motif), t, s, 0.22, null, 0);
+    if (th.echo?.[s] != null) this.#note(th, th.echo[s], t, s, th.echoLevel, th.echo, s, eighth);
+    if (th.glint === s) this.#note(th, firstNote(th.def.motif), t, s, 0.22, null, 0, eighth);
   }
 
-  // One note of a thing's line, fitted to the chord and given a length up to the next note.
-  #note(th, degree, t, s, velocity, line, index) {
+  #note(th, degree, t, s, velocity, line, index, eighth) {
     const def = th.def;
     const base = this.scene.key + 12 * (def.octave || 0);
-    const midi = fitToChord(pentaMidi(base, degree), this.scene.key, this.chord, s % 4 === 0);
+    const midi = fitToChord(pentaMidi(base, degree, this.scale), this.scene.key, this.chord, s % 4 === 0);
     let steps = 1;
     if (line) {
       const cap = this.#sustained(def.instrument) ? 8 : 4;
       while (steps < cap && index + steps < line.length && line[index + steps] == null) steps++;
     }
-    const seconds = this.#sustained(def.instrument) ? steps * STEP * 0.95 : undefined;
+    const seconds = this.#sustained(def.instrument) ? steps * eighth * 0.95 : undefined;
     this.#play(def.instrument, this.voices[th.id].input, t, midi, velocity * (def.gain || 1), seconds);
   }
 
-  #playEvent(ev, t, phase) {
+  #playEvent(ev, t, phase, sixteenth) {
     const th = this.things.find((x) => x.id === ev.thingId);
     if (!th || phase === 'end') return;
     const spec = (this.scene.events || []).find((e) => e.kind === ev.kind) || {};
-    const scale = phase === 'arrive' ? 0.7 : phase === 'settle' ? 0.5 : 1;
+    const answers = this.level.effects.answers;
+    const scale = (phase === 'arrive' ? 0.7 : phase === 'settle' ? 0.5 : 1) * (answers === 'gentle' ? 0.7 : 1);
     const out = this.voices[th.id].input;
     const key = this.scene.key + 12 * (th.def.octave || 0);
-    const fit = (d) => fitToChord(pentaMidi(key, d), this.scene.key, this.chord, false);
+    const fit = (d) => fitToChord(pentaMidi(key, d, this.scale), this.scene.key, this.chord, false);
 
     // The bed leans into every event a little.
-    this.bedSwell.gain.setTargetAtTime(1.15, t, 0.5);
-    this.bedSwell.gain.setTargetAtTime(0.7, t + 1.8, 2);
-    if (spec.texture) this.bank.hit(spec.texture, this.ctx, out, t, Math.floor(this.rand() * 3), 0.35 * ev.strength * scale);
-    if (th.voice?.active) return; // a singing thing is not interrupted
+    this.bedSwell.gain.setTargetAtTime(1.12, t, 0.6);
+    this.bedSwell.gain.setTargetAtTime(0.7, t + 2, 2.2);
+    if (spec.texture) this.bank.hit(spec.texture, this.ctx, out, t, Math.floor(this.rand() * 3), 0.3 * ev.strength * scale);
+    if (answers === 'soft' || th.voice?.active) return;
 
     if (ev.kind === 'wave') {
       const start = Math.floor(this.rand() * 3);
       for (let i = 0; i < 6; i++) {
-        const vel = (0.22 + 0.3 * ev.strength) * scale * (1 - i * 0.09);
-        this.#play(spec.instrument || 'harp', out, t + i * 0.12, fit(start + i), vel);
+        this.#play(spec.instrument || 'harp', out, t + i * 0.13, fit(start + i), (0.2 + 0.28 * ev.strength) * scale * (1 - i * 0.09));
       }
     } else if (ev.kind === 'bird') {
       const notes = th.def.motif.filter((d) => d != null);
       const from = Math.floor(this.rand() * Math.max(1, notes.length - 2));
       notes.slice(from, from + 3).forEach((d, i) => {
-        this.#play(spec.instrument || 'flute', out, t + i * SIXTEENTH, fit(d + 5), (0.3 + 0.25 * ev.strength) * scale, 0.3);
+        this.#play(spec.instrument || 'flute', out, t + i * sixteenth, fit(d + 5), (0.28 + 0.22 * ev.strength) * scale, 0.3);
       });
     } else if (ev.kind === 'ripple') {
       const start = 4 + Math.floor(this.rand() * 2);
-      for (let i = 0; i < 3; i++) this.#play(spec.instrument || 'harp', out, t + i * 0.16, fit(start - i), (0.2 + 0.2 * ev.strength) * scale);
+      for (let i = 0; i < 3; i++) this.#play(spec.instrument || 'harp', out, t + i * 0.17, fit(start - i), (0.18 + 0.2 * ev.strength) * scale);
     }
   }
 }
@@ -563,3 +760,5 @@ export class MusicEngine {
 function firstNote(motif) {
   return motif.find((d) => d != null) ?? 0;
 }
+
+export { uvToDirection };

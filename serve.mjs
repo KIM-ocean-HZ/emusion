@@ -61,7 +61,8 @@ async function handle(req, res) {
   }
   if (path.endsWith('/')) path += 'index.html';
   const file = normalize(join(root, path));
-  const hidden = file.split(sep).some((part) => part.startsWith('.') && part.length > 1);
+  // Hidden files (.cert, .source…) are never served; only the part below the root is checked.
+  const hidden = file.slice(root.length).split(sep).some((part) => part.startsWith('.') && part.length > 1);
   if (!file.startsWith(root) || hidden) {
     res.writeHead(404).end('Not found');
     return;

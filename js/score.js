@@ -50,7 +50,9 @@ export function createThing(def, order, tl) {
 }
 
 // Advances one thing by dt seconds. Returns 'wake', 'notice', 'sing', 'rest' or null.
-export function stepThing(th, { dt, t, attention, phase, canSing }) {
+// `dwell` (seconds of attention before singing) and `notice` (whether glances are answered) come
+// from the stress level.
+export function stepThing(th, { dt, t, attention, phase, canSing, dwell = DWELL, notice = true }) {
   const before = th.att;
   th.att += (attention - th.att) * (1 - Math.exp(-dt / SMOOTH));
   if (attention > 0.5) th.lookedSeconds += dt;
@@ -83,7 +85,7 @@ export function stepThing(th, { dt, t, attention, phase, canSing }) {
     }
   }
   th.dwell = th.att >= ATTEND && phase === 'awaken' ? th.dwell + dt : Math.max(0, th.dwell - 2 * dt);
-  if (th.dwell >= DWELL && canSing) {
+  if (th.dwell >= dwell && canSing) {
     th.state = 'singing';
     th.dwell = 0;
     th.away = 0;
@@ -91,7 +93,7 @@ export function stepThing(th, { dt, t, attention, phase, canSing }) {
     th.sungAt.push(Math.round(t));
     return 'sing';
   }
-  if (phase === 'awaken' && before < NOTICE && th.att >= NOTICE && t - th.noticedAt >= NOTICE_AGAIN) {
+  if (notice && phase === 'awaken' && before < NOTICE && th.att >= NOTICE && t - th.noticedAt >= NOTICE_AGAIN) {
     th.noticedAt = t;
     return 'notice';
   }

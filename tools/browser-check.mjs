@@ -6,17 +6,21 @@
 //   node serve.mjs --http &              (in this folder)
 //   node tools/browser-check.mjs [scene] [screenshot.png]
 //
-// Needs the videos (tools/prepare-videos.sh), Google Chrome, and Playwright installed in this folder.
+// Needs the videos (tools/prepare-videos.sh), Google Chrome, and Playwright installed in this folder
+// (or PLAYWRIGHT_FROM=/path/to/package.json).
 
 import { createRequire } from 'node:module';
 
-const require = createRequire(import.meta.url);
+// Playwright comes from the app's dependencies (or from wherever PLAYWRIGHT_FROM, a package.json
+// path, points: useful in a separate worktree without its own node_modules).
+const require = createRequire(process.env.PLAYWRIGHT_FROM || new URL('../package.json', import.meta.url));
 const { chromium } = require('playwright');
 
 const sceneIndex = Number(process.argv[2] || 0);
 const shot = process.argv[3];
 const base = process.env.URL || 'http://localhost:8080/';
-const url = `${base}?debug=1&q=sd&arrive=6&gap=4&settle=8&min=1`;
+const ARRIVE = 14; // long enough to measure the sound before the first thing wakes
+const url = `${base}?debug=1&q=sd&arrive=${ARRIVE}&gap=4&settle=8&min=1`;
 
 const browser = await chromium.launch({
   channel: 'chrome',
@@ -60,8 +64,8 @@ const turn = (yawDeg, pitchDeg = 0) => page.evaluate(([y, p]) => {
   lc.yawObject.rotation.y = (y * Math.PI) / 180;
   lc.pitchObject.rotation.x = (p * Math.PI) / 180;
 }, [yawDeg, pitchDeg]);
-// Left minus right, in dB: of the whole output (optionally only above `highpass` Hz), or of one
-// placed part of the place's sound.
+// Left minus right, in dB: of the whole output, of the nature sound above `highpass` Hz, or of
+// one placed part of the place's sound.
 const balance = (source, highpass) => page.evaluate(async ([source, highpass]) => {
   const m = window.videoRoom.music;
   let pair = window.__lr;
@@ -77,7 +81,7 @@ const balance = (source, highpass) => page.evaluate(async ([source, highpass]) =
       tap.connect(hp, ch).connect(a);
       return a;
     });
-    m.master.connect(tap);
+    m.nature.connect(tap); // the nature sound only: placed music is meant to move as you turn
     await new Promise((r) => setTimeout(r, 150));
   }
   if (source) {
@@ -93,7 +97,7 @@ const balance = (source, highpass) => page.evaluate(async ([source, highpass]) =
     await new Promise((r) => setTimeout(r, 60));
   }
   if (tap && source) m.place[source].panner.disconnect(tap);
-  if (tap && highpass) m.master.disconnect(tap);
+  if (tap && highpass) m.nature.disconnect(tap);
   return 10 * Math.log10((sums[0] + 1e-12) / (sums[1] + 1e-12));
 }, [source, highpass]);
 
@@ -109,21 +113,67 @@ await wait(2500);
 // that come from something visible (the sea, the stream) stay at that thing.
 const anchored = await page.evaluate(() => {
   const { state, music } = window.videoRoom;
-  const first = (state.scene.listen || [])[0];
+  const first = state.scene.anchor;
   const th = first && state.session.things.find((t) => t.id === first.thing);
   return th ? { id: th.id, yaw: (Math.atan2(-th.dir.x, -th.dir.z) * 180) / Math.PI } : null;
 });
 await turn(0);
 await wait(600);
 const front = await balance();
-const frontHigh = await balance(null, 3000);
+// Everything except the placed band: mute it for this measurement.
+// (Its base level is zeroed too, or the engine's attention updates would bring it back.)
+const mutePlaced = (on) => page.evaluate((on) => {
+  for (const z of Object.values(window.videoRoom.music.place || {})) {
+    if (on) { z.saved = z.base; z.base = 0; z.level = -1; } else { z.base = z.saved; z.level = -1; }
+    z.gain.gain.cancelScheduledValues(0);
+    z.gain.gain.value = z.base;
+  }
+}, on);
+await mutePlaced(true);
+await wait(300);
+// The recordings' own content moves (a bird calls on one side), so alternate the two headings a
+// few times and compare their averages: a real swing with the head survives, content drift cancels.
+const alternate = await page.evaluate(async () => {
+  const m = window.videoRoom.music;
+  const lc = document.getElementById('camera').components['look-controls'];
+  const tap = m.ctx.createChannelSplitter(2);
+  const pair = [0, 1].map((ch) => {
+    const hp = m.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 3000;
+    const a = m.ctx.createAnalyser();
+    a.fftSize = 2048;
+    tap.connect(hp, ch).connect(a);
+    return a;
+  });
+  m.nature.connect(tap);
+  const buf = new Float32Array(2048);
+  const sums = { front: [0, 0], right: [0, 0] };
+  for (let round = 0; round < 6; round++) {
+    for (const [name, yaw] of [['front', 0], ['right', -Math.PI / 2]]) {
+      lc.yawObject.rotation.y = yaw;
+      lc.pitchObject.rotation.x = 0;
+      await new Promise((r) => setTimeout(r, 250));
+      for (let i = 0; i < 4; i++) {
+        pair.forEach((a, ch) => { a.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x; sums[name][ch] += s; });
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    }
+  }
+  m.nature.disconnect(tap);
+  const db = ([l, r]) => 10 * Math.log10((l + 1e-12) / (r + 1e-12));
+  return { front: db(sums.front), right: db(sums.right) };
+});
+const frontHigh = alternate.front;
+const rightHigh = alternate.right;
 await turn(-90);
-await wait(600);
+await wait(300);
+await mutePlaced(false);
+await wait(300);
 const right = await balance();
-const rightHigh = await balance(null, 3000);
 // Leaves, birds and spray come from all around: they must not swing to one side with the head.
 // (The whole output may lean towards a dominant placed source, such as the surf in front.)
-check(Math.abs(frontHigh) < 3 && Math.abs(rightHigh - frontHigh) < 3, `sounds from all around do not swing to one side as you turn (above 3 kHz, left−right ${frontHigh.toFixed(1)} dB facing front, ${rightHigh.toFixed(1)} dB turned right)`);
+check(Math.abs(frontHigh) < 3 && Math.abs(rightHigh - frontHigh) < 3, `nature sounds from all around do not swing to one side as you turn (above 3 kHz, without the placed band: left−right ${frontHigh.toFixed(1)} dB facing front, ${rightHigh.toFixed(1)} dB turned right)`);
 console.log(`     (whole output: ${front.toFixed(1)} dB facing front, ${right.toFixed(1)} dB turned right)`);
 if (anchored) {
   // Face the source, then turn 90° right of it: it must be centred, then in the left ear.
@@ -144,7 +194,7 @@ const early = await page.evaluate(() => ({
 check(early.running, 'audio is running');
 check(!early.paused && early.videoTime > 1, `the video plays (at ${early.videoTime.toFixed(1)} s)`);
 
-await waitUntil(6 + 0.3);
+await waitUntil(ARRIVE + 0.3);
 const woke = await page.evaluate(() => window.videoRoom.state.session.things[0].state);
 check(woke !== 'asleep', `the first thing wakes when the arrive part ends (${woke})`);
 // Now turn the view to it.
@@ -209,6 +259,25 @@ const log = await page.evaluate(() => ({
 }));
 console.log('actions so far:', JSON.stringify(log.actions));
 console.log('video events heard:', JSON.stringify(log.counts));
+// Switching on another nature recording during the session makes it sound.
+const added = await page.evaluate(async () => {
+  const row = [...document.querySelectorAll('#mixerRows input[type=range]')].find((r) => r.dataset.id === 'night');
+  if (!row) return null;
+  row.value = 60;
+  row.dispatchEvent(new Event('input'));
+  await new Promise((r) => setTimeout(r, 2500));
+  const { music, natureEls } = window.videoRoom;
+  const an = music.ctx.createAnalyser();
+  an.fftSize = 2048;
+  music.natureGains.night.connect(an);
+  await new Promise((r) => setTimeout(r, 300));
+  const buf = new Float32Array(2048);
+  an.getFloatTimeDomainData(buf);
+  let s = 0;
+  for (const x of buf) s += x * x;
+  return { playing: !natureEls.night.paused, rms: Math.sqrt(s / buf.length) };
+});
+check(added && added.playing && added.rms > 0.001, `a nature sound switched on during the session plays (${added ? `rms ${added.rms.toFixed(4)}` : 'no mixer row'})`);
 check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 
 await browser.close();

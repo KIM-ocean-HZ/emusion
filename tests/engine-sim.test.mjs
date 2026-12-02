@@ -4,7 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SCENES } from '../js/scenes.js';
-import { timeline, phaseAt, createThing, stepThing, scriptedAttention, MAX_SINGING } from '../js/score.js';
+import { timeline, phaseAt, createThing, stepThing, scriptedAttention } from '../js/score.js';
+import { LEVELS } from '../js/levels.js';
 import { uvToDirection, angleBetween, attentionFor } from '../js/geometry.js';
 
 // ---- a minimal stand-in for AudioContext that records started oscillators ----
@@ -35,6 +36,8 @@ class FakeContext {
   createDynamicsCompressor() { const n = new Node(this); for (const k of ['threshold', 'knee', 'ratio', 'attack', 'release']) n[k] = new Param(); return n; }
   createConvolver() { return new Node(this); }
   createChannelSplitter() { return new Node(this); }
+  createChannelMerger() { return new Node(this); }
+  createDelay() { const n = new Node(this); n.delayTime = new Param(); return n; }
   createPanner() { const n = new Node(this); n.positionX = new Param(); n.positionY = new Param(); n.positionZ = new Param(); return n; }
   createBuffer(ch, len) { return { sampleRate: this.sampleRate, getChannelData: () => new Float32Array(len) }; }
   createBufferSource() { const n = new Node(this); n.start = () => {}; n.stop = () => {}; return n; }
@@ -58,13 +61,15 @@ function gazePlan(things, t, tl) {
   return looking ? target.dir : { x: 0, y: -1, z: 0 };
 }
 
-function runSession(scene, { interactive, minutes = 4, seed = 1 }) {
+function runSession(scene, { interactive, level, minutes = 4, seed = 1 }) {
   const music = new MusicEngine();
   music.unlock();
   const ctx = music.ctx;
-  const tl = timeline(minutes * 60);
-  const things = scene.things.map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
-  music.start(scene, things, tl, { seed });
+  const it = level.interaction;
+  const tl = timeline(minutes * 60, { arrive: it.arrive, gap: it.gap, settle: 35 });
+  const things = scene.things.slice(0, it.things)
+    .map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
+  music.start(scene, things, tl, { seed, level, mix: scene.nature });
   clearInterval(music.timer); // drive the clock by hand instead
   const dt = 0.05;
   const sang = new Set();
@@ -79,32 +84,37 @@ function runSession(scene, { interactive, minutes = 4, seed = 1 }) {
       : scriptedAttention(things, t, tl);
     let singing = things.filter((th) => th.state === 'singing').length;
     for (const th of things) {
-      const a = stepThing(th, { dt, t, attention: att[th.id], phase, canSing: singing < MAX_SINGING });
+      const a = stepThing(th, { dt, t, attention: att[th.id], phase, canSing: singing < it.maxSinging, dwell: it.dwell, notice: it.notice });
       if (a === 'sing') { singing++; sang.add(th.id); }
       if (a === 'rest') singing--;
       if (a) music.onAction(th, a);
     }
     music.attend(Object.fromEntries(things.map((th) => [th.id, th.att])));
     maxSinging = Math.max(maxSinging, singing);
-    if (Math.round(now * 20) % 20 === 0) music.event(scene.events[0].kind, 0.7, scene.events[0].thing);
+    if (scene.events.length && Math.round(now * 20) % 20 === 0) music.event(scene.events[0].kind, 0.7, scene.events[0].thing);
     if (scene.ladder) music.setLadder(Math.floor(t / 60));
     music.setBrightness(0.5);
     music.pump(); // as its timer would
   }
+  const bpm = [music.bpmAt(music.t0), music.bpmAt(music.t0 + tl.total)];
   music.stop();
-  return { ctx, things, sang, maxSinging, counts: music.counts, tl };
+  return { ctx, things, sang, maxSinging, counts: music.counts, tl, bpm };
 }
 
 for (const scene of SCENES) {
+  for (const [levelId, level] of Object.entries(LEVELS)) {
   for (const interactive of [true, false]) {
-    test(`${scene.id}, ${interactive ? 'with' : 'without'} gaze: a whole session runs and every thing gets to sing`, () => {
-      const r = runSession(scene, { interactive });
-      assert.equal(r.sang.size, scene.things.length, `sang: ${[...r.sang].join(', ')}`);
-      assert.ok(r.maxSinging <= MAX_SINGING);
-      assert.ok(r.ctx.started.length > 500, `${r.ctx.started.length} oscillators started`);
+    test(`${scene.id}, ${levelId} stress, ${interactive ? 'with' : 'without'} gaze: a whole session runs and every thing gets to sing`, () => {
+      const r = runSession(scene, { interactive, level });
+      assert.equal(r.sang.size, r.things.length, `sang: ${[...r.sang].join(', ')}`);
+      assert.equal(r.things.length, Math.min(level.interaction.things, scene.things.length));
+      assert.ok(r.maxSinging <= level.interaction.maxSinging);
+      assert.ok(Math.abs(r.bpm[0] - level.music.bpm[0]) < 0.01 && Math.abs(r.bpm[1] - level.music.bpm[1]) < 0.01, `tempo eases ${r.bpm}`);
+      assert.ok(r.ctx.started.length > 200, `${r.ctx.started.length} oscillators started`);
       const late = r.ctx.started.filter((o) => o.t > r.tl.total + 0.2);
       assert.equal(late.length, 0, 'nothing is scheduled after the end');
       for (const th of r.things) assert.notEqual(th.state, 'singing', `${th.id} stopped singing by the end`);
     });
   }
+}
 }

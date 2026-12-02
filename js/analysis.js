@@ -2,7 +2,10 @@
 //
 //   VideoSampler  shrinks the current frame to 64 × 32 pixels a few times a second and keeps
 //                 brightness, warmth (red minus blue) and movement (change since the last look)
-//                 for every pixel. Positions use the same u, v as scenes.js.
+//                 for every pixel. Positions use the same u, v as scenes.js. The frame is first
+//                 shrunk on the graphics card, so only a small image is ever read back: reading
+//                 a 5.7K frame directly took about 10 ms each time and could make the picture
+//                 stutter; this takes under 3 ms.
 //   SoundBands    splits the video's own sound into a low band (waves, water) and a high band
 //                 (birds) and reports how loud each is.
 
@@ -11,7 +14,11 @@ export class VideoSampler {
     this.video = video;
     this.w = w;
     this.h = h;
-    this.canvas = document.createElement('canvas');
+    this.stage = document.createElement('canvas'); // drawn on the graphics card
+    this.stage.width = w * 4;
+    this.stage.height = h * 4;
+    this.sg = this.stage.getContext('2d');
+    this.canvas = document.createElement('canvas'); // read back
     this.canvas.width = w;
     this.canvas.height = h;
     this.g = this.canvas.getContext('2d', { willReadFrequently: true });
@@ -27,7 +34,8 @@ export class VideoSampler {
     const v = this.video;
     if (v.readyState < 2) return false;
     try {
-      this.g.drawImage(v, 0, 0, this.w, this.h);
+      this.sg.drawImage(v, 0, 0, this.stage.width, this.stage.height);
+      this.g.drawImage(this.stage, 0, 0, this.w, this.h);
       const d = this.g.getImageData(0, 0, this.w, this.h).data;
       let sum = 0;
       for (let i = 0, p = 0; i < this.lum.length; i++, p += 4) {
