@@ -95,6 +95,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 details { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
 summary { cursor: pointer; color: var(--muted); }
 details label { margin: 10px 0; }
+.panel a { color: var(--accent); }
 code { font-size: 12px; background: #1b222b; padding: 1px 5px; border-radius: 4px; }
 
 #reticle {

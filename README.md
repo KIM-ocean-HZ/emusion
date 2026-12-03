@@ -1,9 +1,17 @@
-# Video Room (360° video + music prototype)
+# Emusion (360° video + music prototype)
 
 A prototype, started 30 November 2026. A real place in 360° video, with music that grows
 out of the place's own sound and follows **what happens in the video** and **where the viewer
 looks**. The design and the reasons behind it are in
 [docs/2026-11-30-360-video-music-design.md](docs/2026-11-30-360-video-music-design.md).
+
+From 3 December 2026 this prototype is called **Emusion** (owner's choice). It was called the
+Video Room. To share it as a website from this computer, see
+[Share it from this computer](#share-it-from-this-computer).
+
+A test page, [`live.html`](#live-the-world-right-now-livehtml), puts six live cameras around
+the viewer instead of a recorded place, with the same music engine following the world clock, each
+place's time of day and its weather. It is a test only, not part of the shared site.
 
 Checked so far: unit tests and an automated run in desktop Chrome (see "Checks"). **Not yet tried
 on a headset or a phone, and nobody has listened to it with participants.**
@@ -32,6 +40,7 @@ node tools/prepare-ambience.mjs  # once: downloads the nature recordings into as
 node tools/prepare-samples.mjs   # only if assets/samples is missing: downloads the instruments (CC0)
 node serve.mjs               # HTTPS for phones and headsets on the same Wi-Fi
 node serve.mjs --http        # or http://localhost:8080/ on this computer only
+npm run share                # or a public link anyone can open (see below)
 ```
 
 Use headphones: the voices are placed in 3D. On a laptop, drag, swipe or use the arrow keys, or let
@@ -39,6 +48,34 @@ the guide move the view (see "Looking around"); on a phone, move it around you; 
 choose "Start in the headset". Press E to end early. For smooth playback, do not run
 `prepare-videos.sh` (or any other video encoding) at the same time: the encoder and the player
 share the computer's media engine.
+
+### Share it from this computer
+
+```sh
+brew install cloudflared     # once
+npm run share                # prints https://….trycloudflare.com/; Ctrl+C stops sharing
+```
+
+This computer is the server. `npm run share` starts the server in site mode and opens a
+[Cloudflare quick tunnel](https://try.cloudflare.com/)
+to it. Anyone with the printed link can open Emusion over HTTPS, from any network, on a computer,
+a phone (motion sensors work, because the link is HTTPS) or a headset. Nobody needs an account.
+
+- **What it shares.** Only the page, its code and its media ([`site.mjs`](site.mjs) lists them).
+  The Live test page, the tests, the tools and these notes are not served. The link asks search
+  engines not to index it, because the footage is credited for a presentation, not published.
+- **How long it works.** The link works while the command runs and this computer is awake and
+  online. It keeps the computer from sleeping while sharing, but closing a laptop's lid still sleeps
+  it. The link changes every time. A fixed address would need a Cloudflare account and a domain.
+- **Quality.** Viewers elsewhere get the 2K videos, about 10 Mbit/s each, from this computer's
+  upload. On 3 December the upload here measured 240–290 Mbit/s, enough for many viewers at once.
+  A home connection may manage only a few.
+- **Networks that block it.** The tunnel reaches Cloudflare on port 7844, over UDP or TCP. The
+  command tests TCP first and uses it when it gets through, because many networks block only UDP.
+  If a network blocks both, the command says so: share from home Wi-Fi or a phone hotspot, or give
+  people in the same room the Wi-Fi address from `node serve.mjs`.
+- **Test sessions.** A session's log stays in the viewer's own browser. To collect it, ask them to
+  use "Download sessions" (see "Running test sessions") and send you the file.
 
 ### Options (add to the address)
 
@@ -167,6 +204,67 @@ The scores live in [`js/scenes.js`](js/scenes.js): key (and scale, if not the ma
 chords, where each thing is on the frame, its instrument, motif and waking order, which events it
 answers, the default nature mix and the background loops. Change the music there.
 
+## Live: the world right now (`live.html`)
+
+Added 2 December 2026 (owner's choice; the design and the options considered are iteration 6 of the
+[design record](docs/2026-11-30-360-video-music-design.md)). Six live cameras stand
+around you as windows, placed by longitude: to your right it is already later in the day, to your
+left earlier, and the date line is behind you, so turning round moves through the day as it is
+now. The music engine and the "settle, then awaken" interaction are the Video Room's; what the
+music listens to is different.
+
+Open `http://localhost:8080/live.html` from the same server (an internet connection is needed), or
+follow the link on the Video Room's start screen. **Before a session**, run
+`node tools/live-check.mjs --frames /tmp/live.png` and look at the frames: live video IDs change when
+a channel restarts its stream, and a channel may show recorded highlights while its camera is down
+(explore.org's Brooks Falls marks them HIGHLIGHT; it was dropped for that reason). A daylight
+picture where the label says night means the place should be swapped for a spare.
+
+| The music follows | How |
+| --- | --- |
+| The world clock | The tempo stays at 48 bpm and two-bar phrases are numbered from 1 January 1970 (UTC), so the chord changes every 20 seconds at the same moment for everyone listening, on any computer whose clock sets itself. The pill at the top shows the shared chord and breathes with the phrase. The stress level only voices it more or less simply. |
+| Each place's time of day | The sun's altitude there, worked out on the page: by day the place sings on its day instrument; at dawn and dusk a little softer; at night on a softer, lower instrument, with only the downbeats of its motif. The sky behind the windows and the brightness of the pad follow the places you look at. |
+| Each place's weather | [Open-Meteo](https://open-meteo.com/), every 15 minutes, at the camera's own elevation: rain or snow there sends falling notes (plucked psaltery, glockenspiel) from its window; wind makes a waiting place call more often; cloud dims it a little. A thunderstorm is only rain: nothing may startle. |
+| Where you look | As in the Video Room: the place you face answers, sings after a moment's attention, and recedes when you look away. Its own live sound comes up to full while the others murmur at a tenth. At "Very stressed" only the three places nearest to where you start wake; at the other levels all six do. |
+
+| Place | Camera (YouTube) | Day / night voice |
+| --- | --- | --- |
+| Hjørundfjorden, Norway | Live Norway, [Hjørundfjorden Live](https://www.youtube.com/watch?v=NKaFizWO6w0) (no sound) | harp / horn |
+| Namib Desert, Namibia | NamibiaCam, Gondwana Collection, [Live stream in the Namib Desert](https://www.youtube.com/watch?v=ydYDqZQpim8) | marimba / flute |
+| Mount Mamaon, Philippines | explore.org, [Philippine Eagle Wild Nest](https://www.youtube.com/watch?v=m20bKZNdi98) (black at night) | vibraphone / clarinet |
+| Taiaroa Head, New Zealand | Cornell Lab and NZ DOC, [Royal Albatross Cam](https://www.youtube.com/watch?v=Mm_zVDDUeNA) (loud wind: played at 8%) | folk harp / cello |
+| Decorah, Iowa, USA | explore.org, [Decorah Eagles North Nest](https://www.youtube.com/watch?v=GGIE1E-kaMQ) | piano / bowed psaltery |
+| Isla Tova, Argentina | explore.org, [Magellanic Penguin Colony](https://www.youtube.com/watch?v=mrJ4JF2MovU) | kalimba / bowed vibraphone |
+
+Chosen on 2 December 2026 from 23 screened streams: live, embeddable, the place's own sound (or
+none) without added music, no identifiable people, and a frame from the live edge that matched the
+local time. Spares are listed in `js/live-places.js`; swapping one in means copying its fields into
+a place (and giving it instruments and a motif).
+
+How it differs from the Video Room, because the streams play in YouTube's own embedded player:
+
+- **Windows, not immersion.** Live 360° streams are rare and unreliable, so the places are flat.
+- **No headset.** An embedded player cannot be drawn inside WebXR. Laptop and phone only.
+- **The page cannot read the streams.** It can set a player's volume, but cannot place its sound in
+  3D or analyse its picture or sound, so nothing on camera (an animal arriving) makes music; time of
+  day and weather stand in. Relaying the streams through this computer would allow all of this; it
+  was considered and deferred (design record, iteration 6).
+- **No guide yet**, and no nature recordings: each place brings its own sound.
+
+Players that start behind their live edge (two started an hour behind on 2 December) are moved up
+to it, and checked every 20 seconds. A stream that stops shows "not streaming right now" in its
+window; its music carries on.
+
+Options: `?interactive=0`, `?debug=1` (H hides the values), `?arrive=10&gap=6`, `?min=`, `?music=`
+as in the Video Room; `?amb=0.5` scales the streams' volume; `?lon=-1.15` sets your longitude (by
+default it is guessed from the computer's time zone, which puts the United Kingdom at 0°).
+
+Privacy and credits: the players use YouTube's privacy-enhanced embed (`youtube-nocookie.com`);
+each window names its camera and links to the stream. Weather data by Open-Meteo.com (CC BY 4.0,
+free for non-commercial use); the page sends Open-Meteo only the six cameras' positions. Nothing
+about the viewer leaves the computer, and sessions are logged on the device as in the Video Room
+(`app: "video-room-live"`, with each place's local time, sun, weather and stream state at the start).
+
 ## Videos and rights
 
 The clips are YouTube videos, used for the presentation with their sources credited (decided
@@ -206,9 +304,17 @@ the view started guided and how many seconds the guide moved it) and
 ## Checks
 
 ```sh
-npm test                                   # unit tests: geometry, theory, score, detection, scenes
+npm test                                   # unit tests: geometry, theory, score, detection, scenes, live, shared site
 node serve.mjs --http & node tools/browser-check.mjs 0 /tmp/shot.png
+node tools/live-check.mjs --frames /tmp/live.png        # are the six cameras live, and do they look it?
+node tools/live-browser-check.mjs /tmp/live             # the live page in Chrome (server running)
 ```
+
+The live browser check opens `live.html` in Chrome against the real streams and weather and checks
+that at least four of the six streams play, the weather arrives for all six, the music follows the
+world clock, the players are unmuted by Start, every player is at its live edge, the first place
+sings while looked at with its own sound louder than the others, and lets go when the view turns
+away.
 
 The browser check opens the page in Chrome and checks that the instruments load, that sounds from
 all around (above 3 kHz) do not swing to one side when turning 90°, that a placed source (the sea,
@@ -234,13 +340,15 @@ heavy work first (a video encode running alongside makes everything stutter).
 | `js/levels.js` | The three stress levels |
 | `js/sampler.js` | Plays the recorded instruments (nearest sample, re-pitched; long notes by overlapping copies) |
 | `js/synth.js` | Synthesised stand-ins and the pad |
-| `js/theory.js` | Clock, pentatonic, chords, motif variations |
+| `js/theory.js` | Clock (and the shared world clock), pentatonic, chords, motif variations |
 | `js/score.js` | Session parts and each thing's states |
 | `js/geometry.js` | Frame positions ↔ directions, attention |
 | `js/explore.js` | Looking around on a screen: the guide and the smoothed hand controls |
 | `js/analysis.js`, `js/detect.js` | Reading the picture and the sound; finding waves and bird calls |
 | `js/log.js` | Sessions saved on the device |
-| `serve.mjs` | Local HTTPS server with video ranges |
+| `serve.mjs` | Local HTTPS server with video ranges; `--site` serves only the shared site, for the tunnel |
+| `site.mjs` | What the shared site serves: the page, the modules it imports, the media |
+| `tools/share.mjs` | `npm run share`: site-mode server, Cloudflare quick tunnel, keeps the computer awake, prints the link |
 | `tools/prepare-videos.sh` | Downloads and encodes the clips |
 | `tools/prepare-ambience.mjs` | Downloads and encodes the nature recordings (BBC, RemArc licence; not committed) |
 | `tools/prepare-samples.mjs` | Downloads and encodes the instrument samples, writes their manifest |
@@ -248,3 +356,8 @@ heavy work first (a video encode running alongside makes everything stutter).
 | `tools/browser-check.mjs` | Automated check in Chrome |
 | `tools/perf-check.mjs` | Several minutes in Chrome, measuring what could make it stutter |
 | `vendor/` | A-Frame 1.8.0 (MIT licence) |
+| `live.html`, `live.css`, `js/live.js` | The live page: six windows by longitude, the YouTube players, weather, the shared clock |
+| `js/live-places.js` | The live page's score: the six places, their voices and motifs, and spare cameras |
+| `js/world.js` | The sun's altitude, local time, weather words and what weather does to the music, the ring by longitude |
+| `tools/live-check.mjs` | Checks with yt-dlp that the six cameras are live, and makes a sheet of frames from their live edge |
+| `tools/live-browser-check.mjs` | Automated check of the live page in Chrome |

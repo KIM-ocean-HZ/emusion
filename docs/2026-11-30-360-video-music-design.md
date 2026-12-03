@@ -281,3 +281,94 @@ After the changes, with six nature recordings playing: 120 frames per second, th
 11 ms, no video frames dropped, no stalls, and no gap between audio render calls longer than
 20 ms, for the whole run except the first second (the picture appearing behind the fade from
 black, and the measuring probe itself starting).
+
+## Iteration 6: live cameras, the world right now (2 December)
+
+**Owner's idea (paraphrased from Chinese):** many websites show live cameras; could the prototype
+pick some, so that the viewer feels in step with the world at this moment, with music to interact
+with? Built as a second page, `live.html`, beside the recorded places, not in place of
+them: the 360° direction is unchanged. Owner's choice, 2 December 2026. Nobody but the
+developer's automated checks has tried it yet.
+
+What "in step with the world" asks of the page, and how it answers:
+
+- **The picture is visibly now.** Each window shows the place's local time to the second, its
+  time of day and weather, and a live dot; players that start behind their live edge are moved up.
+- **"Now" is different around the world.** The windows stand by longitude, east to the right, so
+  day and night are laid out around the viewer. At 11:10 UTC on 2 December: Norway in a winter
+  noon twilight and Namibia at midday in front, the Philippines and New Zealand in the night behind
+  to the right, Iowa before dawn and Patagonia in the morning to the left.
+- **Other people share it.** The music's clock is the world clock (phrases numbered from 1 January
+  1970, UTC), so anyone listening now hears the same chord. This holds as far as computers' clocks
+  agree, normally to a fraction of a second; whether a listener notices or cares is untested.
+
+### Options considered: getting the streams
+
+| Option | Gains | Costs |
+| --- | --- | --- |
+| **A. YouTube's own player, embedded (chosen)** | Embedding is what YouTube offers; works from any web page; built in a day | The page cannot read the picture or the sound: nothing on camera can make music, the stream's sound cannot be placed in 3D (volume only), and no headset (an embedded player cannot be drawn in WebXR) |
+| B. Relay through this computer: yt-dlp finds each stream's address and `serve.mjs` passes it on from the page's own address | The streams become ordinary video: movement and sound events could make music as in the recorded places, sound placed in 3D, works in a headset | Goes around YouTube's player, a step beyond the decision about credited YouTube videos; runs only on the demonstration computer; breaks whenever YouTube changes before yt-dlp catches up |
+
+Checked before choosing (10:42 UTC): yt-dlp and ffmpeg took a frame and eight seconds of sound from
+the Tembe Elephant Park stream (an elephant at the waterhole; natural sound averaging −40 dB), so B
+works technically; YouTube's stream addresses carry no permission for other sites to read them,
+which is why B needs the relay. **B is deferred, not rejected:** it is the next step if
+the headset is wanted, or music that answers what happens on camera.
+
+Other sources looked at: Windy's free webcam API gives only small still images whose addresses
+expire after ten minutes and must each link back to Windy; EarthCam and SkylineWebcams offer
+embedding only. Nature cameras on YouTube (explore.org, a non-profit, and similar) fit best: fixed
+cameras, natural sound, many places, embedding allowed.
+
+### Choosing the cameras
+
+23 streams were screened on 2 December: live, embeddable, six seconds of sound measured, a frame
+looked at, the description searched for music. Left out: two that add music (the Homosassa manatee
+cam credits a composer; a Lake Kawaguchiko Fuji cam), silent streams where a sounding one covered
+the same longitudes (Kilpisjärvi and Reykjavík aurora, Fumotoppara Fuji), a road camera with people
+and traffic (Hehuanshan, Taiwan) and an aquarium. A first choice, Brooks Falls in Alaska, was
+dropped after its live edge showed bears fishing in summer daylight at 02:00 local time in December:
+explore.org was showing recorded highlights (marked HIGHLIGHT) while the stream stayed "live". Any
+channel may do this when its camera is down, so `tools/live-check.mjs --frames` makes a sheet of
+live-edge frames labelled with each place's local time and time of day, to look at before a session.
+Two players (Norway, New Zealand) started an hour behind their live edge; the page now moves them up.
+The temperature shown first disagreed with the Norwegian camera's own weather overlay (1 °C against
+6 °C) because the weather service placed the camera at 616 m; each place now gives its camera's
+elevation, and the two agree (5.5 °C).
+
+### The music
+
+The same engine, with three changes for the live page. The tempo holds at 48 bpm, because a shared
+beat cannot slow down across one listener's session as the recorded places do (iteration 3); the
+chord changes every two breaths at every stress level, so all levels share the harmony, which the
+most stressed level voices as open fifths; and a place's instrument, register and density follow
+the sun where it is (night voices are lower, softer and sparser). Rain or snow at a place sends a
+few falling notes from its window; wind makes a waiting place call more often. Each place's own
+live sound murmurs at a tenth of its level until looked at. Eno-style loops on tubular bells and an
+FM bell run on their own periods underneath, as in the recorded places.
+
+### Checked (2 December)
+
+- Unit tests: the sun's altitude (equator at the equinox, London at midsummer, polar night at
+  Tromsø), local times, weather words and effects, the ring (longitude order kept, neighbours at
+  least 51° apart), the world clock (two listeners who start at different moments hear the same
+  chord at the same wall-clock time), and a whole simulated session at each stress level (tempo
+  holds at 48 bpm, the woken places sing and the others stay asleep, every breath plays the shared
+  chord).
+- In Chrome against the real streams (`tools/live-browser-check.mjs`, 11:12 UTC): five of six
+  streams playing within 45 s (the sixth was moving to its live edge), weather for all six, players
+  unmuted by Start, every playing stream at its live edge, the first place sang when looked at with
+  its own sound at full and the others at a tenth, and let go when the view turned away.
+- A fault found by looking at screenshots: the "camera offline" cover was always showing and
+  darkened every window. Fixed.
+
+### Risks and open questions
+
+- Live can disappoint: a waterhole with nothing at it, infrared at night, the Philippine nest black
+  after dark, a stream that ends mid-session. The window says so and its music carries on.
+- At a UK daytime showing, Europe and Africa are in daylight, the Americas before dawn, Asia and the
+  Pacific at night. That is the point of the design, but the cameras should be rechecked at the
+  actual time of the showing.
+- Six streams at once need a steady connection; not measured on the network it will be shown on.
+- Does the shared chord mean anything to a listener? A simple test: two laptops side by side.
+- Still a screen experience: no headset until option B.

@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// Serves the Video Room to this computer, phones and headsets on the same Wi-Fi.
+// Serves Emusion to this computer, phones and headsets on the same Wi-Fi.
 //
 //   node serve.mjs          HTTPS on port 8443, with a self-signed certificate made on first run
 //   node serve.mjs --http   plain HTTP on port 8080 (for this computer only, at http://localhost)
+//   node serve.mjs --site   the shared website: plain HTTP on 127.0.0.1:8090 for the tunnel that
+//                           `npm run share` opens, serving only the files in site.mjs
 //
 // Phones and headsets need HTTPS for motion sensors and VR. The certificate is self-signed, so
 // each device warns once: choose "Advanced" and continue. Videos are served in ranges (206),
@@ -16,10 +18,13 @@ import { createServer as createHttps } from 'node:https';
 import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { siteFiles } from './site.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const useHttp = process.argv.includes('--http');
-const port = Number(process.env.PORT) || (useHttp ? 8080 : 8443);
+const site = process.argv.includes('--site');
+const useHttp = site || process.argv.includes('--http');
+const port = Number(process.env.PORT) || (site ? 8090 : useHttp ? 8080 : 8443);
+const shared = site ? siteFiles(root) : null;
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -52,6 +57,10 @@ async function certificate() {
 }
 
 async function handle(req, res) {
+  if (site && req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { Allow: 'GET, HEAD' }).end();
+    return;
+  }
   let path;
   try {
     path = decodeURIComponent(new URL(req.url, 'http://local').pathname);
@@ -63,7 +72,7 @@ async function handle(req, res) {
   const file = normalize(join(root, path));
   // Hidden files (.cert, .source…) are never served; only the part below the root is checked.
   const hidden = file.slice(root.length).split(sep).some((part) => part.startsWith('.') && part.length > 1);
-  if (!file.startsWith(root) || hidden) {
+  if (!file.startsWith(root) || hidden || (site && !shared(file.slice(root.length).split(sep).join('/')))) {
     res.writeHead(404).end('Not found');
     return;
   }
@@ -77,6 +86,14 @@ async function handle(req, res) {
   }
   const type = TYPES[extname(file).toLowerCase()] || 'application/octet-stream';
   const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' };
+  if (site) {
+    // The footage is credited for a presentation, not published: keep the link out of search.
+    headers['X-Robots-Tag'] = 'noindex, nofollow';
+    headers['X-Content-Type-Options'] = 'nosniff';
+    headers['Referrer-Policy'] = 'no-referrer';
+    // Media does not change while sharing; the page and code may, so they are always revalidated.
+    if (path.startsWith('/assets/')) headers['Cache-Control'] = 'public, max-age=3600';
+  }
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
   if (range) {
     let start = range[1] === '' ? info.size - Number(range[2]) : Number(range[1]);
@@ -98,9 +115,10 @@ async function handle(req, res) {
 }
 
 const server = useHttp ? createHttp(handle) : createHttps(await certificate(), handle);
-server.listen(port, () => {
+// The site is only for the tunnel on this computer, so it does not listen on the network.
+server.listen(port, site ? '127.0.0.1' : undefined, () => {
   const scheme = useHttp ? 'http' : 'https';
-  console.log(`Video Room is being served. Open one of these:`);
+  console.log(`Emusion is being served${site ? ' (site mode, for the tunnel)' : ''}. Open one of these:`);
   console.log(`  ${scheme}://localhost:${port}/`);
   if (!useHttp) {
     for (const list of Object.values(networkInterfaces())) {

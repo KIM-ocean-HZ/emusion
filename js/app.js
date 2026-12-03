@@ -1,4 +1,4 @@
-// Video Room: a 360° video whose music follows what happens in it and where the viewer looks.
+// Emusion (the video room): a 360° video whose music follows what happens in it and where the viewer looks.
 // See docs/2026-11-30-360-video-music-design.md for the design.
 
 import { SCENES } from './scenes.js';

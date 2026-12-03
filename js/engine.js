@@ -22,7 +22,7 @@
 //
 // Everything is scheduled a little ahead on the audio clock, one sixteenth note at a time.
 
-import { PHRASE_STEPS, pentaMidi, chordAt, fitToChord, vary, sparse, harmonyLine, seeded } from './theory.js';
+import { BPM, PHRASE_STEPS, pentaMidi, chordAt, fitToChord, vary, sparse, harmonyLine, seeded, clockGrid } from './theory.js';
 import { phaseAt } from './score.js';
 import { play as synthPlay, ambientPad, SUSTAINED, FALLBACK } from './synth.js';
 import { SampleBank } from './sampler.js';
@@ -284,7 +284,10 @@ export class MusicEngine {
   }
 
   // Starts a session. `things` are the state objects from score.js; `tl` the session timeline.
-  start(scene, things, tl, { seed = Date.now(), level = LEVELS[DEFAULT_LEVEL], mix = {}, musicLevel = 1, ambienceLevel = 1 } = {}) {
+  // `clock`: seconds since the epoch, read now. When given (the live scene), the tempo stays at BPM
+  // and the beat and the chords follow the world clock (see clockGrid in theory.js), so every
+  // listener hears the same chord at the same moment. Session time still starts at 0.
+  start(scene, things, tl, { seed = Date.now(), level = LEVELS[DEFAULT_LEVEL], mix = {}, musicLevel = 1, ambienceLevel = 1, clock = null } = {}) {
     this.stop();
     const c = this.ctx;
     const now = c.currentTime;
@@ -297,9 +300,20 @@ export class MusicEngine {
     this.t0 = now + START_DELAY;
     this.step = 0;
     this.nextStepTime = this.t0;
+    this.phraseBase = 0;
+    this.phraseNumber = null;
+    this.fixedBpm = null;
+    if (clock != null) {
+      const grid = clockGrid(clock, now, this.t0, 15 / BPM);
+      this.fixedBpm = BPM;
+      this.phraseBase = grid.phraseBase;
+      this.step = grid.firstStep;
+      this.nextStepTime = grid.firstTime;
+    }
     this.swing = scene.swing || 0;
     this.scale = scene.scale || undefined; // the major pentatonic unless the scene says otherwise
-    this.chord = this.#shape(scene.progressions[0][0]);
+    this.chordEvery = scene.chordEvery ?? level.music.chordEvery;
+    this.chord = this.#shape(chordAt(scene.progressions[0], Math.floor(this.phraseBase / this.chordEvery)));
 
     this.master.gain.cancelScheduledValues(now);
     this.master.gain.setValueAtTime(0, now);
@@ -438,6 +452,7 @@ export class MusicEngine {
   }
 
   bpmAt(t) {
+    if (this.fixedBpm) return this.fixedBpm;
     return tempoAt(this.level, t - this.t0, this.tl.total);
   }
 
@@ -495,9 +510,11 @@ export class MusicEngine {
     this.ladder = this.level.music.ladder ? Math.max(0, Math.min(this.scene.progressions.length - 1, level)) : 0;
   }
 
-  event(kind, strength, thingId) {
+  // A moment in the video (or, in the live scene, the weather). `instrument` overrides the scene's
+  // instrument for this kind of event.
+  event(kind, strength, thingId, instrument) {
     this.counts[kind] = (this.counts[kind] || 0) + 1;
-    this.queue.push({ kind, strength, thingId });
+    this.queue.push({ kind, strength, thingId, instrument });
   }
 
   onAction(th, action) {
@@ -571,11 +588,14 @@ export class MusicEngine {
 
   #phrase(index, t, phase, phraseSeconds) {
     const scene = this.scene;
-    const every = this.level.music.chordEvery;
+    const every = this.chordEvery;
+    // On the world clock, phrases are numbered from the epoch, so every listener changes chord together.
+    const n = this.phraseBase + index;
+    this.phraseNumber = n;
     if (phase === 'settle') this.chord = this.#shape(scene.home);
-    else if (index % every === 0) this.chord = this.#shape(chordAt(scene.progressions[this.ladder], Math.floor(index / every)));
+    else if (n % every === 0) this.chord = this.#shape(chordAt(scene.progressions[this.ladder], Math.floor(n / every)));
     const left = this.tl.total - (t - this.t0);
-    if (index >= 1 && index % every === 0) {
+    if (index >= 1 && n % every === 0) {
       const fade = phase === 'settle' ? Math.max(0, Math.min(1, (left - 6) / 30)) : 1;
       if (fade > 0) this.#bed(t, fade, phraseSeconds * every);
     }
@@ -726,7 +746,8 @@ export class MusicEngine {
   #playEvent(ev, t, phase, sixteenth) {
     const th = this.things.find((x) => x.id === ev.thingId);
     if (!th || phase === 'end') return;
-    const spec = (this.scene.events || []).find((e) => e.kind === ev.kind) || {};
+    const found = (this.scene.events || []).find((e) => e.kind === ev.kind) || {};
+    const spec = ev.instrument ? { ...found, instrument: ev.instrument } : found;
     const answers = this.level.effects.answers;
     const scale = (phase === 'arrive' ? 0.7 : phase === 'settle' ? 0.5 : 1) * (answers === 'gentle' ? 0.7 : 1);
     const out = this.voices[th.id].input;

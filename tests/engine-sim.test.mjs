@@ -118,3 +118,67 @@ for (const scene of SCENES) {
   }
 }
 }
+
+// The live scene (live.html): the music follows the world clock instead of easing its tempo.
+for (const [levelId, level] of Object.entries(LEVELS)) {
+  test(`live, ${levelId} stress: on the world clock, the tempo holds, the woken places sing, and each chord is the shared one`, async () => {
+    const { LIVE } = await import('../js/live-places.js');
+    const { nightMotif } = await import('../js/world.js');
+    const { chordAt, PHRASE, BPM } = await import('../js/theory.js');
+    const { simplifyChord } = await import('../js/levels.js');
+    const music = new MusicEngine();
+    music.unlock();
+    const ctx = music.ctx;
+    ctx.currentTime = 100;
+    const it = level.interaction;
+    const tl = timeline(240, { arrive: it.arrive, gap: it.gap, settle: 35 });
+    const wake = LIVE.wake[levelId];
+    // Alternate day and night voices, as different places would be at one moment.
+    const things = LIVE.places.map((p, i) => {
+      const v = i % 2 ? p.night : p.day;
+      const def = { id: p.id, label: p.title, instrument: v.instrument, octave: v.octave || 0, gain: v.gain ?? 1, motif: i % 2 ? nightMotif(p.motif) : p.motif };
+      const a = (i * 60 * Math.PI) / 180;
+      const th = { ...createThing(def, i, tl), dir: { x: Math.sin(a), y: 0, z: -Math.cos(a) } };
+      if (i >= wake) th.wakeAt = Infinity;
+      return th;
+    });
+    const wall = 1796208127.3;
+    music.start(LIVE, things, tl, { seed: 5, level, mix: {}, clock: wall });
+    clearInterval(music.timer);
+    assert.equal(music.phraseBase, Math.floor(wall / PHRASE));
+    const sang = new Set();
+    const heard = [];
+    for (let now = 100; now < 100 + tl.total + 2; now += 0.05) {
+      ctx.currentTime = now;
+      const t = music.sessionTime();
+      const phase = phaseAt(t, tl);
+      const gaze = gazePlan(things.slice(0, wake), t, tl);
+      let singing = things.filter((th) => th.state === 'singing').length;
+      for (const th of things) {
+        const a = stepThing(th, { dt: 0.05, t, attention: attentionFor(angleBetween(gaze, th.dir), 12, 20), phase, canSing: singing < it.maxSinging, dwell: it.dwell, notice: it.notice });
+        if (a === 'sing') { singing++; sang.add(th.id); }
+        if (a === 'rest') singing--;
+        if (a) music.onAction(th, a);
+      }
+      music.attend(Object.fromEntries(things.map((th) => [th.id, th.att])));
+      if (Math.round(now * 20) % 160 === 0) music.event('ripple', 0.6, things[1].id, LIVE.rain);
+      music.pump();
+      if (music.phraseNumber != null && heard[heard.length - 1]?.n !== music.phraseNumber) heard.push({ n: music.phraseNumber, chord: music.chord, phase });
+    }
+    const bpm = [music.bpmAt(music.t0), music.bpmAt(music.t0 + tl.total)];
+    music.stop();
+    assert.deepEqual(bpm, [BPM, BPM], 'the tempo holds at the shared 48 bpm');
+    assert.equal(sang.size, wake, `sang: ${[...sang].join(', ')}`);
+    for (const th of things.slice(wake)) assert.equal(th.state, 'asleep', `${th.id} stays asleep at this level`);
+    assert.ok(heard.length >= 20, `${heard.length} breaths`);
+    heard.forEach((h, i) => {
+      if (i) assert.equal(h.n, heard[i - 1].n + 1, 'breaths are consecutive shared phrases');
+      if (h.phase === 'settle') return;
+      const shared = chordAt(LIVE.progressions[0], Math.floor(h.n / LIVE.chordEvery));
+      assert.deepEqual(h.chord, level.music.simpleChords ? simplifyChord(shared) : shared, `breath ${h.n}`);
+    });
+    assert.equal(heard[0].n, Math.floor(wall / PHRASE) + 1, 'the first full breath is the next shared phrase');
+    const early = ctx.started.filter((o) => o.t != null && o.t < 100);
+    assert.equal(early.length, 0, 'nothing is scheduled before the start (the tape echo\'s wobble starts at once, with no time)');
+  });
+}

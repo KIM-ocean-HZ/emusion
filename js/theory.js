@@ -110,6 +110,21 @@ export function harmonyLine(motif) {
   return motif.map((d, i) => (d != null && i % 2 === 0 ? d - 2 : null));
 }
 
+// Lines the music up with the world clock, so that everyone listening hears the same chord at the
+// same moment wherever they are: shared phrase k starts at k × PHRASE seconds after 1 January 1970
+// (UTC). It needs the fixed tempo of BPM.
+//   wall      seconds since the epoch, read at the same moment as `audioNow`
+//   audioNow  the audio clock at that moment
+//   earliest  the earliest audio time the music may start
+// Returns the shared number of the phrase under way at `audioNow` (phraseBase), the audio time it
+// began (origin), and the first sixteenth step after its start that is not before `earliest`.
+export function clockGrid(wall, audioNow, earliest, sixteenth = STEP / 2) {
+  const phraseBase = Math.floor(wall / PHRASE);
+  const origin = audioNow - (wall - phraseBase * PHRASE);
+  const firstStep = Math.max(0, Math.ceil((earliest - origin) / sixteenth - 1e-9));
+  return { phraseBase, origin, firstStep, firstTime: origin + firstStep * sixteenth };
+}
+
 // The first grid time at or after `now` for a grid starting at `origin` with spacing `step`.
 export function nextGridTime(now, origin, step) {
   if (now <= origin) return origin;
