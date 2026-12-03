@@ -213,7 +213,7 @@ Green; press coverage of Weightless (Mindlab study; its claims are contested and
 **Decision (2 December 2026):** YouTube 360° videos may be used
 directly for the presentation, with their sources credited. This supersedes the "internal
 demonstration only" restriction above. The files still stay out of Git because of their
-size; `tools/prepare-videos.sh` downloads them.
+size; `tools/prepare-videos.sh` (since 3 December `npm run setup`) downloads them.
 
 Six places were added after screening 17 more candidates (rejected: two that move, a timelapse
 aurora, a campfire that is mostly black, a river with parked campers, a dark creek, and a temple

@@ -6,7 +6,7 @@
 //   node serve.mjs --http &              (in this folder)
 //   node tools/browser-check.mjs [scene] [screenshot.png]
 //
-// Needs the videos (tools/prepare-videos.sh), Google Chrome, and Playwright installed in this folder
+// Needs the videos (npm run setup), Google Chrome, and Playwright installed in this folder
 // (or PLAYWRIGHT_FROM=/path/to/package.json).
 
 import { createRequire } from 'node:module';

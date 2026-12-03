@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Emusion: 360° video with music that follows the scene and the gaze",
   "scripts": {
+    "setup": "node tools/setup.mjs",
     "start": "node serve.mjs",
     "share": "node tools/share.mjs",
     "test": "node --test tests/*.test.mjs"

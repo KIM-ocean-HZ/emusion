@@ -36,11 +36,11 @@ if (spawnSync('cloudflared', ['--version']).error) {
 }
 const missing = SCENES.filter((s) => !existsSync(`${root}assets/video/${s.video}-sd.mp4`) || !existsSync(`${root}assets/posters/${s.video}.jpg`));
 if (missing.length === SCENES.length) {
-  console.error('No videos yet: run tools/prepare-videos.sh first (see "Run it" in the README).');
+  console.error('No videos yet: run "npm run setup" first (see "Run it" in the README).');
   process.exit(1);
 }
 if (missing.length) console.warn(`Not ready, so these places will not play for viewers: ${missing.map((s) => s.id).join(', ')}`);
-if (!existsSync(`${root}assets/ambience/manifest.json`)) console.warn('No nature recordings: viewers will not have the Sounds panel (node tools/prepare-ambience.mjs).');
+if (!existsSync(`${root}assets/ambience/manifest.json`)) console.warn('No nature recordings: viewers will not have the Sounds panel (npm run setup makes them).');
 
 // Lines a child prints, one at a time, with the last few kept for error messages.
 function watch(child, onLine) {

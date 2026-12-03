@@ -32,22 +32,43 @@ are awake. Waves, bird calls and the colour of the sky answer in the music as th
 
 ## Run it
 
-Needs Node.js 20+, `ffmpeg` and `yt-dlp` (`brew install ffmpeg yt-dlp`).
+Get the project and set it up with one command:
 
 ```sh
-tools/prepare-videos.sh          # once: downloads the ten clips and makes assets/video, assets/posters
-node tools/prepare-ambience.mjs  # once: downloads the nature recordings into assets/ambience
-node tools/prepare-samples.mjs   # only if assets/samples is missing: downloads the instruments (CC0)
+git clone https://github.com/KIM-ocean-HZ/emusion.git
+cd emusion
+npm run setup                # once: about 10 GB; or npm run setup -- --small for 2K only (2.5 GB)
+node serve.mjs --http        # then open http://localhost:8080/ in Chrome
+```
+
+`npm run setup` needs Node.js 20 or later. It installs `ffmpeg` and `yt-dlp` if they are missing
+(with Homebrew on a Mac; on Windows and Linux it prints the commands to run), downloads the ten
+clips from YouTube and encodes them (a few minutes a place), and downloads the nature recordings.
+Running it again skips whatever is already made, so an interrupted setup simply continues. The
+instrument samples are already in Git.
+
+| Setup | Videos made | Disk | For |
+| --- | --- | --- | --- |
+| `npm run setup` | 4K and 2K | about 10 GB | Laptops and headsets |
+| `npm run setup -- --small` | 2K | about 2.5 GB | A quick look, phones, the shared link |
+| `npm run setup -- --uhd` | 5.7K HEVC as well, where the source is 8K | about 16 GB, much larger downloads | Computers that decode HEVC |
+
+The page plays the largest size the copy has. The video step on its own is
+`node tools/prepare-videos.mjs` (options `--only=beach,dawn`, `--keep-sources`, `--software`;
+see the top of the file), and the nature recordings `node tools/prepare-ambience.mjs`.
+
+Other ways to open it:
+
+```sh
 node serve.mjs               # HTTPS for phones and headsets on the same Wi-Fi
-node serve.mjs --http        # or http://localhost:8080/ on this computer only
-npm run share                # or a public link anyone can open (see below)
+npm run share                # a public link anyone can open (see below)
 ```
 
 Use headphones: the voices are placed in 3D. On a laptop, drag, swipe or use the arrow keys, or let
 the guide move the view (see "Looking around"); on a phone, move it around you; in a headset,
-choose "Start in the headset". Press E to end early. For smooth playback, do not run
-`prepare-videos.sh` (or any other video encoding) at the same time: the encoder and the player
-share the computer's media engine.
+choose "Start in the headset". Press E to end early. For smooth playback, do not run the setup
+(or any other video encoding) at the same time: the encoder and the player share the computer's
+media engine.
 
 ### Share it from this computer
 
@@ -269,7 +290,7 @@ about the viewer leaves the computer, and sessions are logged on the device as i
 
 The clips are YouTube videos, used for the presentation with their sources credited (decided
 2 December 2026; the start screen shows the credit of the chosen place). They are not
-in Git: every file is far too large, so `tools/prepare-videos.sh`
+in Git: every file is far too large, so `npm run setup`
 downloads and encodes them on each computer.
 
 | Scene | Source | Section used |
@@ -291,7 +312,7 @@ has both picture and sound is used. Dawn does not loop (the sky would jump back 
 Dawn session lasts at most its clip, whatever length is chosen. Where the source is 8K there is a
 5.7K HEVC file as well as 4K and 2K (Desert, Winter and the garden are 4K sources).
 
-To use other footage: put the file through `tools/prepare-videos.sh` (add a line to `SCENES`), then
+To use other footage: add its clip to `SOURCES` in `tools/prepare-videos.mjs` and run it, then
 read positions off a frame and write a new entry in `js/scenes.js`.
 
 ## Running test sessions
@@ -349,7 +370,8 @@ heavy work first (a video encode running alongside makes everything stutter).
 | `serve.mjs` | Local HTTPS server with video ranges; `--site` serves only the shared site, for the tunnel |
 | `site.mjs` | What the shared site serves: the page, the modules it imports, the media |
 | `tools/share.mjs` | `npm run share`: site-mode server, Cloudflare quick tunnel, keeps the computer awake, prints the link |
-| `tools/prepare-videos.sh` | Downloads and encodes the clips |
+| `tools/setup.mjs` | `npm run setup`: installs ffmpeg and yt-dlp if needed, then makes the videos and the nature recordings |
+| `tools/prepare-videos.mjs` | Downloads and encodes the clips (macOS hardware encoder, or x264/x265 elsewhere) |
 | `tools/prepare-ambience.mjs` | Downloads and encodes the nature recordings (BBC, RemArc licence; not committed) |
 | `tools/prepare-samples.mjs` | Downloads and encodes the instrument samples, writes their manifest |
 | `assets/samples/` | The instrument samples (CC0) and `manifest.json` |

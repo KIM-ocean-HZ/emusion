@@ -61,10 +61,18 @@ function isPhoneOrTablet() {
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 // 5.7K HEVC where the computer decodes HEVC and the scene has an 8K source; 4K H.264 otherwise;
 // 2K on phones and over the temporary link. ?q= overrides.
-function qualityFor(scene) {
+function preferredQuality(scene) {
   if (Q_PARAM) return Q_PARAM === 'uhd' && !scene.uhd ? 'hd' : Q_PARAM;
   if (REMOTE || isPhoneOrTablet()) return 'sd';
   return HEVC && scene.uhd ? 'uhd' : 'hd';
+}
+// A copy of the project may have only some sizes (npm run setup makes 4K and 2K, or with --small
+// only 2K): a size that fails to load is skipped for the next one down.
+const QUALITIES = ['uhd', 'hd', 'sd'];
+const unavailable = new Set();
+function qualityFor(scene) {
+  const from = QUALITIES.indexOf(preferredQuality(scene));
+  return QUALITIES.slice(from).find((q) => !unavailable.has(`${scene.video}-${q}`)) || 'sd';
 }
 const videoUrl = (scene) => `assets/video/${scene.video}-${qualityFor(scene)}.mp4`;
 const posterUrl = (scene) => `assets/posters/${scene.video}.jpg`;
@@ -256,7 +264,14 @@ video.addEventListener('error', () => {
   // Switching places aborts the previous load; that is not a missing file.
   if (state.session || !e || e.code === e.MEDIA_ERR_ABORTED) return;
   if (!video.currentSrc.endsWith(videoUrl(state.scene))) return;
-  $('status').textContent = `This video could not be loaded (${videoUrl(state.scene)}). If it is missing, run tools/prepare-videos.sh; see the README.`;
+  const q = qualityFor(state.scene);
+  if (q !== 'sd') {
+    unavailable.add(`${state.scene.video}-${q}`);
+    video.src = videoUrl(state.scene);
+    video.load();
+    return;
+  }
+  $('status').textContent = `This video could not be loaded (${videoUrl(state.scene)}). If it is missing, run "npm run setup"; see the README.`;
   setStartEnabled(false);
 });
 video.addEventListener('loadeddata', () => {

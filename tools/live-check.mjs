@@ -12,7 +12,7 @@
 // whose picture does not match its time of day (daylight where it is night, a summer scene in
 // December).
 //
-// Needs yt-dlp and, for --frames, ffmpeg (brew install yt-dlp ffmpeg), as tools/prepare-videos.sh
+// Needs yt-dlp and, for --frames, ffmpeg (brew install yt-dlp ffmpeg), as tools/prepare-videos.mjs
 // does. Exits with 1 if any of the six is not live.
 
 import { execFile } from 'node:child_process';
