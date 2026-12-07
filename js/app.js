@@ -15,10 +15,12 @@ import { degreeAt } from './touch.js';
 import { Halos } from './halo.js';
 import { Tutorial, TUTORIAL } from './tutorial.js';
 import { GROUPS, paletteOf, defaultMix } from './sounds.js';
+import { Colour, Motes } from './layers.js';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug') && params.get('debug') !== '0';
 const GLOW = params.get('glow') !== '0';
+const LAYERS = params.get('layers') !== '0'; // the picture shows the music (layers.js)
 const MUSIC_LEVEL = Number(params.get('music')) || 1;
 const AMBIENCE_LEVEL = Number(params.get('amb')) || 1;
 const Q_PARAM = ['uhd', 'hd', 'sd'].includes(params.get('q')) ? params.get('q') : null;
@@ -417,6 +419,8 @@ async function start(mode) {
   fade(1, 0, 3000);
   if (DEBUG) showMarkers(things);
   if (GLOW && level.interaction.glow) session.halos = new Halos(THREE, sceneEl.object3D, things);
+  session.colour = showColour(scene, things, level);
+  if (LAYERS && level.effects.motes > 0) session.motes = new Motes(THREE, sceneEl.object3D, { level: level.effects.motes });
   $('soundsBtn').hidden = sceneEl.is('vr-mode');
   $('guideBtn').hidden = sceneEl.is('vr-mode');
   $('mixerFloat').appendChild($('mixer'));
@@ -512,6 +516,7 @@ function frame(dt) {
   showGuide(s, cam);
   if (s.tutorial) coach(s, t);
   s.halos?.update(s.things, { dwell: s.level.interaction.dwell, t, beacon: s.tutorial?.beacon ? s.things[0].id : null }, dt);
+  showMusic(s, t, phase, dt);
   if (t - s.lastLook >= 0.2) {
     s.lastLook = t;
     watch(s);
@@ -603,6 +608,8 @@ function finish(early) {
     $('hud').hidden = true;
     $('markers').innerHTML = '';
     s.halos?.dispose();
+    s.motes?.dispose();
+    s.colour?.clear();
     $('soundsBtn').hidden = true;
     $('guideBtn').hidden = true;
     $('mixerFloat').hidden = true;
@@ -693,6 +700,36 @@ function endTouch(s, t) {
   th.offered = played.slice(-6);
   wakeNow(th, t);
   th.dwell = s.level.interaction.dwell; // it carries on without waiting to be looked at again
+}
+
+// ---------- the picture shows the music ----------
+
+// Two layers that need no footage of their own (layers.js). Colour: the picture opens slightly
+// muted, and its colour returns where the listener points and around whatever sings, until the
+// whole place is awake. Motes: every note a thing plays rises from it as a small light. The
+// colour layer's few lines in the video sphere's shader also veil what stands under the camera
+// (a walk's nodes: `nadir`), so that is kept with ?layers=0.
+let colour = null; // one for the page: it belongs to the sphere's material
+
+function showColour(scene, things, level) {
+  const strength = LAYERS ? level.effects.colour : 0;
+  if (!strength && !scene.nadir) return null;
+  const mesh = $('sphere').getObject3D('mesh');
+  if (!mesh) return null;
+  colour ??= new Colour(THREE, mesh.material, { strength, nadir: scene.nadir || 0 });
+  colour.setThings(things);
+  return colour;
+}
+
+function showMusic(s, t, phase, dt) {
+  s.colour?.update(s.things, phase, dt);
+  if (!s.motes) return;
+  // A note is shown when it is heard: the sound leaves the computer a little after its time.
+  for (const n of music.takeNotes(music.ctx.currentTime - (music.ctx.outputLatency || 0))) {
+    const th = s.things.find((x) => x.id === n.id);
+    if (th) s.motes.note(n, th, s.scene.key, t);
+  }
+  s.motes.update(t, sceneEl.canvas.height);
 }
 
 // ---------- the guide's picture ----------

@@ -27,3 +27,10 @@ test('simple chords keep root, fifth and octave, and at most a suspension', () =
   assert.deepEqual(simplifyChord([-5, 0, 2, 7]).sort((a, b) => a - b), [-5, 0, 2, 7]);
   assert.deepEqual(simplifyChord([-3, 4, 7, 11]).sort((a, b) => a - b), [-3, 4, 9, 11]); // A, E, A and an added B: no third
 });
+
+test('the layers over the picture ask less of a stressed listener: less colour change, and no motes', () => {
+  const { high, medium, low } = LEVELS;
+  assert.ok(high.effects.colour > 0 && high.effects.colour < medium.effects.colour && medium.effects.colour <= low.effects.colour);
+  assert.equal(high.effects.motes, 0);
+  assert.ok(medium.effects.motes > 0 && medium.effects.motes <= low.effects.motes);
+});
