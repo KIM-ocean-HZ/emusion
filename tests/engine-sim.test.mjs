@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SCENES } from '../js/scenes.js';
+import { defaultMix } from '../js/sounds.js';
 import { timeline, phaseAt, createThing, stepThing, scriptedAttention } from '../js/score.js';
 import { LEVELS } from '../js/levels.js';
 import { uvToDirection, angleBetween, attentionFor } from '../js/geometry.js';
@@ -29,7 +30,7 @@ function runSession(scene, { interactive, level, minutes = 4, seed = 1 }) {
   const tl = timeline(minutes * 60, { arrive: it.arrive, gap: it.gap, settle: 35 });
   const things = scene.things.slice(0, it.things)
     .map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
-  music.start(scene, things, tl, { seed, level, mix: scene.nature });
+  music.start(scene, things, tl, { seed, level, mix: defaultMix(scene) });
   clearInterval(music.timer); // drive the clock by hand instead
   const dt = 0.05;
   const sang = new Set();

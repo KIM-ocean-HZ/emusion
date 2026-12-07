@@ -19,9 +19,11 @@
 //   space       a long, dark reverb and a tape echo whose repeats darken and waver
 //   tempo       eases down across the session (as Weightless slows from about 60 to 50 bpm)
 //
-//   nature      the chosen nature recordings, surrounding the listener; the band of the scene's own
-//               recording that matches a visible source (the surf, the stream) is split off with a
-//               complementary crossover and placed at that source, so nothing is doubled
+//   nature      the place's own sounds (js/sounds.js). One with a place is heard from its thing
+//               (the wind in the palms from the palms) and comes forward when it is attended to;
+//               the others surround the listener. Of the place's main recording only the band
+//               that matches the visible source (the surf, the stream) is placed, split off with
+//               a complementary crossover so that nothing is doubled
 //
 // Everything is scheduled a little ahead on the audio clock, one sixteenth note at a time.
 
@@ -233,8 +235,9 @@ export class MusicEngine {
     this.videoGain.gain.value = mix.video ?? 0;
   }
 
-  // One recording: straight into the surrounding nature bus, or, for the scene's anchor, split so
-  // that the band belonging to the visible source is placed at it and the rest surrounds.
+  // One recording. Without a place in the scene's score it goes straight into the surrounding
+  // nature bus. With a place (`at`) it is heard from its thing: whole, or, for the main recording
+  // (`band`), only the band that belongs to the visible source, the rest surrounding.
   #routeNature(id, src, level) {
     const c = this.ctx;
     const nodes = this.natureNodes;
@@ -244,33 +247,54 @@ export class MusicEngine {
     src.connect(g);
     this.natureGains[id] = g;
     nodes.push(g);
-    const anchor = this.scene?.anchor;
-    const th = anchor && anchor.ambience === id && this.things.find((x) => x.id === anchor.thing);
-    if (!th) {
+    const def = (this.scene?.sounds || []).find((x) => x.id === id);
+    // The thing's direction comes from the score, so a sound keeps its place even at a level
+    // where its thing does not wake.
+    const at = def?.at && this.scene.things.find((x) => x.id === def.at);
+    if (!at) {
       g.connect(this.nature);
       return;
     }
-    const [lo, hi] = anchor.band;
-    const below = this.#lr4('lowpass', lo);
-    const above = this.#lr4('highpass', hi);
-    g.connect(below.input);
-    g.connect(above.input);
-    below.output.connect(this.nature);
-    above.output.connect(this.nature);
+    const dir = uvToDirection(at.u, at.v);
     const mono = c.createGain();
     mono.channelCount = 1;
     mono.channelCountMode = 'explicit';
     mono.channelInterpretation = 'speakers';
-    const bandLo = this.#lr4('highpass', lo);
-    const bandHi = this.#lr4('lowpass', hi);
     const placed = c.createGain();
-    placed.gain.value = anchor.base ?? 1;
-    const p = this.#panner(th.dir, hi <= 2000 ? 'equalpower' : 'HRTF');
-    g.connect(bandLo.input);
-    bandLo.output.connect(bandHi.input);
-    bandHi.output.connect(mono).connect(placed).connect(p).connect(this.nature);
-    this.place[anchor.thing] = { gain: placed, panner: p, base: anchor.base ?? 1, max: anchor.gain ?? 0.6, level: 0 };
-    nodes.push(below.input, below.output, above.input, above.output, bandLo.input, bandLo.output, bandHi.input, bandHi.output, mono, placed, p);
+    nodes.push(mono, placed);
+    let p;
+    let base;
+    if (def.band) {
+      const [lo, hi] = def.band;
+      const below = this.#lr4('lowpass', lo);
+      const above = this.#lr4('highpass', hi);
+      g.connect(below.input);
+      g.connect(above.input);
+      below.output.connect(this.nature);
+      above.output.connect(this.nature);
+      const bandLo = this.#lr4('highpass', lo);
+      const bandHi = this.#lr4('lowpass', hi);
+      p = this.#panner(dir, hi <= 2000 ? 'equalpower' : 'HRTF');
+      g.connect(bandLo.input);
+      bandLo.output.connect(bandHi.input);
+      bandHi.output.connect(mono);
+      base = 1;
+      nodes.push(below.input, below.output, above.input, above.output, bandLo.input, bandLo.output, bandHi.input, bandHi.output);
+    } else {
+      // A whole recording at its thing, with a little of it left all around so that it does
+      // not sound like a loudspeaker standing in the scene.
+      p = this.#panner(dir);
+      const around = c.createGain();
+      around.gain.value = 0.3;
+      g.connect(around).connect(this.nature);
+      g.connect(mono);
+      base = 0.8;
+      nodes.push(around);
+    }
+    placed.gain.value = base;
+    mono.connect(placed).connect(p).connect(this.nature);
+    nodes.push(p);
+    (this.place[def.at] ||= []).push({ id, gain: placed, panner: p, base, max: def.gain ?? 0.5, level: 0 });
   }
 
   // A recording switched on during a session.
@@ -509,11 +533,13 @@ export class MusicEngine {
       v.gain.gain.setTargetAtTime(0.4 + 0.6 * f, now, 0.12);
       v.send.gain.setTargetAtTime(0.4 - 0.28 * f, now, 0.2);
     }
-    for (const [id, z] of Object.entries(this.place || {})) {
+    for (const [id, sounds] of Object.entries(this.place || {})) {
       const f = Math.max(0, Math.min(1, attention[id] || 0));
-      if (Math.abs(f - z.level) < 0.02) continue;
-      z.level = f;
-      z.gain.gain.setTargetAtTime(z.base + z.max * f * f, now, 0.25);
+      for (const z of sounds) {
+        if (Math.abs(f - z.level) < 0.02) continue;
+        z.level = f;
+        z.gain.gain.setTargetAtTime(z.base + z.max * f * f, now, 0.25);
+      }
     }
   }
 

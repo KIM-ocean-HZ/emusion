@@ -18,9 +18,6 @@ test('every scene is a complete score', () => {
     for (const prog of s.progressions) assert.ok(prog.length >= 2 && prog.every((c) => c.length >= 3));
     assert.ok(Array.isArray(s.home));
     assert.ok(s.pad && typeof s.pad.synth === 'number', `${s.id} pad`);
-    assert.ok(s.nature && Object.keys(s.nature).length >= 1, `${s.id} has default nature sounds`);
-    assert.ok(s.anchor && s.anchor.ambience in s.nature, `${s.id} anchors one of its own nature sounds`);
-    assert.ok(s.anchor.band[0] < s.anchor.band[1]);
     assert.equal(s.loops.notes.length, s.loops.periods.length);
     for (const id of [...s.loops.instruments, s.fragments.instrument]) assert.ok(id in FALLBACK, `${s.id}: ${id} has a stand-in`);
     // Loop periods must not line up: no period is a multiple of another (to 0.5 s).
@@ -40,7 +37,6 @@ test('every scene is a complete score', () => {
       if (g.at) assert.ok(thingIds.has(g.at), `${s.id} groove sits at a real thing`);
       if (!g.unpitched) assert.ok(g.instrument in FALLBACK);
     }
-    assert.ok(thingIds.has(s.anchor.thing), `${s.id} anchor at a real thing`);
     for (const ev of s.events) {
       assert.ok(thingIds.has(ev.thing), `${s.id} event answers from a real thing`);
       assert.ok(['low', 'high'].includes(ev.band));

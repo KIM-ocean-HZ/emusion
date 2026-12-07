@@ -17,10 +17,12 @@
 //   groove        accompaniment patterns, 16 sixteenths per bar: chord-tone index (0 = lowest
 //                 chord tone at `octave`) or, for an unpitched instrument, which sample. `at`
 //                 places it at a thing, so it stays put as you turn.
-//   nature        the nature recordings (assets/ambience) chosen by default, with levels; 'video'
-//                 is the video's own sound
-//   anchor        the band of one recording that belongs to a visible thing: split off with a
-//                 crossover and placed at it (base level), brought forward when you look at it
+//   sounds        the place's own sounds: the few recordings (js/sounds.js) that belong here,
+//                 with their default levels (0 = offered, but off until chosen). `at` places one
+//                 at a thing, so it stays there as you turn and comes forward when you attend
+//                 to it. The main recording also has a `band` (Hz): only that band, the part that
+//                 belongs to the visible source, is split off with a crossover and placed, and
+//                 the rest surrounds (`gain` is how far attention brings it forward).
 //   loops         Eno-style background loops: one held note each (pentatonic degree), each on its
 //                 own period in seconds, played on the given instruments in turn
 //   fragments     short figures on one instrument at long, uneven intervals
@@ -70,8 +72,14 @@ export const SCENES = [
       { instrument: 'shaker', unpitched: true, level: 0.22, at: 'palms-left',
         pattern: [_, _, 0, _, _, _, 1, _, _, _, 0, _, _, _, 1, _] },
     ],
-    nature: { waves: 0.9, breeze: 0.35, video: 0 },
-    anchor: { ambience: 'waves', thing: 'sea', band: [80, 1200], base: 1, gain: 0.8 },
+    sounds: [
+      { id: 'waves', level: 0.9, at: 'sea', band: [80, 1200], gain: 0.8 },
+      { id: 'sea-wind', level: 0.25 },
+      { id: 'palm-fronds', level: 0.35, at: 'palms-right' },
+      { id: 'terns', level: 0.2 },
+      { id: 'island-birds', level: 0.22, at: 'palms-left' },
+      { id: 'beach-voices', level: 0 },
+    ],
     loops: { instruments: ['vibes', 'fmbell'], notes: [4, 7, 2, 9, 5], octave: 0, periods: [19.7, 23.5, 25.9, 29.9, 31.3] },
     fragments: { instrument: 'fmbell', octave: 1, phrases: [[4, 2], [5, 4, 2], [7, 5, 4, 2], [2, 4, 5]], periods: [33.1, 41.7, 37.3, 47.9] },
     events: [
@@ -118,8 +126,13 @@ export const SCENES = [
       { instrument: 'harp', octave: -1, level: 0.24, at: 'water',
         pattern: [0, _, 1, _, 2, _, 3, _, _, _, _, _, _, _, _, _] },
     ],
-    nature: { lake: 0.9, 'dawn-chorus': 0.25, video: 0 },
-    anchor: { ambience: 'lake', thing: 'water', band: [100, 1500], base: 1, gain: 0.8 },
+    sounds: [
+      { id: 'lake', level: 0.9, at: 'water', band: [100, 1500], gain: 0.8 },
+      { id: 'ice-lapping', level: 0, at: 'snow' },
+      { id: 'wind-pines', level: 0.25 },
+      { id: 'chickadees', level: 0.2, at: 'branches' },
+      { id: 'ravens', level: 0 },
+    ],
     loops: { instruments: ['vibes-bowed', 'horn', 'flute'], notes: [4, 7, 2, 9, 5], octave: 0, periods: [19.7, 23.5, 25.9, 29.9, 31.3] },
     fragments: { instrument: 'harp', octave: 0, phrases: [[5, 4, 2], [7, 5], [4, 5, 7, 9], [2, 0]], periods: [33.1, 41.7, 37.3, 47.9] },
     events: [
@@ -160,8 +173,14 @@ export const SCENES = [
       { instrument: 'shaker', unpitched: true, level: 0.14, at: 'path',
         pattern: [_, _, 0, _, _, _, 0, 1, _, _, 0, _, _, _, 0, _] },
     ],
-    nature: { rainforest: 0.9, rain: 0.2, video: 0 },
-    anchor: { ambience: 'rainforest', thing: 'canopy', band: [2500, 9000], base: 1, gain: 0.8 },
+    sounds: [
+      { id: 'rainforest', level: 0.9, at: 'canopy', band: [2500, 9000], gain: 0.8 },
+      { id: 'stream-trickle', level: 0.3, at: 'path' },
+      { id: 'rain', level: 0.2 },
+      { id: 'leaves-breeze', level: 0.3, at: 'sun-tree' },
+      { id: 'forest-insects', level: 0.2 },
+      { id: 'tree-frogs', level: 0, at: 'trunk' },
+    ],
     loops: { instruments: ['vibes-bowed', 'recorder', 'hand-chimes'], notes: [2, 7, 4, 9, 5], octave: 0, periods: [19.7, 23.5, 25.9, 29.9, 31.3] },
     fragments: { instrument: 'kalimba', octave: 0, phrases: [[4, 2, 4], [5, 4, 2, 0], [7, 5], [2, 4, 5, 4]], periods: [33.1, 41.7, 37.3, 47.9] },
     events: [
@@ -199,8 +218,13 @@ export const SCENES = [
       { instrument: 'piano', octave: -1, level: 0.3,
         pattern: [0, _, 1, _, 2, _, 3, _, 4, _, 3, _, 2, _, 1, _] },
     ],
-    nature: { stream: 0.8, breeze: 0.2, 'dawn-chorus': 0.15, video: 0 },
-    anchor: { ambience: 'stream', thing: 'stream', band: [200, 2000], base: 1, gain: 0.8 },
+    sounds: [
+      { id: 'stream', level: 0.8, at: 'stream', band: [200, 2000], gain: 0.8 },
+      { id: 'ice-lapping', level: 0.2, at: 'glint' },
+      { id: 'wind-pines', level: 0.25, at: 'pines' },
+      { id: 'chickadees', level: 0.15, at: 'branches' },
+      { id: 'ravens', level: 0 },
+    ],
     loops: { instruments: ['psaltery-bowed', 'glock', 'clarinet'], notes: [4, 9, 2, 7, 5], octave: 0, periods: [19.7, 23.5, 25.9, 29.9, 31.3] },
     fragments: { instrument: 'piano', octave: 1, phrases: [[4, 2, 0], [5, 4], [7, 5, 4, 2], [2, 4]], periods: [33.1, 41.7, 37.3, 47.9] },
     events: [
@@ -236,8 +260,13 @@ export const SCENES = [
         motif: [0, _, 2, _, 4, _, 2, _, 1, _, 2, _, 4, _, _, _] },
     ],
     groove: [],
-    nature: { stream: 0.8, rainforest: 0.4, video: 0 },
-    anchor: { ambience: 'stream', thing: 'waterfall', band: [150, 2000], base: 1, gain: 0.8 },
+    sounds: [
+      { id: 'waterfall', level: 0.8, at: 'waterfall', band: [150, 2000], gain: 0.8 },
+      { id: 'stream-trickle', level: 0.25, at: 'pool' },
+      { id: 'leaves-breeze', level: 0.2 },
+      { id: 'rainforest', level: 0.4, at: 'canopy' },
+      { id: 'cicadas', level: 0.12 },
+    ],
     loops: { instruments: ['vibes-bowed', 'flute'], notes: [4, 7, 2, 9, 5], octave: 0, periods: [19.7, 23.5, 25.9, 29.9, 31.3] },
     fragments: { instrument: 'kalimba', octave: 0, phrases: [[4, 5, 7], [5, 4, 2], [2, 4], [7, 5, 4, 2]], periods: [33.1, 41.7, 37.3, 47.9] },
     events: [
@@ -274,8 +303,12 @@ export const SCENES = [
         motif: [5, _, _, 7, _, _, 6, _, _, _, 4, _, _, _, _, _] },
     ],
     groove: [],
-    nature: { lake: 0.7, breeze: 0.45, video: 0 },
-    anchor: { ambience: 'lake', thing: 'lake', band: [100, 1500], base: 1, gain: 0.8 },
+    sounds: [
+      { id: 'lake', level: 0.7, at: 'lake', band: [100, 1500], gain: 0.8 },
+      { id: 'ice-lapping', level: 0.25, at: 'snow' },
+      { id: 'wind-pines', level: 0.4, at: 'pines' },
+      { id: 'ravens', level: 0.12, at: 'peak' },
+    ],
     loops: { instruments: ['vibes-bowed', 'solo-violin'], notes: [4, 7, 2, 9, 5], octave: 0, periods: [19.7, 23.5, 25.9, 29.9, 31.3] },
     fragments: { instrument: 'grand-piano', octave: 1, phrases: [[4, 3, 0], [5, 4], [7, 5, 4, 3], [3, 5]], periods: [33.1, 41.7, 37.3, 47.9] },
     events: [
@@ -314,8 +347,13 @@ export const SCENES = [
       { instrument: 'strumstick', octave: -1, level: 0.28, at: 'arch',
         pattern: [0, _, 2, _, 1, _, 2, _, 0, _, 2, _, 3, _, 2, _] },
     ],
-    nature: { breeze: 0.7, 'dawn-chorus': 0.35, video: 0 },
-    anchor: { ambience: 'breeze', thing: 'canopy', band: [2500, 9000], base: 1, gain: 0.8 },
+    sounds: [
+      { id: 'breeze', level: 0.7, at: 'canopy', band: [2500, 9000], gain: 0.8 },
+      { id: 'falling-leaves', level: 0.35, at: 'leaves' },
+      { id: 'woodpecker', level: 0.12, at: 'trunk' },
+      { id: 'autumn-crickets', level: 0.2 },
+      { id: 'chickadees', level: 0, at: 'clearing' },
+    ],
     loops: { instruments: ['clarinet', 'oboe'], notes: [4, 7, 2, 9, 5], octave: 0, periods: [19.7, 23.5, 25.9, 29.9, 31.3] },
     fragments: { instrument: 'folk-harp', octave: 0, phrases: [[4, 2, 0], [5, 4, 2, 4], [7, 5], [2, 4, 5]], periods: [33.1, 41.7, 37.3, 47.9] },
     events: [
@@ -350,8 +388,13 @@ export const SCENES = [
         motif: [5, _, 4, _, 2, _, 4, _, 5, _, _, _, 7, _, _, _] },
     ],
     groove: [],
-    nature: { night: 0.35, breeze: 0.5, video: 0 },
-    anchor: { ambience: 'night', thing: 'rocks', band: [3000, 9000], base: 1, gain: 0.8 },
+    sounds: [
+      { id: 'night', level: 0.35, at: 'rocks', band: [3000, 9000], gain: 0.8 },
+      { id: 'desert-wind', level: 0.4 },
+      { id: 'desert-dusk', level: 0.25, at: 'flowers' },
+      { id: 'night-owl', level: 0.12, at: 'joshua' },
+      { id: 'coyotes', level: 0 },
+    ],
     loops: { instruments: ['vibes-bowed', 'harmonica'], notes: [4, 7, 2, 9, 5], octave: 0, periods: [19.7, 23.5, 25.9, 29.9, 31.3] },
     fragments: { instrument: 'psaltery-pluck', octave: 1, phrases: [[4, 2], [5, 4, 2], [2, 4, 5], [7, 5, 4]], periods: [33.1, 41.7, 37.3, 47.9] },
     events: [],
@@ -385,8 +428,13 @@ export const SCENES = [
         motif: [0, _, 2, 4, _, 2, _, _, 0, _, 2, 4, _, 5, _, _] },
     ],
     groove: [],
-    nature: { waves: 1, breeze: 0.3, video: 0 },
-    anchor: { ambience: 'waves', thing: 'surf', band: [80, 1200], base: 1, gain: 0.8 },
+    sounds: [
+      { id: 'waves-rocks', level: 1, at: 'surf', band: [80, 1200], gain: 0.8 },
+      { id: 'waves', level: 0.25, at: 'foam' },
+      { id: 'sea-wind', level: 0.3 },
+      { id: 'gulls', level: 0.18, at: 'rock-right' },
+      { id: 'sea-lions', level: 0, at: 'rock-left' },
+    ],
     loops: { instruments: ['vibes', 'horn'], notes: [4, 7, 2, 9, 5], octave: 0, periods: [19.7, 23.5, 25.9, 29.9, 31.3] },
     fragments: { instrument: 'fmbell', octave: 1, phrases: [[4, 2], [5, 4, 2], [7, 5, 4, 2], [2, 4, 5]], periods: [33.1, 41.7, 37.3, 47.9] },
     events: [
@@ -422,8 +470,14 @@ export const SCENES = [
         motif: [0, _, _, 2, _, _, 4, _, _, _, 2, _, _, _, _, _] },
     ],
     groove: [],
-    nature: { stream: 0.45, breeze: 0.3, 'dawn-chorus': 0.2, video: 0 },
-    anchor: { ambience: 'stream', thing: 'pond', band: [200, 2000], base: 1, gain: 0.8 },
+    sounds: [
+      { id: 'stream', level: 0.45, at: 'pond', band: [200, 2000], gain: 0.8 },
+      { id: 'stream-trickle', level: 0.2, at: 'stones' },
+      { id: 'leaves-breeze', level: 0.3 },
+      { id: 'bamboo', level: 0.2, at: 'bamboo' },
+      { id: 'japan-birds', level: 0.25, at: 'maples' },
+      { id: 'cicadas', level: 0 },
+    ],
     loops: { instruments: ['psaltery-bowed', 'vibes-bowed'], notes: [4, 7, 2, 9, 5], octave: 0, periods: [19.7, 23.5, 25.9, 29.9, 31.3] },
     fragments: { instrument: 'dan-tranh', octave: 0, phrases: [[4, 3, 2], [2, 0], [3, 4, 5], [5, 4, 2, 0]], periods: [33.1, 41.7, 37.3, 47.9] },
     events: [

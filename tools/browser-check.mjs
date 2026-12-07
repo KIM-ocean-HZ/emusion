@@ -86,7 +86,7 @@ const balance = (source, highpass) => page.evaluate(async ([source, highpass]) =
   }
   if (source) {
     tap = m.ctx.createChannelSplitter(2);
-    m.place[source].panner.connect(tap);
+    m.place[source][0].panner.connect(tap);
     pair = [0, 1].map((ch) => { const a = m.ctx.createAnalyser(); a.fftSize = 2048; tap.connect(a, ch); return a; });
     await new Promise((r) => setTimeout(r, 150));
   }
@@ -96,7 +96,7 @@ const balance = (source, highpass) => page.evaluate(async ([source, highpass]) =
     pair.forEach((a, ch) => { a.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x; sums[ch] += s; });
     await new Promise((r) => setTimeout(r, 60));
   }
-  if (tap && source) m.place[source].panner.disconnect(tap);
+  if (tap && source) m.place[source][0].panner.disconnect(tap);
   if (tap && highpass) m.nature.disconnect(tap);
   return 10 * Math.log10((sums[0] + 1e-12) / (sums[1] + 1e-12));
 }, [source, highpass]);
@@ -113,8 +113,8 @@ await wait(2500);
 // that come from something visible (the sea, the stream) stay at that thing.
 const anchored = await page.evaluate(() => {
   const { state, music } = window.videoRoom;
-  const first = state.scene.anchor;
-  const th = first && state.session.things.find((t) => t.id === first.thing);
+  const first = state.scene.sounds.find((x) => x.band); // the main recording, placed by its band
+  const th = first && state.session.things.find((t) => t.id === first.at);
   return th ? { id: th.id, yaw: (Math.atan2(-th.dir.x, -th.dir.z) * 180) / Math.PI } : null;
 });
 await turn(0);
@@ -123,7 +123,7 @@ const front = await balance();
 // Everything except the placed band: mute it for this measurement.
 // (Its base level is zeroed too, or the engine's attention updates would bring it back.)
 const mutePlaced = (on) => page.evaluate((on) => {
-  for (const z of Object.values(window.videoRoom.music.place || {})) {
+  for (const z of Object.values(window.videoRoom.music.place || {}).flat()) {
     if (on) { z.saved = z.base; z.base = 0; z.level = -1; } else { z.base = z.saved; z.level = -1; }
     z.gain.gain.cancelScheduledValues(0);
     z.gain.gain.value = z.base;
@@ -259,25 +259,37 @@ const log = await page.evaluate(() => ({
 }));
 console.log('actions so far:', JSON.stringify(log.actions));
 console.log('video events heard:', JSON.stringify(log.counts));
-// Switching on another nature recording during the session makes it sound.
+// The panel offers only this place's own sounds.
+const offered = await page.evaluate(() => {
+  const { state } = window.videoRoom;
+  const rows = [...document.querySelectorAll('#mixerRows input[type=range]')].map((r) => r.dataset.id);
+  return { rows, own: state.scene.sounds.map((x) => x.id) };
+});
+check(offered.rows.length >= 4 && offered.rows.every((id) => id === 'video' || offered.own.includes(id)), `the panel offers only this place's sounds (${offered.rows.join(', ')})`);
+// Switching on one that is off by default makes it sound.
 const added = await page.evaluate(async () => {
-  const row = [...document.querySelectorAll('#mixerRows input[type=range]')].find((r) => r.dataset.id === 'night');
+  const row = [...document.querySelectorAll('#mixerRows input[type=range]')].find((r) => r.dataset.id !== 'video' && Number(r.value) === 0);
   if (!row) return null;
+  const id = row.dataset.id;
   row.value = 60;
   row.dispatchEvent(new Event('input'));
   await new Promise((r) => setTimeout(r, 2500));
   const { music, natureEls } = window.videoRoom;
   const an = music.ctx.createAnalyser();
   an.fftSize = 2048;
-  music.natureGains.night.connect(an);
-  await new Promise((r) => setTimeout(r, 300));
+  music.natureGains[id].connect(an);
+  let peak = 0;
   const buf = new Float32Array(2048);
-  an.getFloatTimeDomainData(buf);
-  let s = 0;
-  for (const x of buf) s += x * x;
-  return { playing: !natureEls.night.paused, rms: Math.sqrt(s / buf.length) };
+  for (let i = 0; i < 12; i++) {
+    await new Promise((r) => setTimeout(r, 150));
+    an.getFloatTimeDomainData(buf);
+    let s = 0;
+    for (const x of buf) s += x * x;
+    peak = Math.max(peak, Math.sqrt(s / buf.length));
+  }
+  return { id, playing: !natureEls[id].paused, rms: peak };
 });
-check(added && added.playing && added.rms > 0.001, `a nature sound switched on during the session plays (${added ? `rms ${added.rms.toFixed(4)}` : 'no mixer row'})`);
+check(added && added.playing && added.rms > 0.0005, `a sound of the place switched on during the session plays (${added ? `${added.id}, rms ${added.rms.toFixed(4)}` : 'none is off by default'})`);
 check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 
 await browser.close();

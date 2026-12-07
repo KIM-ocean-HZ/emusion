@@ -32,6 +32,7 @@ export class FakeContext {
   createDelay() { const n = new Node(this); n.delayTime = new Param(); return n; }
   createPanner() { const n = new Node(this); n.positionX = new Param(); n.positionY = new Param(); n.positionZ = new Param(); return n; }
   createBuffer(ch, len) { return { sampleRate: this.sampleRate, getChannelData: () => new Float32Array(len) }; }
+  createMediaElementSource() { return new Node(this); }
   createBufferSource() { const n = new Node(this); n.start = () => {}; n.stop = () => {}; return n; }
   createOscillator() {
     const n = new Node(this);

@@ -14,6 +14,7 @@ import { attentionSource } from './attention.js';
 import { degreeAt } from './touch.js';
 import { Halos } from './halo.js';
 import { Tutorial, TUTORIAL } from './tutorial.js';
+import { GROUPS, paletteOf, defaultMix } from './sounds.js';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug') && params.get('debug') !== '0';
@@ -124,14 +125,14 @@ function choose(i) {
   video.load();
   setStartEnabled(true);
   loadInstruments(scene);
-  setMix(scene.nature || {});
+  renderMixer(scene);
   prefetchMix();
 }
 
-// ---------- nature sounds: the listener's mix ----------
+// ---------- the sounds of the place: the listener's mix ----------
 
 const natureEls = {};
-let ambienceList = [];
+let ambienceList = []; // the recordings this copy of the project has (assets/ambience/manifest.json)
 
 async function loadAmbienceList() {
   try {
@@ -140,12 +141,27 @@ async function loadAmbienceList() {
     ambienceList = (await res.json()).ambiences;
   } catch {
     ambienceList = [];
-    $('mixerNote').textContent = 'The nature recordings are not prepared yet (run tools/prepare-ambience.mjs).';
+    $('mixerNote').textContent = 'The recordings are not prepared yet (run tools/prepare-ambience.mjs).';
   }
-  const rows = [...ambienceList.map((a) => ({ id: a.id, label: a.label })), { id: 'video', label: 'The video\'s own sound' }];
+  renderMixer(state.scene);
+  prefetchMix();
+}
+
+// The panel offers only the sounds that belong to the chosen place (js/sounds.js), by kind:
+// water, air, living things, people; and, last, the video's own sound.
+function renderMixer(scene) {
+  const palette = paletteOf(scene, new Set(ambienceList.map((a) => a.id)));
+  const rows = [...palette, { id: 'video', label: 'The video\'s own sound', group: 'video' }];
   const list = $('mixerRows');
   list.innerHTML = '';
+  let group = null;
   for (const r of rows) {
+    if (r.group !== group) {
+      group = r.group;
+      const heading = document.createElement('h3');
+      heading.textContent = GROUPS[group] || 'The recording itself';
+      list.appendChild(heading);
+    }
     const row = document.createElement('label');
     row.className = 'mixrow';
     row.innerHTML = `<input type="checkbox"><span></span><input type="range" min="0" max="100" step="1">`;
@@ -158,8 +174,7 @@ async function loadAmbienceList() {
     slider.addEventListener('change', prefetchMix);
     list.appendChild(row);
   }
-  setMix(state.scene.nature || {});
-  prefetchMix();
+  setMix(defaultMix(scene));
 }
 
 function setMix(mix) {
@@ -202,10 +217,10 @@ function prefetchMix() {
 
 // The others, one at a time, so that switching one on later never needs to stream: during a session
 // on a computer, and on any device when the Sounds panel is opened.
-let prefetching = null;
+// (Only the place's own sounds: the others cannot be chosen.)
 function prefetchAll() {
-  prefetching ??= ambienceList.reduce((chain, a) => chain.then(() => fetchAmbience(a.id)), Promise.resolve());
-  return prefetching;
+  const ids = Object.keys(readMix()).filter((id) => id !== 'video');
+  return ids.reduce((chain, id) => chain.then(() => fetchAmbience(id)), Promise.resolve());
 }
 
 function natureEl(id) {
@@ -310,12 +325,12 @@ async function start(mode) {
   video.currentTime = 0;
   const playing = video.play();
   // Only the recordings that are switched on are loaded: browsers allow few media streams at once.
-  for (const a of ambienceList) {
-    if (!(mix[a.id] > 0)) continue;
-    const el = natureEl(a.id);
-    music.attachNature(a.id, el);
+  for (const [id, level] of Object.entries(mix)) {
+    if (id === 'video' || !(level > 0) || !ambienceList.some((a) => a.id === id)) continue;
+    const el = natureEl(id);
+    music.attachNature(id, el);
     el.currentTime = 0;
-    el.play().catch((err) => console.warn(`${a.id} did not start:`, err));
+    el.play().catch((err) => console.warn(`${id} did not start:`, err));
   }
   if (mode === 'vr') sceneEl.enterVR().catch((err) => console.warn('Could not enter VR:', err));
 
