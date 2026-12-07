@@ -51,6 +51,11 @@ const WORDS = {
     mouse: ['You can also press and hold it, to play it', 'Higher up is a higher note.'],
     touch: ['You can also press and hold it, to play it', 'Higher up is a higher note.'],
   },
+  // With "Touch things" switched on (js/feel.js), a press touches instead of playing notes.
+  feel: {
+    mouse: ['You can also press and hold it, and stroke it', 'Its own sound, close to your ear.'],
+    touch: ['You can also press and hold it, and stroke it', 'Its own sound, close to your ear.'],
+  },
   drift: {
     mouse: ['The view moves slowly by itself', 'Drag to look around yourself, or simply rest.'],
     touch: ['The view moves slowly by itself', 'Swipe to look around yourself, or simply rest.'],
@@ -59,10 +64,11 @@ const WORDS = {
 
 export class Tutorial {
   // input: 'mouse', 'touch' or 'vr'. guided: the session starts with the guide moving the view.
-  // play: whether a press plays a thing at this level.
-  constructor({ input = 'mouse', guided = false, play = true } = {}) {
+  // play: whether a press plays a thing at this level. feel: a press touches it instead.
+  constructor({ input = 'mouse', guided = false, play = true, feel = false } = {}) {
     this.input = input;
-    this.play = play && input !== 'vr';
+    this.feel = feel;
+    this.play = (play || feel) && input !== 'vr';
     this.step = guided ? 'drift' : 'look';
     this.since = 0; // when the current step began
     this.mark = null; // when the step's own condition was first met
@@ -128,7 +134,7 @@ export class Tutorial {
   caption() {
     if (this.step === 'done') return null;
     if (this.step === 'point' && !this.awake) return null; // the light is not there yet
-    const words = WORDS[this.step];
+    const words = WORDS[this.step === 'play' && this.feel ? 'feel' : this.step];
     const [text, sub] = words[this.input] || words.mouse;
     return { text, sub };
   }

@@ -493,6 +493,8 @@ sounds work best). Off by default, since only some people respond (Poerio et al.
 | Touch: leaves, bamboo, bark, wood, stone, snow, water | Sonniss GDC bundles (libraries by Articulated Sounds, Sonocaine, Soundrangers, West Wolf, Tatak, Varazuvi, A. Fokshtein, Bluezone) | Free for personal and commercial projects, no attribution; raw files may not be passed on; no AI training (licence 2.0, 27 August 2026) | 24-bit, 96 kHz or more; noise floor −62 to −101 dBFS; no clipping; measured on copies from a third-party mirror, so files for the build must come from Sonniss |
 | Touch: bark | Freesound, JW_Audio, "Fingers scratching tree bark" (two recordings, contact microphone) | CC0 | not measured (download needs an account) |
 
+| Touch: classic ASMR sounds (a cardboard box rubbed and scratched; kidney beans stirred and poured) | freetousesounds.com (Marcel Gnauk), uploaded by their maker to archive.org, recorded with binaural microphones | CC BY-SA 3.0 | 24-bit, 96 kHz; the steady stretches were found by measurement; not auditioned |
+
 The owner auditioned fourteen of these on 7 December and ruled out the ones with sudden loud
 moments.
 
@@ -528,7 +530,26 @@ Where what was built differs from the design above, and what was measured.
   view, with two walks and two or three dips. Not built: a pan to the path before the guide walks
   on; the walk is a cut through dark from wherever the view rests.
 
-**Not checked.** No participant has tried any of this. The recordings were chosen from their
+- **Spatial ASMR (5), on this branch only.** Built as "Touch things", off unless switched on
+  (`js/feel.js`; the README says how it behaves). Three things differ from the design above. The
+  recordings are not cut into strokes set off by the distance the hand moves: each is one steady
+  loop whose loudness and brightness follow the hand's speed, which is simpler and cannot produce
+  a sudden sound, at the cost that a performed recording keeps its own rhythm. The sound is not a
+  point at the pointer's direction: it keeps the recording's own stereo width and moves between
+  the ears with the hand, which suits recordings made close to two microphones. And, as the owner
+  asked, classic ASMR sounds stand in for some materials: a cardboard box for bark, beans for
+  stones and sand. The owner's rule that nothing may suddenly be loud became a measured one in
+  `tools/prepare-touch.mjs`: the steadiest stretch of each recording is kept, softened and
+  levelled, and a file is left out if its loudest 50 ms stands more than 9 dB above its own level
+  or its level rises more than 16 dB from one window to the next. The nine files used measure
+  2.2–7.3 dB and 2.8–14.9 dB. The guide touches each thing once, a little into the first section
+  it sings in, and not the same recording twice running. 50 of the 59 things can be touched.
+  The natural recordings on the computer this was built on are partial copies from a third-party
+  mirror of the Sonniss bundles, taken to measure them: they must be replaced by Sonniss's own
+  downloads before the experiment is shown.
+
+**Not checked.** No participant has tried any of this. Nobody has listened to the touch
+recordings as prepared, and the classic ones were chosen by measurement alone. The recordings were chosen from their
 descriptions and measured, not auditioned. Nothing was tried on a phone or in a headset, where
 the look that walks on is untested. Whether the dips to dark feel restful, and whether the muted
 opening reads as intended or merely as a duller picture, are questions for the next test.
@@ -543,4 +564,4 @@ opening reads as intended or merely as a duller picture, are questions for the n
 | Each place's own sounds (3) | built; unit tests, `tools/browser-check.mjs`; recordings not auditioned |
 | Looking wakes colour; notes are light (4) | built; unit tests, `tools/layers-check.mjs`; the later layers are not built |
 | One walkable place (1) | built: three spots; unit tests, `tools/walk-check.mjs`; desktop Chrome only |
-| Spatial ASMR (5) | the owner's experiment, on its own branch (`asmr-experiment`), not part of this one |
+| Spatial ASMR (5) | the owner's experiment, built on this branch (`asmr-experiment`) only; unit tests, `tools/touch-check.mjs`; nobody has listened |

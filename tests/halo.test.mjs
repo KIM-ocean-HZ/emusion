@@ -41,3 +41,12 @@ test('the thing the tutorial points to breathes brighter than the others', () =>
   const beacon = haloLevels(thing(), { ...at, t: 0.75, beacon: true });
   assert.ok(beacon.glow > plain.glow + 0.2);
 });
+
+test('a thing being touched shows a clear, steady light, awake or asleep', () => {
+  const asleep = haloLevels(thing({ state: 'asleep' }), { ...at, touched: true });
+  const awake = haloLevels(thing(), { ...at, touched: true });
+  assert.ok(asleep.glow >= 0.3 && awake.glow >= 0.4, `${asleep.glow}, ${awake.glow}`);
+  assert.equal(haloLevels(thing(), { ...at, touched: true, t: 1.3 }).glow, awake.glow, 'it does not pulse: the hand is the movement');
+  assert.equal(asleep.ring, 0);
+  assert.ok(haloLevels(thing(), at).glow < awake.glow);
+});

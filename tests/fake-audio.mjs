@@ -33,7 +33,14 @@ export class FakeContext {
   createPanner() { const n = new Node(this); n.positionX = new Param(); n.positionY = new Param(); n.positionZ = new Param(); return n; }
   createBuffer(ch, len) { return { sampleRate: this.sampleRate, getChannelData: () => new Float32Array(len) }; }
   createMediaElementSource() { return new Node(this); }
-  createBufferSource() { const n = new Node(this); n.start = () => {}; n.stop = () => {}; return n; }
+  createStereoPanner() { const n = new Node(this); n.pan = new Param(0); return n; }
+  createBufferSource() {
+    const n = new Node(this);
+    n.playbackRate = new Param(1);
+    n.start = (t, offset) => { n.startedAt = t; n.offset = offset; (this.sources ||= []).push(n); };
+    n.stop = (t) => { n.stoppedAt = t ?? this.currentTime; };
+    return n;
+  }
   createOscillator() {
     const n = new Node(this);
     n.frequency = new Param();

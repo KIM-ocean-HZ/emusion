@@ -1,0 +1,136 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { MATERIALS, FEEL, TOUCH, materialOf, materialsOf, strokeGain, strokeTone, strokePan, guideTouches, guideStroke } from '../js/feel.js';
+import { SCENES } from '../js/scenes.js';
+import { WALKS, nodeScene } from '../js/walks.js';
+
+const everyScene = [...SCENES, ...WALKS.flatMap((w) => w.nodes.map((n) => nodeScene(w, n.id)))];
+
+test('every material says what it is, where it comes from and under what licence', () => {
+  for (const [id, m] of Object.entries(MATERIALS)) {
+    assert.match(id, /^[a-z][a-z-]*$/);
+    assert.ok(m.label && m.what, id);
+    assert.ok(['natural', 'classic'].includes(m.kind), `${id}: ${m.kind}`);
+    assert.ok(['stroke', 'hold'].includes(m.mode), `${id}: ${m.mode}`);
+    const s = m.source;
+    assert.ok(s.by && s.licence && s.title, `${id}: credit and licence`);
+    assert.ok(Boolean(s.url) !== Boolean(s.file), `${id}: either a file to bring or an address to fetch`);
+    if (s.url) {
+      assert.match(s.url, /^https:\/\/archive\.org\/download\//, `${id}: fetched from its maker's own upload`);
+      assert.match(s.licence, /^CC /, `${id}: an openly licensed recording`);
+      assert.ok(s.page.startsWith('https://archive.org/details/') && s.end > s.start);
+    }
+  }
+});
+
+test('both kinds are there: recordings of the things themselves, and classic ASMR sounds that stand in for them', () => {
+  const kinds = Object.values(MATERIALS).map((m) => m.kind);
+  assert.ok(kinds.filter((k) => k === 'natural').length >= 4);
+  assert.ok(kinds.filter((k) => k === 'classic').length >= 2);
+  for (const m of Object.values(MATERIALS)) if (m.kind === 'classic') assert.ok(m.standsFor, `${m.label} says what it stands in for`);
+});
+
+test('things are given a material by what they are; what cannot be touched has none', () => {
+  for (const [sceneId, map] of Object.entries(FEEL)) {
+    const scene = everyScene.find((s) => s.id === sceneId);
+    assert.ok(scene, `${sceneId} is a place or a spot of the walk`);
+    for (const [thingId, material] of Object.entries(map)) {
+      assert.ok(scene.things.some((t) => t.id === thingId), `${sceneId}/${thingId} exists`);
+      assert.ok(MATERIALS[material], `${sceneId}/${thingId}: ${material}`);
+    }
+  }
+  for (const scene of everyScene) {
+    assert.ok(FEEL[scene.id], `${scene.id} has things to touch`);
+    assert.ok(Object.keys(FEEL[scene.id]).length >= 2, `${scene.id}: at least two things can be touched`);
+    assert.ok(materialsOf(scene).every((id) => MATERIALS[id]));
+  }
+  const beach = SCENES.find((s) => s.id === 'beach');
+  assert.equal(materialOf(beach, 'sea'), 'water');
+  assert.equal(materialOf(beach, 'sun'), null, 'the sun cannot be touched');
+  assert.equal(materialOf(beach, 'nothing'), null);
+  assert.deepEqual(materialsOf(beach).sort(), [...new Set(Object.values(FEEL.beach))].sort());
+});
+
+test('a stroke is as loud as the hand is quick, and silent when the hand rests', () => {
+  assert.equal(strokeGain(0, 'stroke'), 0);
+  let last = 0;
+  for (let v = 1; v <= 120; v += 1) {
+    const g = strokeGain(v, 'stroke');
+    assert.ok(g > last && g <= 1, `rises with speed (${v}°/s: ${g})`);
+    last = g;
+  }
+  assert.ok(strokeGain(6, 'stroke') > 0.2 && strokeGain(6, 'stroke') < 0.5, 'a slow stroke is soft');
+  assert.ok(strokeGain(40, 'stroke') > 0.85, 'a quick one is full');
+  assert.ok(strokeGain(400, 'stroke') <= 1, 'and no faster hand is any louder: nothing jumps');
+});
+
+test('something held (water) is heard softly even when the hand is still', () => {
+  assert.ok(strokeGain(0, 'hold') > 0.2 && strokeGain(0, 'hold') < 0.5);
+  assert.ok(strokeGain(40, 'hold') > strokeGain(0, 'hold'));
+  assert.ok(strokeGain(400, 'hold') <= 1);
+});
+
+test('a quicker stroke is brighter, as rubbing something faster is', () => {
+  assert.ok(strokeTone(0) >= 2000 && strokeTone(0) <= 4500);
+  assert.ok(strokeTone(40) > 2 * strokeTone(0));
+  assert.ok(strokeTone(400) <= 20000);
+});
+
+test('the sound sits where the hand is on the thing, and never hard to one side', () => {
+  assert.equal(strokePan(0, 12), 0);
+  assert.ok(strokePan(6, 12) > 0 && strokePan(-6, 12) < 0);
+  assert.ok(Math.abs(strokePan(40, 12)) <= TOUCH.pan && Math.abs(strokePan(-400, 12)) <= TOUCH.pan);
+  assert.ok(TOUCH.pan <= 0.7);
+});
+
+// ---- the guide touches for the listener ----
+
+const things = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+const feelOf = (id) => ({ a: 'water', b: 'leaves', c: null })[id];
+
+test('the guide touches each thing once, a little into the first time it sings, if it can be touched', () => {
+  const cues = [{ id: 'a', from: 34, to: 60 }, { id: 'b', from: 50, to: 80 }, { id: 'a', from: 90, to: 120 }, { id: 'c', from: 100, to: 130 }];
+  const touches = guideTouches(cues, things, feelOf);
+  assert.deepEqual(touches.map((x) => x.id), ['a', 'b']);
+  const [a, b] = touches;
+  assert.ok(a.from > 34 + 3 && a.to <= 60 - 1, `within its first section, not at its first note (${a.from}–${a.to})`);
+  assert.ok(Math.abs(a.to - a.from - TOUCH.guide) < 1e-9);
+  assert.equal(a.material, 'water');
+  assert.ok(b.from >= a.to + TOUCH.rest, 'one touch at a time, with a rest between');
+});
+
+test('a section too short to touch in is left alone', () => {
+  assert.deepEqual(guideTouches([{ id: 'a', from: 10, to: 16 }], things, feelOf), []);
+});
+
+test('the guide\'s hand moves like a slow breath: in from nothing, out to nothing, to and fro', () => {
+  assert.equal(guideStroke(0).speed, 0);
+  assert.ok(guideStroke(TOUCH.guide).speed < 0.5);
+  let peak = 0;
+  let left = 0;
+  let right = 0;
+  let last = guideStroke(0);
+  for (let x = 0.05; x < TOUCH.guide; x += 0.05) {
+    const s = guideStroke(x);
+    peak = Math.max(peak, s.speed);
+    left = Math.min(left, s.offset);
+    right = Math.max(right, s.offset);
+    assert.ok(Math.abs(s.speed - last.speed) < 2.5, 'its speed changes smoothly');
+    last = s;
+  }
+  assert.ok(peak > 10 && peak < 30, `never quick (${peak.toFixed(1)}°/s at most)`);
+  assert.ok(left < -0.3 && right > 0.3, 'it crosses the thing both ways');
+});
+
+test('a place that can be walked through needs the materials of all its spots', () => {
+  const place = { id: 'silverfalls', walk: 'silverfalls', nodes: ['trail', 'mouth', 'cavern'] };
+  assert.deepEqual(materialsOf(place).sort(), ['grass', 'leaves', 'water']);
+});
+
+test('the guide does not play the same recording twice running: a second thing of the same material is left to the listener', () => {
+  const four = [{ id: 'falls' }, { id: 'pool' }, { id: 'cliff' }, { id: 'stream' }];
+  const of = (id) => ({ falls: 'water', pool: 'water', cliff: 'grass', stream: 'water' })[id];
+  const cues = [{ id: 'falls', from: 10, to: 40 }, { id: 'pool', from: 30, to: 70 }, { id: 'cliff', from: 75, to: 110 }, { id: 'stream', from: 115, to: 150 }];
+  const touches = guideTouches(cues, four, of);
+  assert.deepEqual(touches.map((x) => `${x.id}:${x.material}`), ['falls:water', 'cliff:grass', 'stream:water']);
+});

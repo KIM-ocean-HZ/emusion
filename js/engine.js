@@ -32,6 +32,7 @@ import { phaseAt } from './score.js';
 import { play as synthPlay, ambientPad, SUSTAINED, FALLBACK } from './synth.js';
 import { SampleBank } from './sampler.js';
 import { LEVELS, DEFAULT_LEVEL, simplifyChord, tempoAt } from './levels.js';
+import { TOUCH, strokeGain, strokeTone } from './feel.js';
 import { uvToDirection } from './geometry.js';
 
 const LOOKAHEAD = 0.3; // seconds scheduled in advance
@@ -131,7 +132,10 @@ export class MusicEngine {
     warmth.type = 'highshelf';
     warmth.frequency.value = 7000;
     warmth.gain.value = -4;
-    this.music.connect(warmth).connect(this.master);
+    // (Everything musical passes `hush`, and the place's sound `placeHush`: both step back
+    // while the listener touches a thing: see "touching" below.)
+    this.hush = c.createGain();
+    this.music.connect(warmth).connect(this.hush).connect(this.master);
 
     // Space: a long dark reverb and a wavering tape echo, both returning into the music.
     this.reverb = c.createConvolver();
@@ -167,7 +171,14 @@ export class MusicEngine {
     // Nature: the recordings, and the video's own sound.
     this.nature = c.createGain();
     this.nature.gain.value = 1;
-    this.nature.connect(this.master);
+    this.placeHush = c.createGain();
+    this.nature.connect(this.placeHush).connect(this.master);
+
+    // Touch: a thing's own close-up recording, dry and near (js/feel.js).
+    this.touchBus = c.createGain();
+    this.touchBus.gain.value = TOUCH.level;
+    this.touchBus.connect(this.master);
+    this.touch = null;
     this.videoGain = c.createGain();
     this.videoGain.gain.value = 0;
     this.videoGain.connect(this.nature);
@@ -674,6 +685,7 @@ export class MusicEngine {
   stop() {
     clearInterval(this.timer);
     this.timer = 0;
+    this.touchEnd(0.05);
     if (this.drone) for (const o of this.drone) try { o.stop(); } catch { /* already stopped */ }
     this.drone = null;
     for (const node of [this.bedOut, this.auto, ...(this.loops || []).map((l) => l.input), this.fragments?.input]) node?.disconnect();
@@ -681,6 +693,65 @@ export class MusicEngine {
     for (const g of this.grooves || []) g.input.disconnect();
     for (const r of this.retired || []) for (const node of r.nodes) node.disconnect();
     this.retired = [];
+  }
+
+  // ---------- touching (the owner's experiment: js/feel.js) ----------
+
+  // A touch begins. `buffer` is the thing's own close-up recording, made to loop: it plays from
+  // somewhere in it, silent until the hand moves (heard softly at once for something held, like
+  // water). The music steps right back and the place's sound a little. Returns false if there is
+  // nothing to play.
+  touchStart(buffer, { mode = 'stroke', pan = 0 } = {}) {
+    if (!this.ctx || !this.touchBus || !buffer) return false;
+    if (this.touch) this.#release(this.touch, 0.08);
+    const c = this.ctx;
+    const now = c.currentTime;
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    const tone = c.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.Q.value = 0.5;
+    tone.frequency.value = strokeTone(0);
+    const gain = c.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(strokeGain(0, mode), now, 0.15);
+    // Where the hand is on the thing, between the ears: the recording keeps its own width.
+    const where = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
+    if (where.pan) where.pan.value = pan;
+    src.connect(tone).connect(gain).connect(where).connect(this.touchBus);
+    src.start(now, Math.random() * (buffer.duration || 0));
+    this.touch = { src, tone, gain, pan: where, mode };
+    this.hush.gain.setTargetAtTime(TOUCH.music, now, 0.25);
+    this.placeHush.gain.setTargetAtTime(TOUCH.place, now, 0.25);
+    return true;
+  }
+
+  // The hand moves: `speed` in degrees a second, `pan` where it is on the thing (-1 … 1).
+  touchMove({ speed = 0, pan = 0 } = {}) {
+    const t = this.touch;
+    if (!t) return;
+    const now = this.ctx.currentTime;
+    t.gain.gain.setTargetAtTime(strokeGain(speed, t.mode), now, 0.06);
+    t.tone.frequency.setTargetAtTime(strokeTone(speed), now, 0.08);
+    t.pan.pan?.setTargetAtTime(pan, now, 0.1);
+  }
+
+  // The hand lets go: the sound fades, and the music and the place come back.
+  touchEnd(seconds = 0.9) {
+    if (!this.touch) return;
+    const now = this.ctx.currentTime;
+    this.#release(this.touch, 0.12);
+    this.touch = null;
+    this.hush.gain.setTargetAtTime(1, now, seconds);
+    this.placeHush.gain.setTargetAtTime(1, now, seconds);
+  }
+
+  #release(touch, fade) {
+    const now = this.ctx.currentTime;
+    touch.gain.gain.setTargetAtTime(0, now, fade);
+    try { touch.src.stop(now + 8 * fade); } catch { /* already stopped */ }
+    touch.src.onended = () => touch.pan.disconnect();
   }
 
   // ---------- scheduling ----------
