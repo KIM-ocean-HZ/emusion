@@ -13,22 +13,34 @@ A test page, [`live.html`](#live-the-world-right-now-livehtml), puts six live ca
 the viewer instead of a recorded place, with the same music engine following the world clock, each
 place's time of day and its weather. It is a test only, not part of the shared site.
 
-Checked so far: unit tests and an automated run in desktop Chrome (see "Checks"). **Not yet tried
-on a headset or a phone, and nobody has listened to it with participants.**
+Checked so far: unit tests and automated runs in desktop Chrome (see "Checks"). A first user test
+was held; its findings open iteration 7 of the design record. What was built in answer to it on
+7 December 2026 (the first minute, pointing and playing, the new guide, each place's own sounds,
+the picture's two layers and the place to walk through) has **not yet been tried by participants,
+on a phone or in a headset.**
 
 ## The experience in one minute
 
-Put on headphones and look around. From the first second the sounds that come from something
-visible stay where it is: turn right and the surf moves to your left ear, while the rest of the
-place's sound keeps surrounding you; look at the sea, the canopy or the stream and that part of the
-recording comes closer. A slow pad breathes with you (one chord per 10-second
-breath). After 30 seconds five things in the scene wake one at a time, each calling softly from its
-own direction. The moment your gaze lands on one it answers with a short figure (and a faint light
-gathers on it); keep looking for about a second and it sings its phrase, close and clear, while the
-others recede; keep looking and the melody varies and grows; look away and it drifts back, still
-echoing. Each place has its own instruments and style, and a soft accompaniment joins once things
-are awake. Waves, bird calls and the colour of the sky answer in the music as they happen. The last
-35 seconds settle: the voices retire, the harmony comes home, the picture fades.
+Put on headphones and choose a place. On a first visit the first minute teaches by doing: turn the
+view, rest the pointer on the light that appears, hear the thing there answer and sing, move away
+and hear it drift back ("There is nothing you have to do").
+
+From the first second the sounds that come from something visible stay where it is: turn right
+and the surf moves to your left ear, while the rest of the place's sound keeps surrounding you. A
+slow pad breathes with you (one chord per 10-second breath). Things in the scene wake one at a
+time, each with a faint ring. Point at one (the mouse pointer on a computer; the middle of the
+view on a phone or in a headset) and it answers at once with a soft note, a light gathers on it
+and its ring fills; keep pointing for about a second and it sings its phrase, close and clear,
+while the music that runs by itself steps back; move away and it drifts back, still echoing.
+Press and hold on a thing to play it yourself: higher above its middle, lower below; when you let
+go it carries on with your notes. The picture shows the music: it opens slightly muted, colour
+returns around whatever sings, and each note rises from its thing as a mote of light. Do nothing,
+and the composed music simply plays. Each place has its own instruments, style and sounds; waves,
+bird calls and the colour of the sky answer in the music as they happen. The last 35 seconds
+settle: the voices retire, the harmony comes home, the picture fades.
+
+One place, the Waterfall trail, can be walked through: a light on the path leads to the next spot
+(see "A place to walk through").
 
 ## Run it
 
@@ -37,25 +49,27 @@ Get the project and set it up with one command:
 ```sh
 git clone https://github.com/KIM-ocean-HZ/emusion.git
 cd emusion
-npm run setup                # once: about 10 GB; or npm run setup -- --small for 2K only (2.5 GB)
+npm run setup                # once: about 11 GB; or npm run setup -- --small for 2K only (3 GB)
 node serve.mjs --http        # then open http://localhost:8080/ in Chrome
 ```
 
 `npm run setup` needs Node.js 20 or later. It installs `ffmpeg` and `yt-dlp` if they are missing
-(with Homebrew on a Mac; on Windows and Linux it prints the commands to run), downloads the ten
-clips from YouTube and encodes them (a few minutes a place), and downloads the nature recordings.
+(with Homebrew on a Mac; on Windows and Linux it prints the commands to run), downloads the clips
+from YouTube (the ten places and the three spots of the walk) and encodes them (a few minutes a
+place), and downloads the recordings of the places' sounds.
 Running it again skips whatever is already made, so an interrupted setup simply continues. The
 instrument samples are already in Git.
 
 | Setup | Videos made | Disk | For |
 | --- | --- | --- | --- |
-| `npm run setup` | 4K and 2K | about 10 GB | Laptops and headsets |
-| `npm run setup -- --small` | 2K | about 2.5 GB | A quick look, phones, the shared link |
-| `npm run setup -- --uhd` | 5.7K HEVC as well, where the source is 8K | about 16 GB, much larger downloads | Computers that decode HEVC |
+| `npm run setup` | 4K and 2K | about 11 GB | Laptops and headsets |
+| `npm run setup -- --small` | 2K | about 3 GB | A quick look, phones, the shared link |
+| `npm run setup -- --uhd` | 5.7K HEVC as well, where the source is 8K | about 18 GB, much larger downloads | Computers that decode HEVC |
 
 The page plays the largest size the copy has. The video step on its own is
 `node tools/prepare-videos.mjs` (options `--only=beach,dawn`, `--keep-sources`, `--software`;
-see the top of the file), and the nature recordings `node tools/prepare-ambience.mjs`.
+see the top of the file), and the places' sounds `node tools/prepare-ambience.mjs` (`--only=`,
+`--again`, `--report`).
 
 Other ways to open it:
 
@@ -64,9 +78,10 @@ node serve.mjs               # HTTPS for phones and headsets on the same Wi-Fi
 npm run share                # a public link anyone can open (see below)
 ```
 
-Use headphones: the voices are placed in 3D. On a laptop, drag, swipe or use the arrow keys, or let
-the guide move the view (see "Looking around"); on a phone, move it around you; in a headset,
-choose "Start in the headset". Press E to end early. For smooth playback, do not run the setup
+Use headphones: the voices are placed in 3D. On a laptop, point with the mouse, and drag, swipe or
+use the arrow keys to turn, or let the guide perform (see "Looking around" and "Pointing and
+playing"); on a phone, move it around you; in a headset, choose "Start in the headset". Press E to
+end early. For smooth playback, do not run the setup
 (or any other video encoding) at the same time: the encoder and the player share the computer's
 media engine.
 
@@ -102,43 +117,53 @@ a phone (motion sensors work, because the link is HTTPS) or a headset. Nobody ne
 
 | Option | What it does |
 | --- | --- |
-| `?interactive=0` | Comparison condition: same music and video, but things sing in turn whatever you look at |
-| `?debug=1` | Rings around the five things (grey asleep, white stirring, gold singing, blue remembered) and live values (H hides them) |
-| `?glow=0` | Hide the faint light that gathers on a thing while it listens and sings |
-| `?arrive=10&gap=6` | Shorter arrive part (default 30 s) and waking gap (default 14 s), for a quick demonstration |
-| `?min=3` | Session length in minutes (default 4; the start screen also offers 3–5) |
+| `?interactive=0` | Comparison condition: same music and video, but things sing in turn whatever you attend to |
+| `?debug=1` | Rings around the things (grey asleep, white stirring, gold singing, blue remembered) and live values (H hides them) |
+| `?tutorial=1` / `?tutorial=0` | Always or never teach the first minute (by default it is taught once on each device; "More settings" has a switch) |
+| `?layers=0` | The plain picture: no colour layer and no motes of light (the veil under the camera on the walk stays) |
+| `?glow=0` | Hide the light and ring on each thing |
+| `?arrive=10&gap=6` | Shorter arrive part (20–45 s by stress level) and waking gap (11–24 s), for a quick demonstration |
+| `?min=3` | Session length in minutes (default 4; "More settings" also offers 3–5) |
 | `?music=0.8`, `?amb=1.3` | Turn the music or the place's own sound down or up |
-| `?q=uhd` / `?q=hd` / `?q=sd` | Force the 5.7K HEVC, 4K H.264 or 2K video. By default a computer that decodes HEVC gets 5.7K (Beach, Dawn, Rainforest; Winter's source is 4K), other computers 4K, phones, tablets and any address other than this computer or its network 2K |
+| `?q=uhd` / `?q=hd` / `?q=sd` | Force the 5.7K HEVC, 4K H.264 or 2K video. By default a computer that decodes HEVC gets 5.7K where the source is 8K, other computers 4K, phones, tablets and any address other than this computer or its network 2K |
 
 ## Stress levels
 
-The start screen asks "How do you feel right now?". The answer sets three things together; the
-video stays the same. The details are in [`js/levels.js`](js/levels.js).
+The start screen asks "How do you feel right now?". The answer sets the music, the effects and
+the interaction together; the video stays the same. The details are in
+[`js/levels.js`](js/levels.js).
 
 | | Very stressed | A bit tense (default) | Fairly calm, curious |
 | --- | --- | --- | --- |
 | Music | 46 → 40 bpm; a chord every two breaths, open fifths and suspensions; sparse melodies; no pulse; three background loops; nature forward | 48 → 44 bpm; full chords, Dawn brightens with the sky; most notes; a soft pulse; four loops and occasional fragments | 52 → 48 bpm; every note; the pulse; five loops and fragments; music forward |
 | Effects | Video moments only swell the bed; things rarely call | Gentle answers to waves and birds | Full answers |
-| Interaction | Two things wake, 45 s then every 24 s; 1.5 s of gaze to sing; one at a time; no answer to a glance; no glow | Four things, 30 s then every 16 s; 0.9 s; two at a time; glances answered; glow | Five things, 20 s then every 11 s; 0.6 s; three at a time; glances answered; glow |
-| Looking around | The guide moves the view | The listener looks | The listener looks |
+| Interaction | Two things wake, 45 s then every 24 s; 1.5 s of pointing to sing; one at a time; pointing is answered by a faint note; no lights on things | Four things, 30 s then every 16 s; 0.9 s; two at a time; pointing is answered by a note and a short figure; lights and rings | Five things, 20 s then every 11 s; 0.6 s; three at a time; a louder answer; lights and rings |
+| Playing by hand | Not offered | Press and hold on a thing | Press and hold on a thing |
+| The picture | Colour held back half as much; no motes | Colour layer; motes | Colour layer at full; more motes |
+| Looking around | The guide performs | The listener looks | The listener looks |
 
 ## Looking around
 
-Dragging to look worked, but kept the listener's hand busy and the picture jumped with every
-movement of the mouse. On a screen the view now moves in two ways, both smoothed so that the picture
-glides ([`js/explore.js`](js/explore.js)); in a headset the head turns the view and neither runs.
+On a screen the view moves in two ways, both smoothed so that the picture glides
+([`js/explore.js`](js/explore.js)); in a headset the head turns the view and neither runs.
 
-**The guide** drifts slowly round the place on its own (3.2° a second, never faster), slows evenly
-as it reaches a thing that has woken, stays while it sings (about 14 s, swaying gently by 2° so
-the picture never freezes) and moves on; a thing high in the sky or low in the water is looked up
-or down to, slowly. A guided session opens far enough before the first thing that the drift
-reaches it just as it wakes, so the opening is a slow tour of the place. When the next woken thing
-is much nearer the other way, the guide turns back while it is still. Dragging, swiping or a key
-takes over at once; after nine seconds of resting hands the guide carries on from wherever the
-listener left it. It is on from the start for "Very stressed" (the start screen's "Looking around"
-follows the level until the listener picks one) and the Guide button switches it during a session.
-Because the music follows the view, the guide also plays the music: every woken thing gets to sing
-(checked for all ten places by `tests/explore.test.mjs`).
+**The guide** is the model performance: it shows the place as a slow film would and plays a
+written arrangement, the same every time. A view is held still on a thing, with only a very slow
+push-in, and then moves on: to a neighbour by a slow pan (about 2° a second at most), to anything
+further away by a dip to dark during which the view turns unseen. Two things that fit in one
+picture share one view, and a voice that enters within the picture needs no move. The music is
+written for each place and level (`arrange` in [`js/score.js`](js/score.js)): one voice opens, a
+second answers, they join, new voices arrive, the fullest section comes about two thirds of the
+way through, and the opening voice closes alone. It plays from a fixed seed, on the arrangement's
+cues, not on how long anything has been looked at. Dragging, swiping or a key takes over at once;
+after nine seconds of resting hands the guide finds its place again. It is on from the start for
+"Very stressed" (the "Looking around" choice under "More settings" follows the level until the
+listener picks one), and the Guide button switches it during a session.
+
+The first guide, which the user test found too fast and tiring, turned without rest. Simulated
+over all ten places for four minutes, it moved the view for 86–90% of the session and turned over
+500° in all; the present one keeps the picture still for 84–87% of the session and turns about
+40° in view in all, with one to four dips.
 
 **Hand controls**, all eased, never jumping:
 
@@ -151,29 +176,153 @@ Because the music follows the view, the guide also plays the music: every woken 
 
 Considered and not used: the view following the pointer directly (too sensitive, and the pointer
 could not reach a button without turning the view: the edge glide keeps the idea without either
-problem); walking with W A S D (a 360° video is filmed from one spot, so there is nowhere to walk:
-the keys only turn); pointer lock, as in games (hides the pointer, so the Sounds button needs a
-key); turning with the head in front of a webcam (asks for the camera and costs processing the
-page needs for smooth video).
+problem); walking with W A S D (a 360° video is filmed from one spot; where a place was filmed
+from several, a light on the path walks, and the keys still only turn); pointer lock, as in games
+(hides the pointer, so the Sounds button needs a key); turning with the head in front of a webcam
+(asks for the camera and costs processing the page needs for smooth video).
 
-## Nature sounds
+## Pointing and playing
 
-Eight recordings from the BBC Natural History Unit (BBC Sound Effects, RemArc licence: personal,
-educational or research use, so they are downloaded by `tools/prepare-ambience.mjs` and never
-committed): gentle waves, rainforest, light rain on leaves, a mountain stream, a breeze in the
-trees, an English dawn chorus, night crickets and a lake shore. Each place starts with its own mix
-(the Beach with waves and breeze, and so on), which the start screen's "Nature sounds" sliders
-change; the Sounds button changes it during a session. The video's own sound is there too (off by
-default: it is a 128 kbit/s YouTube track, and two of the four are mono).
+The user test found the music's answer to the listener too weak: people felt they "seemed to be
+controlling the music, but not clearly". The answer now grows with how deliberately the listener
+acts, and doing nothing still leaves the composed music running, so the restful form is kept
+(the design record calls this agency on demand).
 
-The recordings surround the listener. The band of each place's main recording that belongs to a
-visible source (the surf, the lake's lapping, the canopy's birds, the stream) is split off with a
-Linkwitz–Riley crossover and placed at that source, so it stays there as you turn, and comes
-forward when you look at it. Nothing is doubled, so there is no phasing.
+| The listener | What answers |
+| --- | --- |
+| Points at a thing | At once, not on the next beat: a soft note from the thing, a light on it, and a thin ring that fills in the time it takes to make it sing. A thing that has not woken yet answers too, faintly. |
+| Keeps pointing | It sings, close and clear. Meanwhile the layers that play by themselves (the loops and fragments) drop to half, so that what the listener caused can be told apart. |
+| Presses and holds on a thing (0.3 s without moving) | Plays it: the note under the pointer at once, on the thing's own five-note scale, so nothing sounds wrong; higher above its middle and lower below, a new note at each step. The view holds still meanwhile. On letting go, the thing wakes if it slept and carries on with those notes in its own rhythm. |
+| Moves away, or rests | The thing drifts back; the music is on its composed course. |
 
-Each recording is downloaded whole (6–13 MB, still compressed) and played from memory: streamed,
-every playing recording held a connection to the server, and with four or five of them the
-browser's limit of six connections per server starved the video, which stalled.
+On a computer, attention is what the mouse pointer rests on ([`js/attention.js`](js/attention.js)).
+It is the middle of the view instead on a phone, in a headset, while the pointer is busy turning
+the view (dragging, or gliding at the edge), when the pointer has not moved for half a minute, and
+while the guide leads (the guide's own moves must not play things; the pointer can still add to
+its arrangement). A small dot marks the middle of the view whenever that is what counts.
+
+## The first minute
+
+The arrive part used to be half a minute in which nothing answered, and the start screen showed
+every setting at once. On a first visit the first minute now teaches the two things worth knowing,
+each by doing it once ([`js/tutorial.js`](js/tutorial.js)):
+
+| Step | The words | Done by |
+| --- | --- | --- |
+| Look | "Press and drag to look around" | turning 30° |
+| Point | the first thing wakes with a breathing light: "Rest the pointer on the light" | it sings |
+| Heard | "It heard you." | a few seconds |
+| Release | "Move away and it drifts back. There is nothing you have to do." | letting it go |
+| Play | "You can also press and hold it, to play it" | a first note |
+
+Every step also ends by itself after a while, the whole thing can be skipped, and the words differ
+for a phone and a headset. It is shown once on each device ("Show the first-minute guide" under
+"More settings" brings it back). A guided session only says that the view moves by itself. The
+start screen keeps the place, the feeling and Start; everything else is under "More settings".
+
+## The sounds of each place
+
+The user test found the sound panel odd: every recording was offered everywhere, so night crickets
+could be added to a beach at noon. Each place now has its own four to six sounds
+(`sounds` in [`js/scenes.js`](js/scenes.js), from the catalogue in [`js/sounds.js`](js/sounds.js)),
+and the panel ("The sounds of this place" under "More settings", and the Sounds button during a
+session) offers only those, grouped as water, air, living things and people, plus the video's own
+sound (off by default: it is a 128 kbit/s YouTube track).
+
+| Place | Its sounds |
+| --- | --- |
+| Tropical beach | gentle waves (at the sea), sea wind, wind in the palms (at the palms on the right), terns, island birds (at the palms on the left), people at the water's edge |
+| Lake at sunrise | lake shore (at the still water), water under ice (at the snow on the rocks), wind in the pines, chickadees (at the bare branches), distant ravens |
+| Rainforest | rainforest birds (at the canopy), trickling water (at the path), light rain on leaves, leaves in the breeze (at the sun in the big tree), forest insects, tree frogs (at the old trunk) |
+| Winter stream | mountain stream (at the stream), water under ice (at the low sun), wind in the pines (at the pines), chickadees (at the snowy branches), distant ravens |
+| Jungle waterfall | waterfall (at the waterfall), trickling water (at the pool), leaves in the breeze, rainforest birds (at the sunlit trees), cicadas |
+| Mountain lake in snow | lake shore (at the lake), water under ice (at the snow on the stones), wind in the pines (at the pines), distant ravens (at the peak) |
+| Autumn forest | breeze in the trees (at the canopy), falling leaves and birds (at the fallen leaves), woodpecker (at the old trunk), autumn crickets, chickadees (at the clearing) |
+| Desert at dusk | night crickets (at the boulders), desert wind, desert insects (at the flowers), owl in the distance (at the Joshua tree), distant coyotes |
+| Rocky coast | waves on rocks (at the surf), gentle waves (at the foam), sea wind, gulls (at the rocks), sea lions (at the cliff) |
+| Japanese garden | mountain stream (at the koi pond), trickling water (at the stepping stones), leaves in the breeze, bamboo creaking (at the fence), garden birds (at the maples), cicadas |
+
+The walk's three spots have their own (see "A place to walk through").
+
+All 37 recordings are from BBC Sound Effects, most of them made by the BBC Natural History Unit,
+under the RemArc licence (personal, educational or research use), so
+`tools/prepare-ambience.mjs` downloads them and they are never committed. Several were recorded at
+the places themselves: fairy and sooty terns and Seychelles fodies in the Seychelles, gulls and sea
+lions on the Californian coast. They were chosen from the BBC's descriptions and measured, not
+auditioned one by one: **they still need an ear.**
+
+- **Placed where they are seen.** A sound with a place is heard from its thing and comes forward
+  when the thing is attended to, with a little of it left all around so that it does not sound
+  like a loudspeaker standing in the scene. For each place's main recording only the band that
+  belongs to the visible source is placed (split off with a Linkwitz–Riley crossover, so nothing
+  is doubled and there is no phasing); the rest surrounds the listener.
+- **Nothing should startle.** Every recording is set to the same loudness (−28 LUFS). Those with
+  sudden calls, barks or voices are then evened out by a gentle compressor (whatever stands more
+  than 6 dB above the average is reduced to a third of the excess), and the tool prints, for
+  every file, how far its loudest moment stands above its average.
+- **Played from memory.** Each recording is downloaded whole (6–13 MB, still compressed): streamed,
+  every playing recording held a connection to the server, and with four or five of them the
+  browser's limit of six connections per server starved the video, which stalled.
+
+## Seeing the music
+
+A reviewer suggested more to explore by eye: layers over the video that interact with the music.
+Two are built ([`js/layers.js`](js/layers.js)); neither needs footage of its own.
+
+- **Looking wakes colour.** The picture opens slightly muted (about a quarter of its colour is
+  held back at the middle level). Colour returns where the listener points and around whatever
+  sings, a thing that has sung keeps some of it, and the whole place warms as more of it has sung:
+  by the settle part it is awake. A few lines added to the video sphere's own shader.
+- **Notes are light.** Every note a thing plays rises from it as a small mote: faster for a
+  higher note, drifting slowly sideways, so that a phrase leaves its contour in the air for a few
+  seconds.
+
+Both are scaled by the stress level and switched off with `?layers=0`, for comparing with the
+plain picture. Not built: video laid over video (for living things), and a depth map for each
+place (for ripples of light, things passing behind others, leaning in); the design record lists
+them.
+
+## A place to walk through
+
+The user test's first finding was that people wanted to explore the place and could not: a 360°
+video is filmed from one spot. The Waterfall trail (Silver Falls State Park, Oregon) is one place
+filmed from three, joined as street-level maps join their photographs
+([`js/walks.js`](js/walks.js)).
+
+| Spot | Things that wake (instrument) | Its sounds | The ways on |
+| --- | --- | --- | --- |
+| On the trail | the falls across the canyon (harp), the pool (vibraphone), the grassy cliff (horn) | the falls from afar (at the falls), a mountain stream (at the pool), wind in the pines, falling leaves and birds (at the cliff) | "Walk on, towards the falls" |
+| The mouth of the cavern | the falls (grand piano), the pool below (bowed vibraphone), the valley (cello) | a waterfall (at the falls), trickling water (at the pool), wind in the pines, chickadees (at the valley) | "Walk on, under the rock"; "Walk back to the trail" |
+| Under the rock, beside the falls | the curtain of water (hand chimes), the mossy wall (violas), the maple (flute) | the falls close by (at the curtain), a waterfall, trickling water (at the wall), falling leaves and birds (at the maple) | "Walk back to the mouth" |
+
+- **The lights on the path.** A small soft light with a slow ripple lies on the path wherever it
+  leads on ([`js/waymarks.js`](js/waymarks.js)). They show once the place has been taken in (a few
+  seconds after the first thing wakes, or after arriving), not while the first minute is being
+  taught and not while the piece settles. Pointing at one says where it leads; a click or tap
+  walks there. In a headset, looking at it for two and a half seconds fills its ring and walks. A
+  press that drags still turns the view.
+- **A walk** is a step into the dark and out of it: the picture pushes in and fades, the next
+  spot's video takes its place, and the new place appears facing the way the path arrives, in
+  about two seconds. The music does not stop: its clock, tempo, bed and background layers go on,
+  and the things, their voices, the harmony (from the next phrase) and the place's sounds become
+  the new spot's. All three spots are in one key, so walking never jolts the harmony. The sounds
+  panel then offers the new spot's sounds.
+- **With "Guide me"** the guide walks the trail itself. The awaken part of the session is shared
+  equally along the trail, each spot plays its own few written sections, and when a stay ends the
+  guide walks on; no stay is shorter than 45 seconds, so a three-minute session goes two spots
+  and four or five minutes go all three. If the listener walks, forwards or back, the guide
+  shares what is left along what remains. Measured for four minutes at all three levels: the
+  picture is still for 94% of what is seen and turns 19° in view in all, with two walks and two
+  or three dips.
+- **The veil.** The person who filmed stands under the camera in all three stretches. A soft dark
+  patch covers the lowest part of the frame (`nadir`, 17–22% of its height), like a shadow under
+  the viewer; the picture below that height is not drawn at all.
+
+Checked in desktop Chrome only (`tools/walk-check.mjs`). On a phone a tap should walk and in a
+headset a look should, but neither has been tried, and nobody has yet walked it with headphones
+on. To add a walk, write its spots in `js/walks.js` (each is a score like those in
+`js/scenes.js`, plus `nadir`, `face`, `links` and `arrangement`) and its clips in
+`tools/prepare-videos.mjs`.
 
 ## The music
 
@@ -208,10 +357,10 @@ Music for Airports and Thursday Afternoon, Hiroshi Yoshimura's Green, Marconi Un
 | Rocky coast | Sunlit swell | surf (folk harp), sun (glockenspiel), cliff (horn), rocks (violas), foam (kalimba) | none | breaking waves → folk-harp glissando and ocean drum |
 | Japanese garden | Zen, yo scale, no thirds | gate (tubular bells), koi pond (đàn tranh), bamboo fence (flute), maples (bowed psaltery), stones (balafon) | none | bird calls → the bamboo answers on flute |
 
-Everywhere: most of the nature sound surrounds you unplaced, and the band of each place's main
-recording that comes from something visible (`anchor` in `js/scenes.js`) is placed at it; the
-voices are placed with HRTF at their things; the bed's brightness follows the picture (and the spot
-you look at); things that move in the video call more often.
+Everywhere: the place's sounds that come from something visible are placed at it and the rest
+surround you (see "The sounds of each place"); the voices are placed with HRTF at their things;
+the bed's brightness follows the picture (and the spot you look at); things that move in the
+video call more often.
 
 The instruments are recordings from two public-domain (CC0) sample libraries, made into
 `assets/samples` by `tools/prepare-samples.mjs` (about 18 MB, committed): VSCO 2 Community Edition
@@ -223,7 +372,8 @@ loaded, a synthesised stand-in plays.
 
 The scores live in [`js/scenes.js`](js/scenes.js): key (and scale, if not the major pentatonic),
 chords, where each thing is on the frame, its instrument, motif and waking order, which events it
-answers, the default nature mix and the background loops. Change the music there.
+answers, the place's sounds with their levels and places, and the background loops. Change the
+music there. The walk's three spots are scores of the same kind in [`js/walks.js`](js/walks.js).
 
 ## Live: the world right now (`live.html`)
 
@@ -305,6 +455,7 @@ downloads and encodes them on each computer.
 | Desert at dusk | Tranquil Earth VR, [Twilight Among the Joshua Trees](https://www.youtube.com/watch?v=DGIhoA9suP8) | 300–540 s |
 | Rocky coast | Tranquil Earth VR, [Baja Ocean & Coastal Rocks](https://www.youtube.com/watch?v=R0ZithbJtuI) | 30–270 s |
 | Japanese garden | White Noise Sleep Sounds by TMSOFT, [Soothing Japanese Garden in 360 VR](https://www.youtube.com/watch?v=5uzrt2R1_HY) | 60–300 s |
+| Waterfall trail (three spots) | 360 VR Explore, [Silver Falls State Park in 8K VR 360°](https://www.youtube.com/watch?v=FyBTepOAAWM) | 1614–1702 s (on the trail), 610–692 s (the mouth of the cavern), 828–928 s (under the rock) |
 
 All are fixed-camera, real-time, monoscopic equirectangular. Looping scenes are encoded with a
 2-second crossfade from end to start, so the loop has no seam; only the stretch where a download
@@ -312,70 +463,113 @@ has both picture and sound is used. Dawn does not loop (the sky would jump back 
 Dawn session lasts at most its clip, whatever length is chosen. Where the source is 8K there is a
 5.7K HEVC file as well as 4K and 2K (Desert, Winter and the garden are 4K sources).
 
+The walk's video holds 23 fixed-camera stretches of one park. Three were chosen because nobody
+walks past the camera in them (the second begins once two walkers on the far path have gone). It
+is a public trail all the same: on the first stretch a few visitors stand beside the falls, small
+and far off, for its whole length. Only the video's 8K format is a panorama (its smaller formats
+are flat 16:9 pictures of the same film), so that is the one downloaded, at 50 frames a second and
+halved to 25; this makes the walk the largest download of the setup.
+
 To use other footage: add its clip to `SOURCES` in `tools/prepare-videos.mjs` and run it, then
 read positions off a frame and write a new entry in `js/scenes.js`.
 
 ## Running test sessions
 
 Open "For the facilitator", type the participant code, start. Each session is saved on that device
-(time looking at each thing, when each one sang, video events heard, every state change, whether
-the view started guided and how many seconds the guide moved it) and
-"Download sessions" exports them as JSON. Nothing leaves the device.
+and "Download sessions" exports them as JSON. Nothing leaves the device. A session records the
+place, level and length; the seconds spent attending to each thing and when each one sang; every
+state change, with what caused it (a glance answered, a note played by hand and which, a video
+event heard); the steps of the first-minute guide that were shown; whether the view started guided,
+how many seconds the guide moved it and, if guided, the arrangement it played; the mix of the
+place's sounds; and on the walk, each spot reached and when, and whether a hand, a look or the
+guide walked there (things are then named with their spot, as in `mouth/falls`).
 
 ## Checks
 
 ```sh
-npm test                                   # unit tests: geometry, theory, score, detection, scenes, live, shared site
-node serve.mjs --http & node tools/browser-check.mjs 0 /tmp/shot.png
-node tools/live-check.mjs --frames /tmp/live.png        # are the six cameras live, and do they look it?
-node tools/live-browser-check.mjs /tmp/live             # the live page in Chrome (server running)
+npm test                                   # 235 unit tests: geometry, theory, score, guide, touch, sounds, layers, walks, live, shared site
+node serve.mjs --http &                    # the browser checks need the server, the videos and Google Chrome
+node tools/browser-check.mjs 0 /tmp/shot.png      # one place end to end (0–9 chooses it)
+node tools/first-minute-check.mjs /tmp            # the first-minute guide and the start screen
+node tools/hand-check.mjs /tmp/hand.png           # pointing and playing by hand
+node tools/guide-check.mjs /tmp                   # 76 s of the guide's performance
+node tools/layers-check.mjs /tmp                  # the colour layer and the motes
+node tools/walk-check.mjs /tmp                    # the walk, by hand and with the guide
+node tools/live-check.mjs --frames /tmp/live.png  # are the six cameras live, and do they look it?
+node tools/live-browser-check.mjs /tmp/live       # the live page in Chrome
 ```
 
-The live browser check opens `live.html` in Chrome against the real streams and weather and checks
-that at least four of the six streams play, the weather arrives for all six, the music follows the
-world clock, the players are unmuted by Start, every player is at its live edge, the first place
-sings while looked at with its own sound louder than the others, and lets go when the view turns
-away.
+The browser checks open the page in Chrome through Playwright (install it in this folder with
+`npm install --no-save playwright`, or name a folder that has it with
+`PLAYWRIGHT_FROM=/path/to/package.json`) and check what a listener would meet:
 
-The browser check opens the page in Chrome and checks that the instruments load, that sounds from
-all around (above 3 kHz) do not swing to one side when turning 90°, that a placed source (the sea,
-the water, the valley, the stream) is centred when faced and in the left ear when it is on your left, that the first thing wakes, answers within half a
-second of being looked at, sings within about a second and a half, is brought close while looked
-at, lets go when the view turns away, that the picture and sound are analysed and that sound comes
-out. Pass a scene number (0–9) to check another scene.
+- **browser-check:** the instruments load; sounds from all around (above 3 kHz) do not swing to one
+  side when turning 90°; a placed source (the sea, the water, the valley, the stream) is centred
+  when faced and in the left ear when it is on the left; the first thing wakes, answers within
+  half a second of being attended to, sings within about a second and a half, is brought close,
+  and lets go when the view turns away; the panel offers only that place's sounds and one switched
+  on during a session plays; the picture and sound are analysed and sound comes out.
+- **first-minute-check:** Start is in view without scrolling; each step of the guide appears and is
+  completed by doing it; it is not shown a second time.
+- **hand-check:** with a mouse, the pointer and not the middle of the view shows attention; a thing
+  answers at once and sings; its light and ring show; the self-running layers step back; a press
+  that stays put plays, moving plays other notes, and the view holds still; dragging still turns.
+- **guide-check:** the picture rests for most of the time and never turns fast while it can be
+  seen; a far move dips to dark; each voice sings on its cue; a drag takes over at once.
+- **layers-check:** the same video frame is drawn with and without the colour layer (muted where
+  nothing has sung, its own colour around a thing that sings); a singing thing's notes become
+  motes; the most stressed level gets a fainter layer and no motes; `?layers=0` leaves the video
+  sphere's own shader.
+- **walk-check:** the walk is listed; the veil hides what is under the camera; a light shows where
+  the path leads and says so; a click walks (the video, things, voices, sounds, panel, veil and
+  log all follow), in about two seconds at 2K and at 5.7K (`QUALITY=uhd`); walking back works; the
+  guide plays the trail's own sections, walks on when its stay ends and plans the rest.
+
+The live browser check opens `live.html` against the real streams and weather and checks that at
+least four of the six streams play, the weather arrives for all six, the music follows the world
+clock, the players are unmuted by Start, every player is at its live edge, the first place sings
+while looked at with its own sound louder than the others, and lets go when the view turns away.
 
 `tools/perf-check.mjs [scene] [minutes] [extra sounds]` plays a scene in a visible Chrome window
-for several minutes, switching on extra nature sounds halfway, and reports every 30 seconds the
-animation frames (and how many took over 50 ms), frames the video dropped or stalls, the longest
-gap between two audio render calls, the Web Audio nodes alive and the memory in use. Close other
-heavy work first (a video encode running alongside makes everything stutter).
+for several minutes, switching on extra sounds halfway, and reports every 30 seconds the animation
+frames (and how many took over 50 ms), frames the video dropped or stalls, the longest gap between
+two audio render calls, the Web Audio nodes alive and the memory in use. Close other heavy work
+first (a video encode running alongside makes everything stutter, and can fail the browser checks).
 
 ## Files
 
 | File | What it does |
 | --- | --- |
-| `index.html`, `style.css` | The page: start screen, the 360° scene, end screen, debug panel |
-| `js/app.js` | Session flow, gaze and attention, analysis loop, log |
+| `index.html`, `style.css` | The page: start screen, the 360° scene, the first-minute captions, end screen, debug panel |
+| `js/app.js` | Session flow, attention, the listener's hand, the layers, walking, analysis loop, log |
 | `js/scenes.js` | The ten scores |
-| `js/engine.js` | The music: clock, bed, voices in 3D, events |
+| `js/walks.js` | The place to walk through: its three spots, the lights' positions, the picture during a walk, the guide's stays |
+| `js/engine.js` | The music: clock, bed, voices in 3D, events, the place's sounds, moving to another spot |
 | `js/levels.js` | The three stress levels |
 | `js/sampler.js` | Plays the recorded instruments (nearest sample, re-pitched; long notes by overlapping copies) |
 | `js/synth.js` | Synthesised stand-ins and the pad |
 | `js/theory.js` | Clock (and the shared world clock), pentatonic, chords, motif variations |
-| `js/score.js` | Session parts and each thing's states |
+| `js/score.js` | Session parts, each thing's states, the guide's written arrangement, the guide's stays on a walk |
 | `js/geometry.js` | Frame positions ↔ directions, attention |
-| `js/explore.js` | Looking around on a screen: the guide and the smoothed hand controls |
+| `js/attention.js` | Whether the pointer or the middle of the view shows what the listener attends to |
+| `js/touch.js` | A press that stays put is a touch, not a drag; which note a hand plays |
+| `js/halo.js` | The light and ring on each thing |
+| `js/tutorial.js` | The first-minute guide: its steps and words |
+| `js/sounds.js` | The catalogue of place sounds, and each place's panel |
+| `js/layers.js` | The picture shows the music: the colour layer (and the veil), the motes |
+| `js/waymarks.js` | The lights on the path |
+| `js/explore.js` | Looking around on a screen: the guide's views and the smoothed hand controls |
 | `js/analysis.js`, `js/detect.js` | Reading the picture and the sound; finding waves and bird calls |
 | `js/log.js` | Sessions saved on the device |
 | `serve.mjs` | Local HTTPS server with video ranges; `--site` serves only the shared site, for the tunnel |
 | `site.mjs` | What the shared site serves: the page, the modules it imports, the media |
 | `tools/share.mjs` | `npm run share`: site-mode server, Cloudflare quick tunnel, keeps the computer awake, prints the link |
-| `tools/setup.mjs` | `npm run setup`: installs ffmpeg and yt-dlp if needed, then makes the videos and the nature recordings |
+| `tools/setup.mjs` | `npm run setup`: installs ffmpeg and yt-dlp if needed, then makes the videos and the places' sounds |
 | `tools/prepare-videos.mjs` | Downloads and encodes the clips (macOS hardware encoder, or x264/x265 elsewhere) |
-| `tools/prepare-ambience.mjs` | Downloads and encodes the nature recordings (BBC, RemArc licence; not committed) |
+| `tools/prepare-ambience.mjs` | Downloads the places' sounds, makes them loop, evens them out and reports on them (BBC, RemArc licence; not committed) |
 | `tools/prepare-samples.mjs` | Downloads and encodes the instrument samples, writes their manifest |
 | `assets/samples/` | The instrument samples (CC0) and `manifest.json` |
-| `tools/browser-check.mjs` | Automated check in Chrome |
+| `tools/browser-check.mjs`, `first-minute-check.mjs`, `hand-check.mjs`, `guide-check.mjs`, `layers-check.mjs`, `walk-check.mjs` | Automated checks in Chrome (see "Checks") |
 | `tools/perf-check.mjs` | Several minutes in Chrome, measuring what could make it stutter |
 | `vendor/` | A-Frame 1.8.0 (MIT licence) |
 | `live.html`, `live.css`, `js/live.js` | The live page: six windows by longitude, the YouTube players, weather, the shared clock |
@@ -383,3 +577,4 @@ heavy work first (a video encode running alongside makes everything stutter).
 | `js/world.js` | The sun's altitude, local time, weather words and what weather does to the music, the ring by longitude |
 | `tools/live-check.mjs` | Checks with yt-dlp that the six cameras are live, and makes a sheet of frames from their live edge |
 | `tools/live-browser-check.mjs` | Automated check of the live page in Chrome |
+

@@ -496,14 +496,51 @@ sounds work best). Off by default, since only some people respond (Poerio et al.
 The owner auditioned fourteen of these on 7 December and ruled out the ones with sudden loud
 moments.
 
+### Built and measured (7 December)
+
+Where what was built differs from the design above, and what was measured.
+
+- **Pointing and playing (2).** As designed. A press becomes a touch after 0.3 s without moving;
+  the hand then plays the thing's own five-note scale, one step for each third of the thing's
+  radius. While something sings for the listener the self-running layers drop to half.
+- **The first minute (7).** Five steps, not three: playing by hand is taught last, after letting
+  go. The start screen shows the place, the feeling and Start in one view; with an eleventh place
+  the cards were narrowed to keep it so.
+- **The guide (6).** Views are held until the arrangement brings the next voice, not for a fixed
+  time. Over the ten places (four minutes) the picture is still for 84–87% of the session, turns
+  about 40° in view in all, at 2.1° a second at most, with one to four dips.
+- **Each place's own sounds (3).** Four to six sounds for each place from a catalogue of 37
+  recordings. Recordings with sudden calls or voices are evened out by a gentle compressor after
+  loudness matching; the tool reports each file's loudest moment against its average.
+- **See the music (4).** At the middle level the picture opens with 73% of its own colour where
+  nothing has sung (measured by drawing one video frame with and without the layer) and has all
+  of it around a thing that sings. The most stressed level gets half the effect and no motes.
+- **A place to walk through (1).** Three spots of Silver Falls, not four: of the video's 23
+  fixed-camera stretches, only these had nobody walking past the camera, and they follow one
+  another along the trail. It is a public trail all the same: on the first stretch a few visitors
+  stand beside the falls, small and far off, throughout (a first screening on small pictures had
+  missed them; the second stretch was cut again to begin after two walkers had left it). Only the
+  video's 8K format is a panorama. The person filming stands under the camera in all three, so
+  the lowest 17–22% of the frame is veiled by a soft dark patch. A walk takes 1.9 s at 2K and at
+  5.7K. The guide shares the awaken part along the trail, never staying under 45 s (so three
+  minutes go two spots), and plays a few written sections at each spot, mostly on things that fit
+  in one picture: over four minutes the picture is still for 94% of what is seen and turns 19° in
+  view, with two walks and two or three dips. Not built: a pan to the path before the guide walks
+  on; the walk is a cut through dark from wherever the view rests.
+
+**Not checked.** No participant has tried any of this. The recordings were chosen from their
+descriptions and measured, not auditioned. Nothing was tried on a phone or in a headset, where
+the look that walks on is untested. Whether the dips to dark feel restful, and whether the muted
+opening reads as intended or merely as a duller picture, are questions for the next test.
+
 ### Status
 
-| Part | State |
+| Part | State on 7 December |
 | --- | --- |
-| Pointing answers, halo and ring, press-and-hold to play (2) | in progress |
-| First-minute tutorial, simpler start screen (7) | in progress |
-| Guide: compositions, written arrangement (6) | in progress |
-| Each place's own sounds (3) | in progress |
-| Looking wakes colour; notes are light (4) | in progress |
-| One walkable place (1) | in progress |
-| Spatial ASMR, own branch (5) | in progress |
+| Pointing answers, halo and ring, press-and-hold to play (2) | built; unit tests, `tools/hand-check.mjs` |
+| First-minute tutorial, simpler start screen (7) | built; unit tests, `tools/first-minute-check.mjs` |
+| Guide: compositions, written arrangement (6) | built; unit tests over all ten places, `tools/guide-check.mjs` |
+| Each place's own sounds (3) | built; unit tests, `tools/browser-check.mjs`; recordings not auditioned |
+| Looking wakes colour; notes are light (4) | built; unit tests, `tools/layers-check.mjs`; the later layers are not built |
+| One walkable place (1) | built: three spots; unit tests, `tools/walk-check.mjs`; desktop Chrome only |
+| Spatial ASMR (5) | the owner's experiment, on its own branch (`asmr-experiment`), not part of this one |
