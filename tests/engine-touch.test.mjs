@@ -125,3 +125,16 @@ test('with the same seed the music is note for note the same; with another it di
   assert.deepEqual(performance(11), a);
   assert.notDeepEqual(performance(12), a);
 });
+
+test('the self-running layers can be held back while the first minute teaches, and are released afterwards', () => {
+  const { music, things } = session();
+  music.holdAuto(0.35);
+  assert.ok(Math.abs(music.auto.gain.value - 0.35) < 1e-9, `held at ${music.auto.gain.value}`);
+  things[0].state = 'singing';
+  music.attend({ [things[0].id]: 1 });
+  assert.ok(music.auto.gain.value < 0.2, 'and they still step back further for a singing thing');
+  things[0].state = 'remembered';
+  music.attend({ [things[0].id]: 0 });
+  music.holdAuto(1);
+  assert.equal(music.auto.gain.value, 1);
+});

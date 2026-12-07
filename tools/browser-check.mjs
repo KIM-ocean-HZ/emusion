@@ -20,7 +20,7 @@ const sceneIndex = Number(process.argv[2] || 0);
 const shot = process.argv[3];
 const base = process.env.URL || 'http://localhost:8080/';
 const ARRIVE = 14; // long enough to measure the sound before the first thing wakes
-const url = `${base}?debug=1&q=sd&arrive=${ARRIVE}&gap=4&settle=8&min=1`;
+const url = `${base}?debug=1&q=sd&arrive=${ARRIVE}&gap=4&settle=8&min=1&tutorial=0`;
 
 const browser = await chromium.launch({
   channel: 'chrome',

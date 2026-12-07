@@ -13,6 +13,7 @@ import { Explorer } from './explore.js';
 import { attentionSource } from './attention.js';
 import { degreeAt } from './touch.js';
 import { Halos } from './halo.js';
+import { Tutorial, TUTORIAL } from './tutorial.js';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug') && params.get('debug') !== '0';
@@ -21,6 +22,8 @@ const MUSIC_LEVEL = Number(params.get('music')) || 1;
 const AMBIENCE_LEVEL = Number(params.get('amb')) || 1;
 const Q_PARAM = ['uhd', 'hd', 'sd'].includes(params.get('q')) ? params.get('q') : null;
 const START_MINUTES = params.get('min');
+const TUTORIAL_PARAM = params.get('tutorial'); // '1': always teach the first minute; '0': never
+const SEEN_KEY = 'emusionTutorialSeen';
 // Shorter parts for a quick demonstration or an automated check, e.g. ?arrive=15&gap=8.
 // Without them, the stress level sets the arrive part and the waking gap.
 const TIMING = {
@@ -326,8 +329,10 @@ async function start(mode) {
     return;
   }
 
+  // A first visit is taught by doing (tutorial.js). It needs things that answer and show a light.
+  const teach = wantsTutorial() && interactive && (guided || (GLOW && level.interaction.glow));
   const timing = {
-    arrive: TIMING.arrive ?? level.interaction.arrive,
+    arrive: TIMING.arrive ?? (teach && !guided ? TUTORIAL.arrive : level.interaction.arrive),
     settle: TIMING.settle,
     gap: TIMING.gap ?? level.interaction.gap,
   };
@@ -337,6 +342,16 @@ async function start(mode) {
   const things = scene.things.slice(0, level.interaction.things)
     .map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
   music.start(scene, things, tl, { level, mix, musicLevel: MUSIC_LEVEL, ambienceLevel: AMBIENCE_LEVEL });
+  let tutorial = null;
+  if (teach) {
+    tutorial = new Tutorial({ input: mode === 'vr' ? 'vr' : isPhoneOrTablet() ? 'touch' : 'mouse', guided, play: level.interaction.play });
+    if (!guided) {
+      // The first thing wakes once the listener has looked around, the others when the guide
+      // is done; meanwhile the self-running layers stay low, so what the listener causes is clear.
+      for (const th of things) th.wakeAt = Infinity;
+      music.holdAuto(0.35);
+    }
+  }
 
   const session = {
     scene,
@@ -353,6 +368,10 @@ async function start(mode) {
     guided,
     guideSeconds: 0,
     touch: null, // the thing being played, while a press lasts
+    played: 0, // notes the listener has played
+    tutorial,
+    turned: 0, // degrees the view has turned so far
+    lastForward: null,
     source: 'view', // where attention is read from: the pointer or the centre of the view
     participant: $('participant').value.trim(),
     startedAt: new Date().toISOString(),
@@ -381,7 +400,8 @@ async function start(mode) {
   $('guideBtn').hidden = sceneEl.is('vr-mode');
   $('mixerFloat').appendChild($('mixer'));
   explorer.begin(things, { guided });
-  if (!sceneEl.is('vr-mode')) showLookHint(guided);
+  if (tutorial) $('coach').hidden = false;
+  else if (!sceneEl.is('vr-mode')) showLookHint(guided);
   if (!REMOTE && !isPhoneOrTablet()) setTimeout(prefetchAll, 8000); // after the video has a head start
 }
 
@@ -417,6 +437,8 @@ function frame(dt) {
   const cam = viewCamera();
   if (!cam) return;
   cam.getWorldDirection(forward);
+  if (s.lastForward) s.turned += angleBetween(forward, s.lastForward);
+  s.lastForward = (s.lastForward || new THREE.Vector3()).copy(forward);
   explorer.frame(dt, t, forward, phase);
   if (explorer.guiding()) s.guideSeconds += dt;
   cam.getWorldQuaternion(quat);
@@ -457,7 +479,8 @@ function frame(dt) {
     s.lastAttend = t;
     music.attend(Object.fromEntries(s.things.map((th) => [th.id, th.att])), { touching: Boolean(s.touch) });
   }
-  s.halos?.update(s.things, { dwell: s.level.interaction.dwell, t }, dt);
+  if (s.tutorial) coach(s, t);
+  s.halos?.update(s.things, { dwell: s.level.interaction.dwell, t, beacon: s.tutorial?.beacon ? s.things[0].id : null }, dt);
   if (t - s.lastLook >= 0.2) {
     s.lastLook = t;
     watch(s);
@@ -546,6 +569,7 @@ function finish(early) {
     $('soundsBtn').hidden = true;
     $('guideBtn').hidden = true;
     $('mixerFloat').hidden = true;
+    $('coach').hidden = true;
     for (const el of Object.values(natureEls)) el.pause();
     $('end').hidden = false;
   }, early ? 3000 : 6000);
@@ -621,6 +645,7 @@ function playUnder(s, at, t) {
   s.touch.last = degree;
   s.touch.at = now;
   music.playNow(th, degree, 0.62);
+  s.played++;
   s.touch.played.push(degree);
   s.actions.push([Math.round(t * 10) / 10, th.id, 'play', degree]);
 }
@@ -631,6 +656,53 @@ function endTouch(s, t) {
   th.offered = played.slice(-6);
   wakeNow(th, t);
   th.dwell = s.level.interaction.dwell; // it carries on without waiting to be looked at again
+}
+
+// ---------- the first minute ----------
+
+function wantsTutorial() {
+  if (TUTORIAL_PARAM === '1') return true;
+  if (TUTORIAL_PARAM === '0') return false;
+  return $('teach').checked;
+}
+
+// One instruction at a time; each is done by doing it (see tutorial.js).
+function coach(s, t) {
+  const tut = s.tutorial;
+  const before = tut.step;
+  const step = tut.update({ t, turned: s.turned, first: s.things[0], played: s.played });
+  if (before === 'look' && step !== 'look') wakeNow(s.things[0], t);
+  caption(tut.caption());
+  if (!tut.done) return;
+  s.tutorial = null;
+  if (before !== 'drift') {
+    // From here the session is an ordinary one: the other things wake in turn.
+    wakeNow(s.things[0], t);
+    s.things.forEach((th, i) => { if (i > 0 && th.state === 'asleep') th.wakeAt = t + 3 + (i - 1) * s.tl.gap; });
+    music.holdAuto(1);
+  }
+  s.actions.push([Math.round(t * 10) / 10, 'tutorial', 'done', tut.seen.join('>')]);
+  try {
+    localStorage.setItem(SEEN_KEY, '1');
+  } catch { /* private browsing: it is simply shown again next time */ }
+  setTimeout(() => { if (!state.session?.tutorial) $('coach').hidden = true; }, 900);
+}
+
+let captionShown = '';
+function caption(words) {
+  const el = $('coach');
+  const key = words ? `${words.text}|${words.sub}` : '';
+  if (key === captionShown) return;
+  captionShown = key;
+  el.classList.add('gone');
+  if (!words) return;
+  setTimeout(() => {
+    if (captionShown !== key) return;
+    $('coachText').textContent = words.text;
+    $('coachSub').textContent = words.sub;
+    el.classList.remove('gone');
+  }, el.dataset.shown ? 450 : 0);
+  el.dataset.shown = '1';
 }
 
 // ---------- debug view ----------
@@ -707,6 +779,12 @@ function suggestLook() {
 for (const r of document.querySelectorAll('input[name="level"]')) r.addEventListener('change', suggestLook);
 suggestLook();
 $('startVR').addEventListener('click', () => start('vr'));
+$('coachSkip').addEventListener('click', () => state.session?.tutorial?.skip());
+try {
+  $('teach').checked = !localStorage.getItem(SEEN_KEY);
+} catch {
+  $('teach').checked = true;
+}
 $('again').addEventListener('click', () => location.reload());
 window.addEventListener('keydown', (e) => {
   if (e.key === 'e' || e.key === 'E') finish(true);

@@ -316,6 +316,7 @@ export class MusicEngine {
     this.swing = scene.swing || 0;
     this.notes = []; // notes of things, for the picture to show as they sound (takeNotes)
     this.busy = 0;
+    this.autoHold = 1;
     // The layers that run by themselves (loops, fragments) share a bus that steps back while a
     // thing sings for the listener, so that what the listener caused can be heard.
     this.auto = c.createGain();
@@ -498,7 +499,7 @@ export class MusicEngine {
       .map((th) => Math.min(1, attention[th.id] || 0)));
     if (Math.abs(busy - this.busy) >= 0.05 || (busy === 0) !== (this.busy === 0)) {
       this.busy = busy;
-      this.auto.gain.setTargetAtTime(1 - 0.5 * busy, now, 0.8);
+      this.auto.gain.setTargetAtTime((1 - 0.5 * busy) * this.autoHold, now, 0.8);
     }
     for (const [id, v] of Object.entries(this.voices)) {
       const f = Math.max(0, Math.min(1, attention[id] || 0));
@@ -514,6 +515,13 @@ export class MusicEngine {
       z.level = f;
       z.gain.gain.setTargetAtTime(z.base + z.max * f * f, now, 0.25);
     }
+  }
+
+  // Holds the self-running layers at a share of their level (the first minute keeps them low,
+  // so that the listener hears what they themselves caused), or releases them with 1.
+  holdAuto(share) {
+    this.autoHold = share;
+    if (this.auto) this.auto.gain.setTargetAtTime((1 - 0.5 * this.busy) * share, this.ctx.currentTime, 1.5);
   }
 
   setBrightness(b) {

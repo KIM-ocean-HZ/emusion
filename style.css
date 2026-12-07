@@ -37,8 +37,8 @@ html, body {
   -webkit-backdrop-filter: blur(10px);
 }
 
-h1 { margin: 0 0 8px; font-size: 28px; font-weight: 600; }
-.lead { margin: 0 0 16px; color: var(--muted); }
+h1 { margin: 0 0 6px; font-size: 28px; font-weight: 600; }
+.lead { margin: 0 0 12px; color: var(--muted); }
 .small { font-size: 13px; color: var(--muted); }
 .hint { margin-top: 8px; }
 .status { min-height: 1.5em; color: var(--accent); }
@@ -48,8 +48,8 @@ legend { font-weight: 600; margin-bottom: 8px; }
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 8px;
 }
 
 .card {
@@ -63,8 +63,8 @@ legend { font-weight: 600; margin-bottom: 8px; }
 }
 .card input { position: absolute; opacity: 0; }
 .card img { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; background: #222b35; }
-.card span { display: block; padding: 6px 10px 8px; font-size: 14px; }
-.card small { display: block; color: var(--muted); font-size: 12px; }
+.card span { display: block; padding: 5px 8px 7px; font-size: 13px; line-height: 1.3; }
+.card small { display: block; color: var(--muted); font-size: 11px; }
 .card:has(input:checked) { border-color: var(--accent); }
 .card:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -161,3 +161,28 @@ h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
 }
 #lookHint.gone { opacity: 0; }
 @media (max-width: 560px) { #lookHint { bottom: 64px; max-width: calc(100vw - 32px); } }
+
+/* The first-minute guide: large enough to read at a glance, over any picture. */
+#coach {
+  position: fixed; z-index: 8; left: 50%; bottom: 15vh; transform: translateX(-50%);
+  width: max-content; max-width: min(620px, calc(100vw - 32px)); text-align: center;
+  padding: 14px 26px 12px; border-radius: 22px; background: rgba(16, 20, 26, 0.58);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  transition: opacity 0.7s ease; pointer-events: none;
+}
+#coach.gone { opacity: 0; }
+#coach p { margin: 0; }
+#coach b { display: block; font-size: 25px; font-weight: 600; line-height: 1.25; }
+#coach span { display: block; margin-top: 4px; font-size: 16px; color: #dfe4e9; }
+#coachSkip { pointer-events: auto; margin-top: 10px; padding: 4px 14px; font-size: 13px; opacity: 0.75; background: transparent; }
+@media (max-width: 560px) { #coach { bottom: 84px; } #coach b { font-size: 21px; } }
+#more > fieldset { margin-top: 14px; }
+
+/* Start stays in reach however long the list of places grows. */
+#start > .actions {
+  position: sticky; bottom: -24px; z-index: 2; margin: 0 -24px; padding: 12px 24px 14px;
+  background: linear-gradient(to bottom, rgba(16, 20, 26, 0), rgba(16, 20, 26, 0.96) 28%);
+}
+#start > .actions .primary { min-width: 180px; font-size: 17px; }
+#start fieldset { margin-bottom: 12px; }
+#credit { margin: 6px 0 0; }
