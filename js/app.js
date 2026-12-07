@@ -5,11 +5,14 @@ import { SCENES } from './scenes.js';
 import { MusicEngine, instrumentsOf } from './engine.js';
 import { VideoSampler, SoundBands } from './analysis.js';
 import { OnsetDetector } from './detect.js';
-import { timeline, phaseAt, createThing, stepThing, scriptedAttention } from './score.js';
+import { timeline, phaseAt, createThing, stepThing, scriptedAttention, wakeNow } from './score.js';
 import { LEVELS, DEFAULT_LEVEL } from './levels.js';
 import { uvToDirection, directionToUv, angleBetween, attentionFor } from './geometry.js';
 import { saveLog, wireLogControls } from './log.js';
 import { Explorer } from './explore.js';
+import { attentionSource } from './attention.js';
+import { degreeAt } from './touch.js';
+import { Halos } from './halo.js';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug') && params.get('debug') !== '0';
@@ -50,6 +53,12 @@ explorer.onChange = (on) => {
   $('guideBtn').setAttribute('aria-pressed', String(on));
   $('guideBtn').textContent = on ? 'Guide: on' : 'Guide: off';
 };
+// A press that stays put on a thing plays it (see "the listener's hand" below).
+explorer.touchable = (x, y) => {
+  const s = state.session;
+  return Boolean(s && !state.ending && s.interactive && s.level.interaction.play && thingAt(x, y));
+};
+explorer.onTouch = (kind, at) => touch(kind, at);
 
 function isPhoneOrTablet() {
   const ua = navigator.userAgent;
@@ -343,6 +352,8 @@ async function start(mode) {
     detectors: scene.events.map((ev) => ({ ...ev, det: new OnsetDetector(ev) })),
     guided,
     guideSeconds: 0,
+    touch: null, // the thing being played, while a press lasts
+    source: 'view', // where attention is read from: the pointer or the centre of the view
     participant: $('participant').value.trim(),
     startedAt: new Date().toISOString(),
     actions: [],
@@ -365,7 +376,7 @@ async function start(mode) {
   $('reticle').hidden = sceneEl.is('vr-mode');
   fade(1, 0, 3000);
   if (DEBUG) showMarkers(things);
-  if (GLOW && level.interaction.glow) showGlows(things);
+  if (GLOW && level.interaction.glow) session.halos = new Halos(THREE, sceneEl.object3D, things);
   $('soundsBtn').hidden = sceneEl.is('vr-mode');
   $('guideBtn').hidden = sceneEl.is('vr-mode');
   $('mixerFloat').appendChild($('mixer'));
@@ -412,9 +423,18 @@ function frame(dt) {
   up.set(0, 1, 0).applyQuaternion(quat);
   music.setListener(forward, up);
 
+  // What the listener attends to: on a computer, what the mouse pointer rests on; otherwise (a
+  // phone, a headset, a parked or steering pointer, the guide) the centre of the view.
+  const p = explorer.pointerState();
+  s.source = attentionSource({
+    hasPointer: p.has, overScene: p.over, sinceMove: p.sinceMove, steering: p.steering, vr: sceneEl.is('vr-mode'), guiding: explorer.guiding(),
+  });
+  const aim = s.source === 'pointer' ? directionAt(p.x, p.y, cam) : forward;
   const attention = s.interactive
-    ? Object.fromEntries(s.things.map((th) => [th.id, attentionFor(angleBetween(forward, th.dir), th.def.r)]))
+    ? Object.fromEntries(s.things.map((th) => [th.id, attentionFor(angleBetween(aim, th.dir), th.def.r)]))
     : scriptedAttention(s.things, t, s.tl);
+  if (s.touch) attention[s.touch.th.id] = 1; // a thing being played has all the attention
+  showPointing(s, p);
 
   // The most-attended things get the free voices first.
   let singing = s.things.filter((th) => th.state === 'singing').length;
@@ -424,6 +444,7 @@ function frame(dt) {
       canSing: singing < s.level.interaction.maxSinging,
       dwell: s.level.interaction.dwell,
       notice: s.level.interaction.notice,
+      stir: s.level.interaction.stir,
     });
     if (!action) continue;
     if (action === 'sing') singing++;
@@ -434,9 +455,9 @@ function frame(dt) {
 
   if (t - s.lastAttend >= 0.066) {
     s.lastAttend = t;
-    music.attend(Object.fromEntries(s.things.map((th) => [th.id, th.att])));
+    music.attend(Object.fromEntries(s.things.map((th) => [th.id, th.att])), { touching: Boolean(s.touch) });
   }
-  if (GLOW && s.level.interaction.glow) glow(s, t, dt);
+  s.halos?.update(s.things, { dwell: s.level.interaction.dwell, t }, dt);
   if (t - s.lastLook >= 0.2) {
     s.lastLook = t;
     watch(s);
@@ -521,7 +542,7 @@ function finish(early) {
     $('reticle').hidden = true;
     $('hud').hidden = true;
     $('markers').innerHTML = '';
-    $('glows').innerHTML = '';
+    s.halos?.dispose();
     $('soundsBtn').hidden = true;
     $('guideBtn').hidden = true;
     $('mixerFloat').hidden = true;
@@ -536,60 +557,80 @@ function fade(from, to, ms) {
   fader.setAttribute('animation__fade', { property: 'material.opacity', from, to, dur: ms, easing: 'linear' });
 }
 
-// ---------- the glow: a faint light where the music is listening ----------
+// ---------- the listener's hand: pointing at things and playing them ----------
 
-function glowTexture() {
-  let canvas = document.getElementById('glowTex');
-  if (canvas) return canvas;
-  canvas = document.createElement('canvas');
-  canvas.id = 'glowTex';
-  canvas.width = canvas.height = 128;
-  const g = canvas.getContext('2d');
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(255, 244, 220, 1)');
-  grad.addColorStop(0.35, 'rgba(255, 236, 200, 0.45)');
-  grad.addColorStop(1, 'rgba(255, 230, 190, 0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
-  canvas.hidden = true;
-  document.body.appendChild(canvas);
-  return canvas;
+const ray = new THREE.Vector3();
+const eye = new THREE.Vector3();
+const elevation = (d) => (Math.asin(Math.max(-1, Math.min(1, d.y))) * 180) / Math.PI;
+
+// The direction, from the viewer, of a point in the window.
+function directionAt(x, y, cam = viewCamera()) {
+  const rect = sceneEl.canvas.getBoundingClientRect();
+  ray.set(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2, 0.5).unproject(cam);
+  cam.getWorldPosition(eye);
+  return ray.sub(eye).normalize();
 }
 
-function showGlows(things) {
-  glowTexture();
-  const root = $('glows');
-  root.innerHTML = '';
-  for (const th of things) {
-    const dist = 40;
-    const size = 2 * Math.tan((th.def.r * Math.PI) / 180) * dist * 1.7;
-    const el = document.createElement('a-image');
-    el.setAttribute('src', '#glowTex');
-    el.setAttribute('width', size);
-    el.setAttribute('height', size);
-    el.setAttribute('material', 'shader: flat; transparent: true; opacity: 0; blending: additive; depthWrite: false');
-    el.setAttribute('position', `${th.dir.x * dist} ${1.6 + th.dir.y * dist} ${th.dir.z * dist}`);
-    el.addEventListener('loaded', () => el.object3D.lookAt(0, 1.6, 0));
-    th.glowEl = el;
-    th.glowLevel = 0;
-    root.appendChild(el);
-  }
-}
-
-// Brightens while the gaze rests on a woken thing, blooms and pulses with the beat while it sings,
-// and fades with its memory.
-function glow(s, t, dt) {
+// The thing at a point in the window (the nearest, if two overlap), or null.
+function thingAt(x, y, margin = 3) {
+  const s = state.session;
+  if (!s) return null;
+  const d = directionAt(x, y);
+  let best = null;
   for (const th of s.things) {
-    const mesh = th.glowEl?.getObject3D('mesh');
-    if (!mesh) continue;
-    let target = 0;
-    if (th.state === 'singing') target = 0.3 + 0.08 * Math.sin((t * 2 * Math.PI) / 1.25);
-    else if (th.state === 'stirring' || th.state === 'remembered') {
-      target = 0.24 * Math.min(1, th.dwell / s.level.interaction.dwell) + 0.05 * th.att + (th.state === 'remembered' ? 0.08 * th.memory : 0);
-    }
-    th.glowLevel += (target - th.glowLevel) * (1 - Math.exp(-dt / 0.25));
-    mesh.material.opacity = th.glowLevel;
+    const a = angleBetween(d, th.dir);
+    if (a <= th.def.r + margin && (!best || a < best.a)) best = { th, a };
   }
+  return best?.th || null;
+}
+
+// The centre dot marks where a phone or a parked pointer is "looking"; a mouse needs none, and
+// shows a hand over anything that can be played.
+function showPointing(s, p) {
+  const dot = s.source === 'view' && !sceneEl.is('vr-mode') && !explorer.guiding();
+  if ($('reticle').hidden === dot) $('reticle').hidden = !dot;
+  const hand = p.has && p.over && !p.steering && explorer.touchable(p.x, p.y) ? 'pointer' : '';
+  if (sceneEl.canvas.style.cursor !== hand) sceneEl.canvas.style.cursor = hand;
+}
+
+// A press that stays put on a thing plays it: the note under the pointer at once, higher above
+// the thing's centre and lower below, a new note each time the pointer crosses into the next. On
+// release the thing wakes if it slept and carries on with those notes, in its own rhythm.
+function touch(kind, at) {
+  const s = state.session;
+  if (!s || state.ending) return;
+  const t = music.sessionTime();
+  if (kind === 'hold' || kind === 'tap') {
+    const th = thingAt(at.x, at.y);
+    if (!th) return;
+    s.touch = { th, last: null, at: 0, played: [] };
+    playUnder(s, at, t);
+    if (kind === 'tap') endTouch(s, t);
+  } else if (kind === 'stroke' && s.touch) {
+    playUnder(s, at, t);
+  } else if (kind === 'release' && s.touch) {
+    endTouch(s, t);
+  }
+}
+
+function playUnder(s, at, t) {
+  const { th } = s.touch;
+  const degree = degreeAt(th.def, elevation(directionAt(at.x, at.y)) - elevation(th.dir));
+  const now = performance.now();
+  if (degree === s.touch.last || now - s.touch.at < 70) return;
+  s.touch.last = degree;
+  s.touch.at = now;
+  music.playNow(th, degree, 0.62);
+  s.touch.played.push(degree);
+  s.actions.push([Math.round(t * 10) / 10, th.id, 'play', degree]);
+}
+
+function endTouch(s, t) {
+  const { th, played } = s.touch;
+  s.touch = null;
+  th.offered = played.slice(-6);
+  wakeNow(th, t);
+  th.dwell = s.level.interaction.dwell; // it carries on without waiting to be looked at again
 }
 
 // ---------- debug view ----------

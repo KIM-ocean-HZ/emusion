@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PHRASE, pentaMidi, chordAt, snapToChord, fitToChord, vary, sparse, harmonyLine, nextGridTime, seeded,
+  PHRASE, pentaMidi, chordAt, snapToChord, fitToChord, vary, sparse, harmonyLine, nextGridTime, seeded, withPitches,
 } from '../js/theory.js';
 
 const MOTIF = [4, null, 3, null, 2, null, null, 1, 2, null, 0, null, null, null, null, null];
@@ -66,4 +66,12 @@ test('nextGridTime rounds up to the grid', () => {
   assert.equal(nextGridTime(2, 2, 0.625), 2);
   assert.equal(nextGridTime(2.1, 2, 0.625), 2.625);
   assert.ok(Math.abs(nextGridTime(12.5, 2.5, 10) - 12.5) < 1e-9);
+});
+
+test('a thing takes up the notes it was given, in its own rhythm', () => {
+  const _ = null;
+  assert.deepEqual(withPitches(MOTIF, [0, 7]), [0, _, 7, _, 0, _, _, 7, 0, _, 7, _, _, _, _, _]);
+  assert.deepEqual(withPitches(MOTIF, [12, -9]), [9, _, -2, _, 9, _, _, -2, 9, _, -2, _, _, _, _, _], 'kept within the written range');
+  assert.deepEqual(withPitches(MOTIF, []), MOTIF, 'nothing given: its own motif');
+  assert.notEqual(withPitches(MOTIF, []), MOTIF, 'a copy, so the score is never changed');
 });

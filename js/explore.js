@@ -13,9 +13,14 @@
 //     arrow keys, WASD  turn and tilt. A 360° video is filmed from one spot, so there is nowhere
 //                       to walk to: the keys only turn the view.
 //
+//   Touching        a press on something touchable that stays put for a moment is a touch, not a
+//                   drag (see touch.js): the view holds still and the page is told ('hold', then
+//                   'stroke' as the pointer moves, 'release'; 'tap' for a short press).
+//
 // Yaw and pitch are in radians, as three.js uses them: yaw grows to the left, pitch upwards.
 
 import { smoothstep } from './geometry.js';
+import { HoldGesture } from './touch.js';
 
 const DEG = Math.PI / 180;
 
@@ -221,6 +226,10 @@ export class Explorer {
     this.dragging = null;
     this.blocked = () => false; // e.g. while the sounds panel is open
     this.onChange = () => {};
+    this.gesture = new HoldGesture();
+    this.touchable = () => false; // (x, y) in the window → is there something to touch there?
+    this.onTouch = () => {}; // ('hold' | 'stroke' | 'release' | 'tap', { x, y })
+    this.mouse = null; // { x, y, movedAt } of the mouse pointer, once one has moved
     this.#wire();
   }
 
@@ -247,6 +256,39 @@ export class Explorer {
     this.on = false;
     this.keys.clear();
     this.dragging = null;
+    if (this.gesture.state === 'holding') this.#touchEnded('release');
+    this.gesture.up();
+  }
+
+  // What the mouse pointer is doing, for deciding whether it shows the listener's attention:
+  // where it is, whether it is over the scene, how long since it moved, and whether it is busy
+  // steering the view (a drag or the glide at the screen's edge).
+  pointerState() {
+    const m = this.mouse;
+    if (!m) return { has: false, over: false, sinceMove: Infinity, steering: false, holding: false, x: 0, y: 0 };
+    return {
+      has: true,
+      over: Boolean(this.pointer?.overCanvas) && !this.blocked(),
+      sinceMove: (performance.now() - m.movedAt) / 1000,
+      steering: Boolean(this.dragging) || Math.abs(this.edgeV) > 0.5 * DEG,
+      holding: this.gesture.state === 'holding',
+      x: m.x,
+      y: m.y,
+    };
+  }
+
+  // A touch begins or ends: the view stays still while it lasts (on a phone, where A-Frame's own
+  // touch dragging turns the view, that is switched off meanwhile).
+  #touchBegan(e) {
+    this.touching = true;
+    if (e?.pointerType === 'touch') this.cameraEl.setAttribute('look-controls', 'touchEnabled', false);
+    this.inertia = { yaw: 0, pitch: 0 };
+  }
+
+  #touchEnded(kind, at) {
+    this.touching = false;
+    this.cameraEl.setAttribute('look-controls', 'touchEnabled', true);
+    this.onTouch(kind, at || this.lastPress || { x: 0, y: 0 });
   }
 
   setGuided(on) {
@@ -271,18 +313,37 @@ export class Explorer {
   #wire() {
     const canvasOf = () => this.sceneEl.canvas;
     const isCanvas = (e) => e.target === canvasOf();
-    window.addEventListener('pointerdown', (e) => {
-      if (!this.on || !isCanvas(e)) return;
-      if (e.pointerType === 'touch') { this.#hands(); return; } // look-controls turns the view
-      if (e.button !== 0) return;
-      this.dragging = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    const now = () => performance.now() / 1000;
+    const startDrag = (x, y, id) => {
+      this.dragging = { x, y, id };
       this.inertia = { yaw: 0, pitch: 0 };
       this.dragV = { yaw: 0, pitch: 0 };
-      canvasOf().setPointerCapture?.(e.pointerId);
+    };
+    window.addEventListener('pointerdown', (e) => {
+      if (!this.on || !isCanvas(e)) return;
       this.#hands();
+      if (e.pointerType !== 'touch' && e.button !== 0) return;
+      this.lastPress = { x: e.clientX, y: e.clientY, type: e.pointerType, id: e.pointerId };
+      const decided = this.gesture.down(e.clientX, e.clientY, now(), !this.#inVR() && Boolean(this.touchable(e.clientX, e.clientY)));
+      if (e.pointerType === 'touch') return; // look-controls turns the view on a phone
+      canvasOf().setPointerCapture?.(e.pointerId);
+      if (decided === 'drag') startDrag(e.clientX, e.clientY, e.pointerId);
     });
     window.addEventListener('pointermove', (e) => {
       if (!this.on) return;
+      if (e.pointerType !== 'touch') this.mouse = { x: e.clientX, y: e.clientY, movedAt: performance.now() };
+      if (this.lastPress && e.pointerId === this.lastPress.id) {
+        const moved = this.gesture.move(e.clientX, e.clientY);
+        if (moved === 'stroke') {
+          this.lastPress.x = e.clientX;
+          this.lastPress.y = e.clientY;
+          this.onTouch('stroke', { x: e.clientX, y: e.clientY });
+          this.#hands();
+          return;
+        }
+        // An undecided press turned out to be a drag: it starts where the press began.
+        if (moved === 'drag' && e.pointerType !== 'touch') startDrag(this.gesture.origin.x, this.gesture.origin.y, e.pointerId);
+      }
       if (e.pointerType === 'touch') { this.#hands(); return; }
       if (this.dragging && e.pointerId === this.dragging.id) {
         // Drag right to look right, down to look down (as A-Frame's own drag did).
@@ -295,6 +356,13 @@ export class Explorer {
       this.pointer = { nx: (e.clientX / window.innerWidth) * 2 - 1, y: e.clientY, overCanvas: isCanvas(e) };
     });
     const release = (e) => {
+      if (this.lastPress && e.pointerId === this.lastPress.id) {
+        const ended = this.gesture.up();
+        const at = { x: e.clientX, y: e.clientY };
+        this.lastPress = null;
+        if (ended === 'release') this.#touchEnded('release', at);
+        else if (ended === 'tap' && this.on) this.onTouch('tap', at);
+      }
       if (!this.dragging || e.pointerId !== this.dragging.id) return;
       this.dragging = null;
       // Keep the hand's motion for a moment, so letting go glides to a stop.
@@ -345,6 +413,22 @@ export class Explorer {
     let dyaw = 0;
     let dpitch = 0;
 
+    // A press that has stayed put long enough becomes a touch.
+    if (this.gesture.tick(performance.now() / 1000) === 'hold') {
+      this.#touchBegan({ pointerType: this.lastPress?.type });
+      this.onTouch('hold', { x: this.lastPress?.x ?? 0, y: this.lastPress?.y ?? 0 });
+    }
+    if (this.touching) {
+      // The view holds perfectly still under the listener's hand.
+      this.#hands();
+      this.pending = { yaw: 0, pitch: 0 };
+      this.inertia = { yaw: 0, pitch: 0 };
+      this.keyV = { yaw: 0, pitch: 0 };
+      this.edgeV = 0;
+      if (this.guide) this.guide.v = { yaw: 0, pitch: 0 };
+      return;
+    }
+
     // Drag, wheel and swipe: smoothed towards where the hand has moved.
     const k = ease(dt, HANDS.dragSmooth);
     const sy = this.pending.yaw * k;
@@ -368,7 +452,7 @@ export class Explorer {
 
     // Edge glide (turning only).
     const p = this.pointer;
-    const gliding = p && p.overCanvas && !this.dragging && !this.blocked() && p.y < window.innerHeight - HANDS.footer;
+    const gliding = p && p.overCanvas && !this.dragging && !this.touching && this.gesture.state !== 'waiting' && !this.blocked() && p.y < window.innerHeight - HANDS.footer;
     const edge = gliding ? -edgeSpeed(p.nx) * DEG : 0; // turning right is negative yaw
     this.edgeV += (edge - this.edgeV) * ease(dt, HANDS.edgeSmooth);
     if (edge) this.#hands();

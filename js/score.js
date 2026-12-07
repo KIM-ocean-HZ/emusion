@@ -8,11 +8,16 @@
 // Each thing moves between states:
 //   asleep → stirring (its waking time arrives) → singing (just under a second of attention)
 //   singing → remembered (attention moves away) → stirring (its memory fades)
-// A woken thing also answers the moment the gaze lands on it ('notice'), before it sings.
+// A woken thing also answers the moment the gaze lands on it ('notice'), before it sings, and a
+// sleeping one stirs faintly ('stir'), so that pointing at anything is never met with silence.
+//
+// The guide performs a written arrangement instead (arrange): who sings when is in the score, and
+// the same every time.
 
 export const DWELL = 0.9; // seconds of attention before a thing sings
 const NOTICE = 0.5; // attention at which a woken thing notices the gaze
 const NOTICE_AGAIN = 4; // seconds before the same thing answers a glance again
+const STIR_AGAIN = 3; // seconds before a sleeping thing stirs again
 const ATTEND = 0.6; // attention counted towards the dwell
 const RELEASE = 0.35; // below this, a singing thing starts to let go
 const LET_GO = 0.8; // seconds below RELEASE before it stops singing
@@ -43,16 +48,17 @@ export function createThing(def, order, tl) {
     memory: 0, // 1 when it stops singing, fading towards 0
     phrases: 0, // phrases sung in the current spell, which drive its variations
     noticedAt: -Infinity,
+    stirredAt: -Infinity,
     // For the session log:
     lookedSeconds: 0,
     sungAt: [],
   };
 }
 
-// Advances one thing by dt seconds. Returns 'wake', 'notice', 'sing', 'rest' or null.
-// `dwell` (seconds of attention before singing) and `notice` (whether glances are answered) come
-// from the stress level.
-export function stepThing(th, { dt, t, attention, phase, canSing, dwell = DWELL, notice = true }) {
+// Advances one thing by dt seconds. Returns 'wake', 'stir', 'notice', 'sing', 'rest' or null.
+// `dwell` (seconds of attention before singing), `notice` (whether a woken thing answers a glance)
+// and `stir` (whether a sleeping one does) come from the stress level.
+export function stepThing(th, { dt, t, attention, phase, canSing, dwell = DWELL, notice = true, stir = true }) {
   const before = th.att;
   th.att += (attention - th.att) * (1 - Math.exp(-dt / SMOOTH));
   if (attention > 0.5) th.lookedSeconds += dt;
@@ -61,6 +67,10 @@ export function stepThing(th, { dt, t, attention, phase, canSing, dwell = DWELL,
     if (phase === 'awaken' && t >= th.wakeAt) {
       th.state = 'stirring';
       return 'wake';
+    }
+    if (stir && before < NOTICE && th.att >= NOTICE && t - th.stirredAt >= STIR_AGAIN) {
+      th.stirredAt = t;
+      return 'stir';
     }
     return null;
   }
@@ -110,5 +120,68 @@ export function scriptedAttention(things, t, tl, slot = 22, hold = 14) {
   const within = (t - tl.arrive) - k * slot;
   const th = things.find((x) => x.order === k % things.length);
   if (th && within < hold && th.state !== 'asleep') out[th.id] = 1;
+  return out;
+}
+
+// Touching a sleeping thing wakes it (from the awaken part on, like any waking).
+export function wakeNow(th, t) {
+  th.wakeAt = Math.min(th.wakeAt, t);
+}
+
+// ---------- the written arrangement the guide performs ----------
+
+export const ARRANGE = {
+  lead: 4, // seconds a thing is awake before it first sings
+  breath: 1.5, // seconds at the end of each section for the voices to let go (at most 12% of it)
+  tail: 2, // seconds before the settle part by which the last voice has finished
+};
+
+// Who sings in each section, as indexes into the things in their waking order. One voice opens,
+// a second answers, they join; new voices arrive; the fullest section comes about two thirds of
+// the way through; the opening voice closes alone.
+function sections(n, max) {
+  const [A, B, C, D, E] = [0, 1, 2, 3, 4];
+  if (n <= 1) return [[A], [A]];
+  if (max <= 1) return n === 2 ? [[A], [B], [A], [B], [A]] : [...Array.from({ length: n }, (_, i) => [i]), [A]];
+  if (n === 2) return [[A], [B], [A], [A, B], [B], [A]];
+  if (n === 3) return [[A], [B], [A, B], [C], max >= 3 ? [A, B, C] : [B, C], [A, C], [A]];
+  if (n === 4) return [[A], [B], [A, B], [C], [C, D], max >= 3 ? [A, C, D] : [B, D], [A, D], [A]];
+  return [[A], [B], [A, B], [C], [C, D], max >= 3 ? [B, D, E] : [D, E], [A, E], [A]];
+}
+
+// The arrangement for these things and this session: [{ id, from, to }], in seconds of the
+// session, in order of entry. A thing that sings in two sections running sings through.
+export function arrange(things, tl, { maxSinging = MAX_SINGING } = {}) {
+  const plan = sections(things.length, maxSinging);
+  const start = tl.arrive + ARRANGE.lead;
+  const slot = (tl.settleAt - ARRANGE.tail - start) / plan.length;
+  const breath = Math.min(ARRANGE.breath, 0.12 * slot);
+  const cues = [];
+  plan.forEach((set, k) => {
+    const from = start + k * slot;
+    const to = from + slot - breath;
+    for (const i of set) {
+      const id = things[i].id;
+      const running = cues.findLast((c) => c.id === id);
+      if (running && from - running.to <= breath + 1e-9) running.to = to;
+      else cues.push({ id, from, to });
+    }
+  });
+  return cues.sort((a, b) => a.from - b.from);
+}
+
+// Sets each thing to wake a little before its first cue (the first as the arrive part ends).
+export function wakeForArrangement(things, cues, tl) {
+  for (const th of things) {
+    const first = Math.min(Infinity, ...cues.filter((c) => c.id === th.id).map((c) => c.from));
+    th.wakeAt = Math.max(tl.arrive, first - ARRANGE.lead);
+  }
+}
+
+// The attention the arrangement gives at time t: all of it to the things whose turn it is.
+export function arrangedAttention(cues, things, t) {
+  const out = {};
+  for (const th of things) out[th.id] = 0;
+  for (const c of cues) if (c.from <= t && t < c.to) out[c.id] = 1;
   return out;
 }

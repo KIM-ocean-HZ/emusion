@@ -10,7 +10,10 @@
 //               own place around you.
 //   fragments   Yoshimura-like: a short figure on an FM bell or piano every half-minute or so, at
 //               uneven intervals, never the same twice
-//   things      one voice per thing in the scene, placed at the thing; the one you look at comes close
+//   things      one voice per thing in the scene, placed at the thing; the one you look at comes close.
+//               A thing answers the listener directly too: at once when pointed at (onAction
+//               'notice' and 'stir'), and note by note when it is played (playNow). While it
+//               sings for the listener, the loops and fragments, which run by themselves, step back.
 //   groove      a soft pulse for the calmer levels only
 //   events      answers to moments in the video (a wave, a bird call)
 //   space       a long, dark reverb and a tape echo whose repeats darken and waver
@@ -22,7 +25,7 @@
 //
 // Everything is scheduled a little ahead on the audio clock, one sixteenth note at a time.
 
-import { BPM, PHRASE_STEPS, pentaMidi, chordAt, fitToChord, vary, sparse, harmonyLine, seeded, clockGrid } from './theory.js';
+import { BPM, PHRASE_STEPS, pentaMidi, chordAt, fitToChord, vary, sparse, harmonyLine, seeded, clockGrid, withPitches } from './theory.js';
 import { phaseAt } from './score.js';
 import { play as synthPlay, ambientPad, SUSTAINED, FALLBACK } from './synth.js';
 import { SampleBank } from './sampler.js';
@@ -311,6 +314,13 @@ export class MusicEngine {
       this.nextStepTime = grid.firstTime;
     }
     this.swing = scene.swing || 0;
+    this.notes = []; // notes of things, for the picture to show as they sound (takeNotes)
+    this.busy = 0;
+    // The layers that run by themselves (loops, fragments) share a bus that steps back while a
+    // thing sings for the listener, so that what the listener caused can be heard.
+    this.auto = c.createGain();
+    this.auto.gain.value = 1;
+    this.auto.connect(this.music);
     this.scale = scene.scale || undefined; // the major pentatonic unless the scene says otherwise
     this.chordEvery = scene.chordEvery ?? level.music.chordEvery;
     this.chord = this.#shape(chordAt(scene.progressions[0], Math.floor(this.phraseBase / this.chordEvery)));
@@ -399,7 +409,7 @@ export class MusicEngine {
       const dir = { x: Math.sin(azimuth) * Math.cos(elevation), y: Math.sin(elevation), z: -Math.cos(azimuth) * Math.cos(elevation) };
       const input = c.createGain();
       input.gain.value = 1;
-      input.connect(this.#panner(dir)).connect(this.music);
+      input.connect(this.#panner(dir)).connect(this.auto);
       const send = c.createGain();
       send.gain.value = 0.7;
       input.connect(send).connect(this.reverb);
@@ -420,7 +430,7 @@ export class MusicEngine {
     this.fragments = null;
     if (scene.fragments && level.music.fragments) {
       const input = c.createGain();
-      input.connect(this.#panner({ x: 0.3, y: 0.15, z: -0.94 })).connect(this.music);
+      input.connect(this.#panner({ x: 0.3, y: 0.15, z: -0.94 })).connect(this.auto);
       const send = c.createGain();
       send.gain.value = 0.6;
       input.connect(send).connect(this.reverb);
@@ -481,9 +491,15 @@ export class MusicEngine {
 
   // How much each thing is attended to (0–1): the attended voice comes close (louder, brighter,
   // drier); the place's sound from that direction comes forward.
-  attend(attention) {
+  attend(attention, { touching = false } = {}) {
     if (!this.voices || !this.running) return;
     const now = this.ctx.currentTime;
+    const busy = touching ? 1 : Math.max(0, ...this.things.filter((th) => th.state === 'singing')
+      .map((th) => Math.min(1, attention[th.id] || 0)));
+    if (Math.abs(busy - this.busy) >= 0.05 || (busy === 0) !== (this.busy === 0)) {
+      this.busy = busy;
+      this.auto.gain.setTargetAtTime(1 - 0.5 * busy, now, 0.8);
+    }
     for (const [id, v] of Object.entries(this.voices)) {
       const f = Math.max(0, Math.min(1, attention[id] || 0));
       if (Math.abs(f - v.focus) < 0.02) continue;
@@ -518,9 +534,42 @@ export class MusicEngine {
   }
 
   onAction(th, action) {
+    const fx = this.level.effects;
     if (action === 'wake') th.glintNow = true;
-    if (action === 'notice') th.noticeNow = true;
-    if (action === 'sing') th.voice = { line: this.#line(th, 0), harm: null, cursor: 0, active: true };
+    // Pointing is answered at once, before any beat: one soft note from the thing. A woken thing
+    // then adds the opening of its motif on the next beat (not at the most stressed level).
+    if (action === 'stir') this.#answer(th, 0.5 * (fx.touch ?? 0.3));
+    if (action === 'notice') {
+      this.#answer(th, fx.touch ?? 0.3);
+      th.noticeNow = fx.figure !== false;
+    }
+    if (action === 'sing') {
+      // A thing the listener has just played takes up those notes, in its own rhythm.
+      const given = th.offered?.length >= 2 ? th.offered : null;
+      th.offered = null;
+      const line = given ? thin(withPitches(th.def.motif, given), this.level.music.melody, this.rand) : this.#line(th, 0);
+      th.voice = { line, harm: null, cursor: 0, active: true };
+    }
+  }
+
+  // One note from a thing, now: its answer to being pointed at.
+  #answer(th, velocity) {
+    const t = this.ctx.currentTime + 0.02;
+    this.#note(th, firstNote(th.def.motif), t, 0, velocity, null, 0, 30 / this.bpmAt(t));
+  }
+
+  // The listener plays a thing: the given degree of its scale sounds now. Returns the MIDI note.
+  playNow(th, degree, velocity = 0.6) {
+    const t = this.ctx.currentTime + 0.01;
+    return this.#note(th, degree, t, 1, velocity, null, 0, 30 / this.bpmAt(t), 1.6);
+  }
+
+  // The notes of things that have sounded by `now` (audio time) and were not yet taken:
+  // [{ at, id, midi, velocity }], oldest first.
+  takeNotes(now) {
+    const due = this.notes.filter((n) => n.at <= now);
+    if (due.length) this.notes = this.notes.filter((n) => n.at > now);
+    return due;
   }
 
   fadeOut(seconds = 6) {
@@ -536,7 +585,7 @@ export class MusicEngine {
     this.timer = 0;
     if (this.drone) for (const o of this.drone) try { o.stop(); } catch { /* already stopped */ }
     this.drone = null;
-    for (const node of [this.bedOut, ...(this.loops || []).map((l) => l.input), this.fragments?.input]) node?.disconnect();
+    for (const node of [this.bedOut, this.auto, ...(this.loops || []).map((l) => l.input), this.fragments?.input]) node?.disconnect();
     for (const v of Object.values(this.voices || {})) v.panner.disconnect();
     for (const g of this.grooves || []) g.input.disconnect();
   }
@@ -730,7 +779,8 @@ export class MusicEngine {
     if (th.glint === s) this.#note(th, firstNote(th.def.motif), t, s, 0.22, null, 0, eighth);
   }
 
-  #note(th, degree, t, s, velocity, line, index, eighth) {
+  // One note of a thing. `hold` (seconds) overrides the length a sustained instrument holds it.
+  #note(th, degree, t, s, velocity, line, index, eighth, hold) {
     const def = th.def;
     const base = this.scene.key + 12 * (def.octave || 0);
     const midi = fitToChord(pentaMidi(base, degree, this.scale), this.scene.key, this.chord, s % 4 === 0);
@@ -739,8 +789,15 @@ export class MusicEngine {
       const cap = this.#sustained(def.instrument) ? 8 : 4;
       while (steps < cap && index + steps < line.length && line[index + steps] == null) steps++;
     }
-    const seconds = this.#sustained(def.instrument) ? steps * eighth * 0.95 : undefined;
+    const seconds = this.#sustained(def.instrument) ? (hold ?? steps * eighth * 0.95) : undefined;
     this.#play(def.instrument, this.voices[th.id].input, t, midi, velocity * (def.gain || 1), seconds);
+    this.#report(th.id, t, midi, velocity);
+    return midi;
+  }
+
+  #report(id, at, midi, velocity) {
+    this.notes.push({ at, id, midi, velocity });
+    if (this.notes.length > 400) this.notes.splice(0, this.notes.length - 400);
   }
 
   #playEvent(ev, t, phase, sixteenth) {
@@ -763,17 +820,25 @@ export class MusicEngine {
     if (ev.kind === 'wave') {
       const start = Math.floor(this.rand() * 3);
       for (let i = 0; i < 6; i++) {
-        this.#play(spec.instrument || 'harp', out, t + i * 0.13, fit(start + i), (0.2 + 0.28 * ev.strength) * scale * (1 - i * 0.09));
+        const level = (0.2 + 0.28 * ev.strength) * scale * (1 - i * 0.09);
+        this.#play(spec.instrument || 'harp', out, t + i * 0.13, fit(start + i), level);
+        this.#report(th.id, t + i * 0.13, fit(start + i), level);
       }
     } else if (ev.kind === 'bird') {
       const notes = th.def.motif.filter((d) => d != null);
       const from = Math.floor(this.rand() * Math.max(1, notes.length - 2));
       notes.slice(from, from + 3).forEach((d, i) => {
-        this.#play(spec.instrument || 'flute', out, t + i * sixteenth, fit(d + 5), (0.28 + 0.22 * ev.strength) * scale, 0.3);
+        const level = (0.28 + 0.22 * ev.strength) * scale;
+        this.#play(spec.instrument || 'flute', out, t + i * sixteenth, fit(d + 5), level, 0.3);
+        this.#report(th.id, t + i * sixteenth, fit(d + 5), level);
       });
     } else if (ev.kind === 'ripple') {
       const start = 4 + Math.floor(this.rand() * 2);
-      for (let i = 0; i < 3; i++) this.#play(spec.instrument || 'harp', out, t + i * 0.17, fit(start - i), (0.18 + 0.2 * ev.strength) * scale);
+      for (let i = 0; i < 3; i++) {
+        const level = (0.18 + 0.2 * ev.strength) * scale;
+        this.#play(spec.instrument || 'harp', out, t + i * 0.17, fit(start - i), level);
+        this.#report(th.id, t + i * 0.17, fit(start - i), level);
+      }
     }
   }
 }

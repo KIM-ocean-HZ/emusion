@@ -372,3 +372,138 @@ FM bell run on their own periods underneath, as in the recorded places.
 - Six streams at once need a steady connection; not measured on the network it will be shown on.
 - Does the shared chord mean anything to a listener? A simple test: two laptops side by side.
 - Still a screen experience: no headset until option B.
+
+## Iteration 7: after the user test (7 December)
+
+**Feedback from the user test (reported by the owner on 7 December 2026; the session's date,
+number of participants and who they were are still to be added to the evaluation record):**
+
+1. Everyone wanted to explore the place, and a single fixed video cannot be explored. The owner
+   proposed chaining several videos of one place, as street-level maps do: click a spot to move on.
+2. The music's response to the listener is too weak. Several participants felt they "seemed to be
+   controlling the music, but not clearly". They liked the music itself. A reviewer warned about
+   the balance: too much interaction loses the restful form.
+3. The nature-sound panel offers sounds that do not belong to the place (night crickets on a
+   beach at noon). Each place should offer its own elements (rainforest: water, wind, leaves,
+   insects, birds; beach: waves, wind, voices, seabirds).
+4. A reviewer suggested more to explore visually on the video; if walking is impossible, layer
+   video on video and tie the layers to the music.
+5. The owner's own idea: spatial ASMR. Pressing and holding on a thing makes its own close-up
+   sound (a root: scraping wood; leaves: rustling). Sound quality decides whether it is worth doing.
+6. "Guide me" moves too fast and is tiring to watch. It should present a story-like, "model
+   answer" version of the music; it still sounds random and not restful.
+7. The page needs a much clearer opening instruction.
+
+**Owner's decisions, 7 December 2026**: build 7, 2, 6 and 3
+and the two visual layers that need no new footage; build one walkable place completely (point 1);
+build spatial ASMR too, on its own branch, as the owner's experiment. For ASMR: no sounds that
+jump suddenly in loudness (a stone dropped in water was the example), and classic ASMR sounds may
+be used as well as nature recordings, mapped onto things in the place by what they sound like.
+
+### What the code showed
+
+Two complaints had measurable causes.
+
+*The guide.* Simulating a 4-minute guided session in all ten places:
+
+| | Very stressed (guide on by default) | A bit tense |
+| --- | --- | --- |
+| View moving (over 0.5°/s) | 90% of the session | 86% |
+| Turned in total | 554° (one and a half turns) | 503° |
+| Stops at things | 2.7 | 3.9 |
+| Longest still stretch | 9 s | 10 s |
+| Awaken part with nothing singing | 60% | 37% |
+
+So it tires because the picture almost never rests, and it sounds random because the guide only
+carried the view to things that then went through the same chance-driven mechanism.
+
+*The sense of control.* (a) At "A bit tense" the first thing wakes at 30 s and the rest 16 s apart;
+a thing that has not woken ignores the listener, so the first half-minute teaches that looking does
+nothing. (b) A thing answers only when the centre of the view rests within its radius (8–20°) for
+0.9 s; on a laptop people look with their eyes and point with the mouse. (c) Loops, fragments and
+answers to waves and birds play by themselves, so the listener cannot tell which sounds they
+caused. (d) The only visible feedback is a light of at most about 0.3 opacity.
+
+### Design
+
+**Agency on demand (point 2).** The more deliberately the listener acts, the stronger the answer;
+doing nothing leaves the composed music running. This is the answer to the reviewer's caution.
+
+| The listener | What answers |
+| --- | --- |
+| Points (mouse pointer on a computer; the view's centre on a phone or in a headset) | At once, not on the next beat: a soft tone from the thing, a clear halo, and a thin ring that fills in the 0.9 s before it sings. A sleeping thing answers too, faintly. While something sings for the listener the self-running layers step back, so cause and effect can be heard. |
+| Presses and holds on a thing | Plays it: notes of the current chord's five-note scale (no wrong notes), higher or lower with the pointer, a sweep makes an arpeggio. On release the thing carries on with those notes in its own rhythm. |
+| Rests | After about ten seconds the music is back on its composed course. |
+
+A pointer that has not moved for half a minute, or is steering the view (dragging, or gliding at
+the screen's edge), does not count: the centre of the view does. "Very stressed" keeps only the
+faintest pointing answer. Reference: Eno and Chilvers's Bloom, which can be played or left to play
+itself.
+
+**A first minute that teaches (point 7).** The 30-second arrive part, in which nothing answered,
+becomes three steps done by doing, shown once (then remembered on the device), skippable:
+"Press and drag to look around"; the first thing wakes early with a breathing ring, "Rest the
+pointer on the light", it answers and sings, "It heard you"; "Move away and it drifts back. There
+is nothing you have to do." The start screen keeps the place, the feeling and Start; everything
+else moves under "More settings".
+
+**The guide as the model performance (point 6).** Camera: compositions and rests instead of a
+constant turn. A handful of held views, each still for 20–30 s with only a very slow push-in; a
+slow pan (2°/s at most) to a neighbour, and for anything further a dip to dark while the view
+turns unseen. Music: one written arrangement per place and level (solo, answer, duet, a fullest
+point about two-thirds through, thinning, home), driven by the score instead of by dwell, with a
+fixed seed, so it is the same every time. Guide = hear the model performance; looking yourself =
+perform your own from the same material.
+
+**Each place's own sounds (point 3).** A scene lists five or six elements with default levels,
+grouped as water, air, living things and people; the panel shows only those. Elements that come
+from something visible are placed there. Recordings stay BBC Sound Effects (RemArc licence,
+downloaded by script, never committed); several were recorded at the places themselves (fairy and
+sooty terns and Seychelles fodies in the Seychelles; sea lions in Baja California).
+
+**See the music (point 4, first two layers).** (1) Looking wakes colour: the picture opens
+slightly muted; colour returns where the listener points and around whatever sings, and the whole
+place warms as more of it has sung. A shader on the video sphere, no new footage. (2) Notes are
+light: every note a thing plays rises from it as a mote, higher for higher pitches, and a phrase
+leaves a contour that fades over a few seconds: the score written in the place. Scaled by stress
+level and switched off with `?layers=0` for comparison. Later layers (video over video for living
+things; a depth map per place for ripples of light, occlusion and leaning in) are not built yet.
+
+**A place to walk through (point 1).** Footage exists: scanning 43 candidate videos by their
+thumbnail sheets found single videos with many tripod positions in one place (Silver Falls, Oregon:
+23; Multnomah Falls: 21; South Urals: 13; Twin Falls: 12; all by 360 VR Explore, whose footage is
+all rights reserved and used, like the other clips, for the presentation with credit). Free
+generated video cannot do this (panoramic stills only; open video models reach about 2K for a few
+seconds). The pilot is one place of three or four nodes. A soft light marks the path; choosing it
+pushes in and dissolves to the next position. Walking on advances the piece: each node is a
+section of the music, the trail is the score's time axis, and the guide walks the whole of it.
+
+**Spatial ASMR (point 5, branch `asmr-experiment`, the owner's experiment).** Press and hold
+without moving for about 0.3 s to touch; then moving strokes the surface while the view stays
+still. Sound follows the hand: recordings cut into strokes, triggered by distance moved, level by
+speed, close and dry at the pointer's direction. The melody steps back while touching (Barratt,
+Spence and Davis 2017 report that background music weakens ASMR for many, and that low, detailed
+sounds work best). Off by default, since only some people respond (Poerio et al. 2018).
+
+### Sources found (7 December)
+
+| For | Source | Licence | Checked |
+| --- | --- | --- | --- |
+| Place elements | BBC Sound Effects | RemArc: personal, educational, research | chosen by description; not auditioned |
+| Touch: leaves, bamboo, bark, wood, stone, snow, water | Sonniss GDC bundles (libraries by Articulated Sounds, Sonocaine, Soundrangers, West Wolf, Tatak, Varazuvi, A. Fokshtein, Bluezone) | Free for personal and commercial projects, no attribution; raw files may not be passed on; no AI training (licence 2.0, 27 August 2026) | 24-bit, 96 kHz or more; noise floor −62 to −101 dBFS; no clipping; measured on copies from a third-party mirror, so files for the build must come from Sonniss |
+| Touch: bark | Freesound, JW_Audio, "Fingers scratching tree bark" (two recordings, contact microphone) | CC0 | not measured (download needs an account) |
+
+The owner auditioned fourteen of these on 7 December and ruled out the ones with sudden loud
+moments.
+
+### Status
+
+| Part | State |
+| --- | --- |
+| Pointing answers, halo and ring, press-and-hold to play (2) | in progress |
+| First-minute tutorial, simpler start screen (7) | in progress |
+| Guide: compositions, written arrangement (6) | in progress |
+| Each place's own sounds (3) | in progress |
+| Looking wakes colour; notes are light (4) | in progress |
+| One walkable place (1) | in progress |
+| Spatial ASMR, own branch (5) | in progress |

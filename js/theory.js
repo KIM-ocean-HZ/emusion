@@ -99,6 +99,14 @@ export function vary(motif, k, rand = Math.random) {
   return out.map((d) => (d == null ? null : clamp(d)));
 }
 
+// A motif's rhythm carrying other pitches, in turn: how a thing takes up the notes the listener
+// has just played on it. With nothing given it is the motif itself.
+export function withPitches(motif, pitches) {
+  if (!pitches.length) return motif.slice();
+  let k = 0;
+  return motif.map((d) => (d == null ? null : clamp(pitches[k++ % pitches.length])));
+}
+
 // A quieter memory of a motif: only some notes on the beat survive.
 export function sparse(motif, rand = Math.random) {
   return motif.map((d, i) => (d != null && i % 2 === 0 && rand() < 0.6 ? d : null));

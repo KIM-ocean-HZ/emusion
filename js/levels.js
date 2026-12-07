@@ -4,10 +4,12 @@
 //   music        tempo (and how far it slows across the session), how often chords change and
 //                how rich they are, how dense the melodies are, whether a pulse plays, and how
 //                loud the music is against the nature sound
-//   effects      how the music answers moments in the video, and how often things call
+//   effects      how the music answers moments in the video, how often things call, and how
+//                loudly a thing answers being pointed at (and whether it adds a short figure)
 //   interaction  how many things wake and how soon, how long a gaze takes to make one sing,
-//                how many may sing at once, whether glances are answered, the visible glow, and
-//                whether the view starts out guided (drifting slowly from thing to thing)
+//                how many may sing at once, whether glances are answered (by a woken thing,
+//                `notice`; by a sleeping one, `stir`), the visible glow, and whether the view
+//                starts out guided, and whether a press plays a thing (`play`)
 //
 // Following the iso principle used in music therapy, the most stressed setting starts closest to
 // stillness and asks nothing; the calmest setting offers the most to explore. This is a design
@@ -30,24 +32,24 @@ export const LEVELS = {
       level: 0.7, // music against nature sound
       nature: 1.15,
     },
-    effects: { answers: 'soft', glints: 0.4 },
-    interaction: { things: 2, arrive: 45, gap: 24, dwell: 1.5, maxSinging: 1, notice: false, glow: false, guide: true },
+    effects: { answers: 'soft', glints: 0.4, touch: 0.2, figure: false },
+    interaction: { things: 2, arrive: 45, gap: 24, dwell: 1.5, maxSinging: 1, notice: true, stir: true, glow: false, guide: true, play: false },
   },
   medium: {
     id: 'medium',
     label: 'A bit tense',
     hint: 'A gentle balance of music, nature and things that answer your gaze.',
     music: { bpm: [48, 44], chordEvery: 1, simpleChords: false, ladder: true, melody: 0.8, groove: 0.6, loops: 4, fragments: true, level: 0.9, nature: 1 },
-    effects: { answers: 'gentle', glints: 0.8 },
-    interaction: { things: 4, arrive: 30, gap: 16, dwell: 0.9, maxSinging: 2, notice: true, glow: true, guide: false },
+    effects: { answers: 'gentle', glints: 0.8, touch: 0.34, figure: true },
+    interaction: { things: 4, arrive: 30, gap: 16, dwell: 0.9, maxSinging: 2, notice: true, stir: true, glow: true, guide: false, play: true },
   },
   low: {
     id: 'low',
     label: 'Fairly calm, curious',
     hint: 'More to explore: everything wakes, answers quickly and joins in.',
     music: { bpm: [52, 48], chordEvery: 1, simpleChords: false, ladder: true, melody: 1, groove: 1, loops: 5, fragments: true, level: 1, nature: 0.9 },
-    effects: { answers: 'full', glints: 1 },
-    interaction: { things: 5, arrive: 20, gap: 11, dwell: 0.6, maxSinging: 3, notice: true, glow: true, guide: false },
+    effects: { answers: 'full', glints: 1, touch: 0.4, figure: true },
+    interaction: { things: 5, arrive: 20, gap: 11, dwell: 0.6, maxSinging: 3, notice: true, stir: true, glow: true, guide: false, play: true },
   },
 };
 

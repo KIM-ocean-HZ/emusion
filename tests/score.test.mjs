@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { timeline, phaseAt, createThing, stepThing, scriptedAttention, DWELL } from '../js/score.js';
+import { timeline, phaseAt, createThing, stepThing, scriptedAttention, wakeNow, arrange, arrangedAttention, wakeForArrangement, DWELL } from '../js/score.js';
 
 const tl = timeline(240, { arrive: 50, settle: 40, gap: 18 });
 
@@ -30,10 +30,33 @@ test('things wake in order, one gap apart, once the awaken part begins', () => {
   assert.deepEqual(run(c, 40, { t0: 60, attention: 0 }), [['wake', 86]]);
 });
 
-test('looking during arrive does nothing', () => {
+test('looking during arrive does not wake a thing, but it stirs in its sleep, once in a while', () => {
   const th = createThing({ id: 'a' }, 0, tl);
-  assert.deepEqual(run(th, 20, { t0: 10, attention: 1 }), []);
+  const actions = run(th, 5, { t0: 10, attention: 1 });
+  assert.deepEqual(actions.map((a) => a[0]), ['stir']);
+  assert.ok(actions[0][1] - 10 < 0.4, `stirred after ${actions[0][1] - 10} s`);
   assert.equal(th.state, 'asleep');
+  run(th, 1, { t0: 15, attention: 0 });
+  assert.deepEqual(run(th, 1, { t0: 16, attention: 1 }).map((a) => a[0]), ['stir'], 'again after a rest of some seconds');
+});
+
+test('a sleeping thing stays silent where stirring is switched off', () => {
+  const th = createThing({ id: 'a' }, 0, tl);
+  const actions = [];
+  for (let t = 10; t < 15; t += 0.05) {
+    const a = stepThing(th, { dt: 0.05, t, attention: 1, phase: phaseAt(t, tl), canSing: true, stir: false });
+    if (a) actions.push(a);
+  }
+  assert.deepEqual(actions, []);
+});
+
+test('touching a sleeping thing wakes it at once, once the awaken part has begun', () => {
+  const c = createThing({ id: 'c' }, 2, tl); // would wake at 86 s
+  wakeNow(c, 55);
+  assert.deepEqual(run(c, 1, { t0: 55, attention: 0 }), [['wake', 55]]);
+  const early = createThing({ id: 'd' }, 3, tl);
+  wakeNow(early, 20); // during arrive: it waits for the awaken part
+  assert.deepEqual(run(early, 40, { t0: 20, attention: 0 }), [['wake', 50]]);
 });
 
 test('a woken thing sings after about DWELL seconds of attention, not at a glance', () => {
@@ -96,4 +119,81 @@ test('without gaze, things take turns at full attention', () => {
   assert.deepEqual(scriptedAttention(things, 66, tl), { t0: 0, t1: 0, t2: 0 });
   assert.deepEqual(scriptedAttention(things, 75, tl), { t0: 0, t1: 1, t2: 0 });
   assert.deepEqual(scriptedAttention(things, 20, tl), { t0: 0, t1: 0, t2: 0 });
+});
+
+// ---- the written arrangement the guide performs ----
+
+const names = (n) => ['a', 'b', 'c', 'd', 'e'].slice(0, n).map((id) => ({ id }));
+const singingAt = (cues, t) => cues.filter((c) => c.from <= t && t < c.to).map((c) => c.id);
+
+test('the arrangement opens and closes with the first thing alone, inside the awaken part', () => {
+  for (const [n, maxSinging] of [[2, 1], [4, 2], [5, 3]]) {
+    const cues = arrange(names(n), tl, { maxSinging });
+    const first = Math.min(...cues.map((c) => c.from));
+    const last = Math.max(...cues.map((c) => c.to));
+    assert.ok(first >= tl.arrive && first <= tl.arrive + 6, `${n} things: starts at ${first}`);
+    assert.ok(last <= tl.settleAt && last >= tl.settleAt - 8, `${n} things: ends at ${last}`);
+    assert.deepEqual(singingAt(cues, first + 1), ['a']);
+    assert.deepEqual(singingAt(cues, last - 1), ['a']);
+  }
+});
+
+test('the arrangement never asks for more voices than the level allows, and everything sings', () => {
+  for (const total of [180, 240, 300]) {
+    for (const [n, maxSinging, arrive, gap] of [[2, 1, 45, 24], [4, 2, 30, 16], [5, 3, 20, 11]]) {
+      const line = timeline(total, { arrive, settle: 35, gap });
+      const cues = arrange(names(n), line, { maxSinging });
+      for (let t = 0; t < total; t += 0.5) assert.ok(singingAt(cues, t).length <= maxSinging, `${n} things at ${t} s`);
+      assert.deepEqual([...new Set(cues.map((c) => c.id))].sort(), names(n).map((x) => x.id));
+      for (const c of cues) assert.ok(c.to - c.from >= 12, `${c.id} sings for ${(c.to - c.from).toFixed(1)} s of a ${total} s session`);
+    }
+  }
+});
+
+test('one voice at a time for the most stressed level: the two things answer each other', () => {
+  const cues = arrange(names(2), tl, { maxSinging: 1 });
+  assert.deepEqual(cues.map((c) => c.id), ['a', 'b', 'a', 'b', 'a']);
+});
+
+test('the arrangement grows: more is sung together after its middle than before, then it thins', () => {
+  const cues = arrange(names(4), tl, { maxSinging: 2 });
+  const from = Math.min(...cues.map((c) => c.from));
+  const to = Math.max(...cues.map((c) => c.to));
+  const mean = (a, b) => {
+    let sum = 0;
+    let k = 0;
+    for (let t = from + a * (to - from); t < from + b * (to - from); t += 0.5) { sum += singingAt(cues, t).length; k++; }
+    return sum / k;
+  };
+  assert.ok(mean(0.5, 0.87) > mean(0, 0.5) + 0.3, `${mean(0, 0.5).toFixed(2)} then ${mean(0.5, 0.87).toFixed(2)}`);
+  assert.ok(mean(0.9, 1) < mean(0.5, 0.87));
+});
+
+test('with three voices allowed, all three sing together once, about two thirds of the way through', () => {
+  const cues = arrange(names(5), tl, { maxSinging: 3 });
+  const from = Math.min(...cues.map((c) => c.from));
+  const to = Math.max(...cues.map((c) => c.to));
+  const full = [];
+  for (let t = from; t < to; t += 0.5) if (singingAt(cues, t).length === 3) full.push((t - from) / (to - from));
+  assert.ok(full.length > 10, 'there is a tutti');
+  assert.ok(full[0] > 0.55 && full[full.length - 1] < 0.8, `tutti from ${full[0].toFixed(2)} to ${full[full.length - 1].toFixed(2)}`);
+});
+
+test('each thing wakes a few seconds before it first sings, the first as the arrive part ends', () => {
+  const things = names(4).map((def, i) => createThing(def, i, tl));
+  const cues = arrange(things, tl, { maxSinging: 2 });
+  wakeForArrangement(things, cues, tl);
+  assert.equal(things[0].wakeAt, tl.arrive);
+  for (const th of things) {
+    const first = Math.min(...cues.filter((c) => c.id === th.id).map((c) => c.from));
+    assert.ok(first - th.wakeAt >= 3 && first - th.wakeAt <= 5, `${th.id} wakes ${first - th.wakeAt} s before singing`);
+  }
+});
+
+test('the arrangement gives full attention to the things whose turn it is, and none to the others', () => {
+  const things = names(4);
+  const cues = arrange(things, tl, { maxSinging: 2 });
+  assert.deepEqual(arrangedAttention(cues, things, tl.arrive + 8), { a: 1, b: 0, c: 0, d: 0 });
+  assert.deepEqual(arrangedAttention(cues, things, 5), { a: 0, b: 0, c: 0, d: 0 });
+  assert.deepEqual(arrangedAttention(cues, things, tl.settleAt + 5), { a: 0, b: 0, c: 0, d: 0 });
 });
