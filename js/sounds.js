@@ -22,6 +22,8 @@ export const SOUNDS = {
   stream: { label: 'Mountain stream', group: 'water', bbc: 'NHU05072102', note: 'Fast, shallow stream with a rocky bed, melt-water from the mountains' },
   'stream-trickle': { label: 'Trickling water', group: 'water', bbc: 'NHU10263503', note: 'Gentle trickling of water of stream' },
   waterfall: { label: 'Waterfall', group: 'water', bbc: 'NHU05066038', note: 'Waterfall, medium close perspective' },
+  'waterfall-far': { label: 'The falls from afar', group: 'water', bbc: '07061043', note: 'Large waterfall: very high drop into fast flowing river (recorded at distance)' },
+  'waterfall-deep': { label: 'The falls close by', group: 'water', bbc: 'NHU05014153', note: 'Constant sounds of a large waterfall; deep, thundering sounds' },
   rain: { label: 'Light rain on leaves', group: 'water', bbc: 'NHU05033017', note: 'Midday in dense woodland: light rain dripping on leaves, birds calling', tame: true },
   // air
   breeze: { label: 'Breeze in the trees', group: 'air', bbc: 'NHU05067036', note: 'Summer early morning: gentle breeze through leaves, reed warblers' },
@@ -65,9 +67,10 @@ export function paletteOf(scene, available = null) {
     .sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
 }
 
-// A place's default mix: every one of its sounds at its own level, the video's own sound off.
+// A place's default mix: every one of its sounds at its own level, and the video's own sound off
+// (unless the place asks for it: `videoSound`).
 export function defaultMix(scene) {
-  const mix = { video: 0 };
+  const mix = { video: scene.videoSound ?? 0 };
   for (const s of scene.sounds || []) mix[s.id] = s.level;
   return mix;
 }

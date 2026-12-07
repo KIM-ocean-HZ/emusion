@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // One command to get Emusion running on a new computer:
 //
-//   npm run setup                  (in this folder) 4K and 2K videos: about 10 GB
-//   npm run setup -- --small       2K videos only: about 2.5 GB, enough for a laptop
+//   npm run setup                  (in this folder) 4K and 2K videos: about 11 GB
+//   npm run setup -- --small       2K videos only: about 3 GB, enough for a laptop
 //
 // It checks Node, installs ffmpeg and yt-dlp if they are missing (with Homebrew on a Mac; on
-// Windows and Linux it says what to run), downloads and encodes the ten videos
-// (tools/prepare-videos.mjs, which takes the other options too), downloads the nature recordings
+// Windows and Linux it says what to run), downloads and encodes the videos (the ten places and
+// the three spots of the walk: tools/prepare-videos.mjs, which takes the other options too),
+// downloads the places' sound recordings
 // (tools/prepare-ambience.mjs), and then says how to open Emusion. Safe to run again: whatever is
 // already made is skipped. The instrument samples are already in Git.
 
@@ -50,7 +51,7 @@ if (lacking.length) {
 console.log('ffmpeg and yt-dlp are installed.');
 
 // 3. Room on the disk: the finished files plus one place's download at a time.
-const need = (args.includes('--small') ? 2.5 : args.includes('--uhd') ? 25 : 10) + 3;
+const need = (args.includes('--small') ? 3 : args.includes('--uhd') ? 27 : 11) + 3;
 try {
   const { bavail, bsize } = statfsSync(root);
   const free = (bavail * bsize) / GB;

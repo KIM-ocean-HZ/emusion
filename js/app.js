@@ -16,6 +16,9 @@ import { Halos } from './halo.js';
 import { Tutorial, TUTORIAL } from './tutorial.js';
 import { GROUPS, paletteOf, defaultMix } from './sounds.js';
 import { Colour, Motes } from './layers.js';
+import { WALKS, WALKING, nodeScene, walkAsPlace, linkAt, stayAt, stayCues, walkPicture } from './walks.js';
+import { Waymarks } from './waymarks.js';
+import { yawPitchOf } from './explore.js';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug') && params.get('debug') !== '0';
@@ -50,7 +53,17 @@ const video = $('vid');
 const music = new MusicEngine();
 const THREE = window.AFRAME.THREE;
 
-const state = { scene: SCENES[0], session: null, ending: false };
+// The places to choose from: the ten filmed from one spot, then the ones that can be walked
+// through (js/walks.js), each listed by its first node.
+const PLACES = [...SCENES, ...WALKS.map(walkAsPlace)];
+const walkOf = (scene) => (scene.walk ? WALKS.find((w) => w.id === scene.walk) : null);
+// Everything a place needs loaded before it starts: for a walk, the instruments of all its nodes.
+function wholeOf(place) {
+  const walk = walkOf(place);
+  return walk ? { ...place, things: walk.nodes.flatMap((n) => n.things) } : place;
+}
+
+const state = { scene: PLACES[0], session: null, ending: false };
 
 // Looking around on a screen: the guide and the smoothed hand controls (see explore.js).
 const explorer = new Explorer({ sceneEl, cameraEl: $('camera') });
@@ -62,7 +75,8 @@ explorer.onChange = (on) => {
 // A press that stays put on a thing plays it (see "the listener's hand" below).
 explorer.touchable = (x, y) => {
   const s = state.session;
-  return Boolean(s && !state.ending && s.interactive && s.level.interaction.play && thingAt(x, y));
+  if (!s || state.ending || s.walking) return false;
+  return Boolean((s.interactive && s.level.interaction.play && thingAt(x, y)) || lightAt(s, x, y));
 };
 explorer.onTouch = (kind, at) => touch(kind, at);
 
@@ -96,7 +110,7 @@ const posterUrl = (scene) => `assets/posters/${scene.video}.jpg`;
 
 function renderScenes() {
   const list = $('scenes');
-  SCENES.forEach((scene, i) => {
+  PLACES.forEach((scene, i) => {
     const label = document.createElement('label');
     label.className = 'card';
     label.innerHTML = `<input type="radio" name="scene" value="${i}" ${i === 0 ? 'checked' : ''}>
@@ -109,13 +123,19 @@ function renderScenes() {
     const place = document.createElement('small');
     place.textContent = scene.place;
     text.appendChild(place);
+    if (scene.walk) {
+      const badge = document.createElement('i');
+      badge.className = 'badge';
+      badge.textContent = 'A walk';
+      label.appendChild(badge);
+    }
     label.querySelector('input').addEventListener('change', () => choose(i));
     list.appendChild(label);
   });
 }
 
 function choose(i) {
-  const scene = SCENES[i];
+  const scene = PLACES[i];
   state.scene = scene;
   const c = scene.credit;
   $('credit').textContent = `Video: “${c.title}” by ${c.by} (YouTube), used for a presentation.`;
@@ -222,6 +242,9 @@ function prefetchMix() {
 // (Only the place's own sounds: the others cannot be chosen.)
 function prefetchAll() {
   const ids = Object.keys(readMix()).filter((id) => id !== 'video');
+  // A walk: the sounds of the nodes ahead as well, so that arriving never waits for a download.
+  const walk = walkOf(state.session?.scene || state.scene);
+  for (const node of walk?.nodes || []) for (const x of node.sounds) if (!ids.includes(x.id)) ids.push(x.id);
   return ids.reduce((chain, id) => chain.then(() => fetchAmbience(id)), Promise.resolve());
 }
 
@@ -275,11 +298,12 @@ function applyMix(id) {
 async function loadInstruments(scene) {
   const note = $('loading');
   note.textContent = 'Loading instruments…';
-  await music.prepare(scene, (done, total) => {
+  const whole = wholeOf(scene);
+  await music.prepare(whole, (done, total) => {
     if (state.scene === scene) note.textContent = done < total ? `Loading instruments… ${done} / ${total}` : '';
   });
   if (state.scene !== scene) return;
-  const missing = instrumentsOf(scene).filter((id) => !music.bank.has(id));
+  const missing = instrumentsOf(whole).filter((id) => !music.bank.has(id));
   note.textContent = missing.length ? `Some instruments could not load (${missing.join(', ')}); synthesised sounds stand in.` : '';
 }
 
@@ -291,7 +315,11 @@ function setStartEnabled(on) {
 video.addEventListener('error', () => {
   const e = video.error;
   // Switching places aborts the previous load; that is not a missing file.
-  if (state.session || !e || e.code === e.MEDIA_ERR_ABORTED) return;
+  if (!e || e.code === e.MEDIA_ERR_ABORTED) return;
+  if (state.session) {
+    walkVideoFailed(state.session);
+    return;
+  }
   if (!video.currentSrc.endsWith(videoUrl(state.scene))) return;
   const q = qualityFor(state.scene);
   if (q !== 'sd') {
@@ -313,7 +341,9 @@ video.addEventListener('loadeddata', () => {
 
 async function start(mode) {
   if (state.session || state.ending) return;
-  const scene = state.scene;
+  // A place that can be walked through begins at its first node.
+  const walk = walkOf(state.scene);
+  const scene = walk ? nodeScene(walk, walk.nodes[0].id) : state.scene;
   const interactive = $('follow').checked;
   const minutes = Number(START_MINUTES) || Number($('minutes').value) || 4;
   const level = LEVELS[document.querySelector('input[name="level"]:checked')?.value] || LEVELS[DEFAULT_LEVEL];
@@ -356,12 +386,16 @@ async function start(mode) {
   let total = Math.max(minutes * 60, timing.arrive + timing.settle + 10);
   if (!scene.loop && Number.isFinite(video.duration)) total = Math.min(total, Math.floor(video.duration) - 2);
   const tl = timeline(total, timing);
-  const things = scene.things.slice(0, level.interaction.things)
-    .map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
+  const things = thingsOf(scene, level, tl);
   // The written arrangement (score.js): what the guide performs, the same every time. A guided
-  // session wakes each thing just before its first entry and plays from a fixed seed.
-  const cues = arrange(things, tl, { maxSinging: level.interaction.maxSinging });
+  // session wakes each thing just before its first entry and plays from a fixed seed. On a walk
+  // the guide stays at each node for its share of the time and plays that node's own sections.
+  const stay = walk ? stayAt(walk, scene.node, 0, tl) : null;
+  const cues = walk
+    ? stayCues(walk, scene.node, things, stay, { maxSinging: level.interaction.maxSinging })
+    : arrange(things, tl, { maxSinging: level.interaction.maxSinging });
   if (guided && mode !== 'vr') wakeForArrangement(things, cues, tl);
+  if (guided && mode !== 'vr' && walk) wakeTheRest(things, tl.arrive, tl);
   const seed = guided ? [...scene.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) : Date.now();
   music.start(scene, things, tl, { seed, level, mix, musicLevel: MUSIC_LEVEL, ambienceLevel: AMBIENCE_LEVEL });
   let tutorial = null;
@@ -390,6 +424,12 @@ async function start(mode) {
     detectors: scene.events.map((ev) => ({ ...ev, det: new OnsetDetector(ev) })),
     guided,
     guideSeconds: 0,
+    walk, // the place's nodes, if it can be walked through
+    stay, // the guide's stay at this node: { from, to, next }
+    walked: walk ? [[0, scene.node]] : null, // where the listener has been, and when
+    walking: null, // a walk in progress
+    lightsFrom: tl.arrive + 4, // when the lights on the path show
+    visited: {}, // what the things of nodes left behind did, for the log
     touch: null, // the thing being played, while a press lasts
     played: 0, // notes the listener has played
     tutorial,
@@ -419,27 +459,38 @@ async function start(mode) {
   fade(1, 0, 3000);
   if (DEBUG) showMarkers(things);
   if (GLOW && level.interaction.glow) session.halos = new Halos(THREE, sceneEl.object3D, things);
+  if (walk) session.waymarks = waymarksOf(scene);
   session.colour = showColour(scene, things, level);
   if (LAYERS && level.effects.motes > 0) session.motes = new Motes(THREE, sceneEl.object3D, { level: level.effects.motes });
   $('soundsBtn').hidden = sceneEl.is('vr-mode');
   $('guideBtn').hidden = sceneEl.is('vr-mode');
   $('mixerFloat').appendChild($('mixer'));
-  explorer.begin(things, { guided, cues, tl });
+  explorer.begin(things, { guided, cues, tl: guideTimeline(session) });
   if (tutorial) $('coach').hidden = false;
   else if (!sceneEl.is('vr-mode')) showLookHint(guided);
   if (!REMOTE && !isPhoneOrTablet()) setTimeout(prefetchAll, 8000); // after the video has a head start
 }
 
+function thingsOf(scene, level, tl) {
+  return scene.things.slice(0, level.interaction.things)
+    .map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
+}
+
 // A short note on how to look around, which fades after a few seconds.
 function showLookHint(guided) {
-  const el = $('lookHint');
-  el.textContent = guided
+  hint(guided
     ? 'The view drifts slowly on its own. Drag, swipe or use the arrow keys to look yourself.'
-    : (isPhoneOrTablet() ? 'Move the phone around you, or drag.' : 'Drag, swipe with two fingers, use the arrow keys, or rest the pointer near the left or right edge.');
+    : (isPhoneOrTablet() ? 'Move the phone around you, or drag.' : 'Drag, swipe with two fingers, use the arrow keys, or rest the pointer near the left or right edge.'));
+}
+
+let hintTimers = [];
+function hint(text) {
+  const el = $('lookHint');
+  hintTimers.forEach(clearTimeout);
+  el.textContent = text;
   el.classList.remove('gone');
   el.hidden = false;
-  setTimeout(() => el.classList.add('gone'), 7000);
-  setTimeout(() => { el.hidden = true; }, 9000);
+  hintTimers = [setTimeout(() => el.classList.add('gone'), 7000), setTimeout(() => { el.hidden = true; }, 9000)];
 }
 
 // Called every frame by the A-Frame component below.
@@ -517,7 +568,9 @@ function frame(dt) {
   if (s.tutorial) coach(s, t);
   s.halos?.update(s.things, { dwell: s.level.interaction.dwell, t, beacon: s.tutorial?.beacon ? s.things[0].id : null }, dt);
   showMusic(s, t, phase, dt);
-  if (t - s.lastLook >= 0.2) {
+  // Last of what uses this frame's attention: arriving at another node replaces the things.
+  if (s.walk) walkFrame(s, t, phase, aim, cam, dt);
+  if (t - s.lastLook >= 0.2 && !s.walking) {
     s.lastLook = t;
     watch(s);
   }
@@ -576,7 +629,8 @@ function finish(early) {
   saveLog({
     app: 'video-room',
     participant: s.participant,
-    scene: s.scene.id,
+    scene: s.walk ? s.walk.id : s.scene.id,
+    walked: s.walked || undefined,
     mode: s.mode,
     interactive: s.interactive,
     minutes: s.minutes,
@@ -590,11 +644,7 @@ function finish(early) {
     endedAt: new Date().toISOString(),
     endedEarly: early,
     secondsPlayed: Math.round(music.sessionTime()),
-    things: Object.fromEntries(s.things.map((th) => [th.id, {
-      label: th.def.label,
-      lookedSeconds: Math.round(th.lookedSeconds),
-      sangAt: th.sungAt,
-    }])),
+    things: thingsLog(s),
     events: { ...music.counts },
     actions: s.actions,
     device: navigator.userAgent,
@@ -608,6 +658,8 @@ function finish(early) {
     $('hud').hidden = true;
     $('markers').innerHTML = '';
     s.halos?.dispose();
+    s.waymarks?.dispose();
+    $('waylabel').hidden = true;
     s.motes?.dispose();
     s.colour?.clear();
     $('soundsBtn').hidden = true;
@@ -623,6 +675,14 @@ function fade(from, to, ms) {
   const fader = $('fader');
   fader.setAttribute('material', 'opacity', from);
   fader.setAttribute('animation__fade', { property: 'material.opacity', from, to, dur: ms, easing: 'linear' });
+}
+
+// What each thing did, for the log. On a walk a thing is named with its node ("mouth/falls").
+function thingsLog(s) {
+  const entry = (th) => ({ label: th.def.label, lookedSeconds: Math.round(th.lookedSeconds), sangAt: th.sungAt });
+  if (!s.walk) return Object.fromEntries(s.things.map((th) => [th.id, entry(th)]));
+  remember(s);
+  return s.visited;
 }
 
 // ---------- the listener's hand: pointing at things and playing them ----------
@@ -669,7 +729,12 @@ function touch(kind, at) {
   if (!s || state.ending) return;
   const t = music.sessionTime();
   if (kind === 'hold' || kind === 'tap') {
-    const th = thingAt(at.x, at.y);
+    const link = lightAt(s, at.x, at.y);
+    if (link) {
+      walkTo(s, link, 'hand');
+      return;
+    }
+    const th = s.interactive && s.level.interaction.play ? thingAt(at.x, at.y) : null;
     if (!th) return;
     s.touch = { th, last: null, at: 0, played: [] };
     playUnder(s, at, t);
@@ -700,6 +765,233 @@ function endTouch(s, t) {
   th.offered = played.slice(-6);
   wakeNow(th, t);
   th.dwell = s.level.interaction.dwell; // it carries on without waiting to be looked at again
+}
+
+// ---------- walking: a place filmed from several spots ----------
+
+// A place that can be walked through (js/walks.js) shows a soft light on the path wherever it
+// leads on. A click or tap on a light walks there (in a headset, looking at it for a moment): the
+// picture pushes in and fades to dark, the next spot's video takes its place, and the new place
+// appears. The music's clock, bed and tempo go on; the things, their voices, the harmony and the
+// place's sounds become the new spot's. With the guide on, the guide walks the trail itself.
+
+const spot = new THREE.Vector3();
+
+function waymarksOf(scene) {
+  return new Waymarks(THREE, sceneEl.object3D, scene.links.map((l) => ({ ...l, dir: uvToDirection(l.u, l.v) })));
+}
+
+// The timeline the guide plans its views with: at a node it will walk on from, it never turns
+// back to where it began (that is for the end of the piece).
+function guideTimeline(s) {
+  return s.walk && s.stay?.next ? { ...s.tl, settleAt: Infinity } : s.tl;
+}
+
+// The guide's stay at the node the listener is at, from time t: how long, where next, and the
+// node's own sections written into it.
+function planStay(s, things, t) {
+  s.stay = stayAt(s.walk, s.scene.node, t, s.tl);
+  s.cues = stayCues(s.walk, s.scene.node, things, s.stay, { maxSinging: s.level.interaction.maxSinging });
+}
+
+// A thing that the node's sections leave out still wakes, in its turn, for a pointer to find.
+function wakeTheRest(things, from, tl) {
+  things.forEach((th, i) => { if (!Number.isFinite(th.wakeAt)) th.wakeAt = from + 4 + i * tl.gap; });
+}
+
+// The light at a point in the window, if the lights are showing.
+function lightAt(s, x, y) {
+  return s.walk && s.lightsOn && !s.walking ? linkAt(s.scene.links, directionAt(x, y)) : null;
+}
+
+function walkFrame(s, t, phase, aim, cam, dt) {
+  // The lights show once the place has been taken in, not while the first minute is being
+  // taught, and not while the piece settles: by then it is coming home.
+  const on = !s.tutorial && phase === 'awaken' && t >= s.lightsFrom && !s.walking;
+  if (on && !s.lightsSeen && !sceneEl.is('vr-mode')) {
+    s.lightsSeen = true;
+    hint(explorer.guided
+      ? 'The guide will walk on along the path. To walk yourself, choose a light on the path.'
+      : `A light on the path leads on: ${isPhoneOrTablet() ? 'tap' : 'click'} it to walk there.`);
+  }
+  s.lightsOn = on;
+  const link = on ? linkAt(s.scene.links, aim) : null;
+  // In a headset there is nothing to click: looking at a light for a moment walks on.
+  s.gaze = link && sceneEl.is('vr-mode') ? (s.gaze || 0) + dt / WALKING.gaze : 0;
+  s.waymarks?.update({ t, show: on, pointed: link?.to ?? null, gaze: s.gaze }, dt);
+  showWayLabel(link, cam);
+  if (link && s.gaze >= 1) walkTo(s, link, 'gaze');
+
+  // The guide walks on when its stay is over (not while the listener is playing something).
+  const due = s.stay?.next && t >= s.stay.to - WALKING.out - WALKING.dark / 2;
+  if (due && explorer.guided && !sceneEl.is('vr-mode') && !s.walking && !s.touch && phase === 'awaken') {
+    walkTo(s, s.scene.links.find((l) => l.to === s.stay.next), 'guide');
+  }
+  if (s.walking) stepWalk(s, t);
+}
+
+// Where a light leads, written just below it while it is pointed at.
+function showWayLabel(link, cam) {
+  const el = $('waylabel');
+  if (!link || sceneEl.is('vr-mode')) {
+    if (!el.hidden) el.hidden = true;
+    return;
+  }
+  const d = uvToDirection(link.u, link.v);
+  cam.getWorldPosition(eye);
+  spot.set(d.x, d.y, d.z).multiplyScalar(40).add(eye).project(cam);
+  const rect = sceneEl.canvas.getBoundingClientRect();
+  el.style.left = `${rect.left + ((spot.x + 1) / 2) * rect.width}px`;
+  el.style.top = `${rect.top + ((1 - spot.y) / 2) * rect.height}px`;
+  if (el.textContent !== link.label) el.textContent = link.label;
+  el.hidden = false;
+}
+
+// The levels the next node's sounds start at: its own, except where the listener has moved a
+// slider that it shares with this one (the video's own sound, a recording heard at both).
+function mixFor(s, next) {
+  const mix = defaultMix(next);
+  const now = readMix();
+  const here = defaultMix(s.scene);
+  for (const id of Object.keys(mix)) {
+    if (id in now && id in here && Math.abs(now[id] - here[id]) > 0.006) mix[id] = now[id];
+  }
+  return mix;
+}
+
+// `by`: 'hand' (a click or tap), 'gaze' (a look, in a headset) or 'guide'.
+function walkTo(s, link, by) {
+  if (!link || s.walking || state.ending) return;
+  const t = music.sessionTime();
+  const next = nodeScene(s.walk, link.to);
+  if (s.touch) endTouch(s, t);
+  s.walking = { link, by, next, from: s.scene, mix: mixFor(s, next), t0: t, url: null, swapAt: null, playing: false, arrivedAt: null, failed: false };
+  s.gaze = 0;
+  music.leaving(WALKING.out);
+  // The next node's recordings begin now, unheard, while the click that asked for the walk still
+  // lets them start; they are given their places on arriving.
+  for (const [id, level] of Object.entries(s.walking.mix)) {
+    if (id === 'video' || !(level > 0) || !ambienceList.some((a) => a.id === id)) continue;
+    const el = natureEl(id);
+    music.attachNature(id, el);
+    if (el.paused) el.play().catch((err) => console.warn(`${id} did not start:`, err));
+  }
+  s.actions.push([Math.round(t * 10) / 10, link.to, 'walk', by]);
+}
+
+// The video of a walk's node, shown in the dark: `scene` is the node walked to (or, if its video
+// cannot be loaded, the one walked from).
+function showVideoOf(s, scene, t) {
+  const w = s.walking;
+  w.url = videoUrl(scene);
+  w.swapAt = t;
+  w.playing = false;
+  video.loop = scene.loop;
+  video.src = w.url;
+  const url = w.url;
+  video.addEventListener('playing', () => { if (s.walking === w && w.url === url) w.playing = true; }, { once: true });
+  video.play().catch((err) => console.warn('The video did not start:', err));
+}
+
+function stepWalk(s, t) {
+  const w = s.walking;
+  const x = t - w.t0;
+  if (w.swapAt == null && x >= WALKING.out) showVideoOf(s, w.next, t);
+  if (w.swapAt != null && w.arrivedAt == null) {
+    const ready = w.playing && video.readyState >= 2;
+    if (ready && x >= WALKING.out + WALKING.dark) {
+      if (w.failed) {
+        music.stayed(readMix());
+        w.arrivedAt = t;
+      } else {
+        arrive(s, t);
+      }
+    } else if (!w.failed && t - w.swapAt > 15) {
+      turnBack(s, t); // it does not load: do not leave the listener in the dark
+    }
+  }
+  const picture = walkPicture(x, w.arrivedAt == null ? null : t - w.arrivedAt);
+  s.walkFade = picture.fade;
+  s.walkZoom = picture.zoom;
+  if (picture.stage === 'done') s.walking = null;
+}
+
+// The next node's video failed to load: try a lighter one, and if there is none, turn back.
+function walkVideoFailed(s) {
+  const w = s.walking;
+  if (!w || w.swapAt == null || w.arrivedAt != null) return;
+  const t = music.sessionTime();
+  const q = qualityFor(w.next);
+  if (!w.failed && q !== 'sd') {
+    unavailable.add(`${w.next.video}-${q}`);
+    showVideoOf(s, w.next, t);
+    return;
+  }
+  if (!w.failed) turnBack(s, t);
+}
+
+function turnBack(s, t) {
+  const w = s.walking;
+  w.failed = true;
+  showVideoOf(s, w.from, t);
+  for (const [id, el] of Object.entries(natureEls)) if (!(readMix()[id] > 0)) el.pause();
+  s.actions.push([Math.round(t * 10) / 10, w.link.to, 'walk', 'failed']);
+  hint('The way on could not be loaded: this is as far as the path goes for now.');
+}
+
+// What the things of the node being left did, kept for the log.
+function remember(s) {
+  for (const th of s.things) {
+    const key = `${s.scene.node}/${th.id}`;
+    const before = s.visited[key];
+    s.visited[key] = {
+      label: th.def.label,
+      lookedSeconds: Math.round(th.lookedSeconds) + (before?.lookedSeconds || 0),
+      sangAt: [...(before?.sangAt || []), ...th.sungAt],
+    };
+  }
+}
+
+// The picture is dark and the next node's video is playing: everything becomes that node's.
+function arrive(s, t) {
+  const w = s.walking;
+  const next = w.next;
+  remember(s);
+  const things = thingsOf(next, s.level, s.tl);
+  s.scene = next;
+  planStay(s, things, t);
+  if (explorer.guided && !sceneEl.is('vr-mode')) {
+    wakeForArrangement(things, s.cues, s.tl);
+    wakeTheRest(things, t, s.tl);
+  } else {
+    // The new things wake in turn, the first soon after arriving.
+    things.forEach((th, i) => { th.wakeAt = t + 2 + i * s.tl.gap; });
+  }
+  s.things = things;
+  s.mix = w.mix;
+  music.moveTo(next, things, w.mix);
+
+  s.halos?.dispose();
+  s.halos = GLOW && s.level.interaction.glow ? new Halos(THREE, sceneEl.object3D, things) : null;
+  s.waymarks?.dispose();
+  s.waymarks = waymarksOf(next);
+  s.lightsFrom = t + WALKING.lights;
+  s.lightsOn = false;
+  s.colour?.setThings(things);
+  s.colour?.setNadir(next.nadir || 0);
+  s.sampler = new VideoSampler(video);
+  s.detectors = next.events.map((ev) => ({ ...ev, det: new OnsetDetector(ev) }));
+  if (DEBUG) showMarkers(things);
+
+  explorer.arrive(things, { cues: s.cues, tl: guideTimeline(s), start: t, yaw: yawPitchOf(uvToDirection(w.link.face, 0.5)).yaw });
+  s.lastForward = null; // the view was turned for the listener: that is not their turning
+
+  // The sounds panel offers the new node's sounds; recordings that do not belong here stop.
+  renderMixer(next);
+  setMix(w.mix);
+  for (const [id, el] of Object.entries(natureEls)) if (!(w.mix[id] > 0)) el.pause();
+  s.walked.push([Math.round(t), next.node]);
+  w.arrivedAt = t;
 }
 
 // ---------- the picture shows the music ----------
@@ -737,13 +1029,13 @@ function showMusic(s, t, phase, dt) {
 // The guide dips the picture to dark while it turns to something far away, and pushes in very
 // slowly while a view is held (explore.js works both out; here they are applied).
 function showGuide(s, cam) {
-  const dark = explorer.guideFade || 0;
+  const dark = Math.max(explorer.guideFade || 0, s.walkFade || 0);
   if (dark > 0.002 || s.dipped) {
     const mesh = $('fader').getObject3D('mesh');
     if (mesh) mesh.material.opacity = dark > 0.002 ? dark : 0;
     s.dipped = dark > 0.002;
   }
-  const zoom = sceneEl.is('vr-mode') ? 1 : explorer.guideZoom || 1;
+  const zoom = sceneEl.is('vr-mode') ? 1 : (explorer.guideZoom || 1) * (s.walkZoom || 1);
   if (Math.abs(cam.zoom - zoom) > 1e-4 && cam.isPerspectiveCamera) {
     cam.zoom = zoom;
     cam.updateProjectionMatrix();
@@ -752,6 +1044,12 @@ function showGuide(s, cam) {
 
 // Switching the guide on during a session: things that the arrangement needs soon wake in time.
 function joinArrangement(s) {
+  if (s.walk) {
+    // On a walk the guide takes it from here: what is left is shared along the rest of the trail.
+    const t = Math.max(0, music.sessionTime());
+    planStay(s, s.things, t);
+    explorer.plan(s.things, { cues: s.cues, tl: guideTimeline(s), start: t });
+  }
   const times = s.things.map((th) => ({ id: th.id, wakeAt: th.wakeAt }));
   wakeForArrangement(times, s.cues, s.tl);
   s.things.forEach((th, i) => { if (th.state === 'asleep') th.wakeAt = Math.min(th.wakeAt, times[i].wakeAt); });
@@ -780,6 +1078,7 @@ function coach(s, t) {
     s.things.forEach((th, i) => { if (i > 0 && th.state === 'asleep') th.wakeAt = t + 3 + (i - 1) * s.tl.gap; });
     music.holdAuto(1);
   }
+  s.lightsFrom = Math.max(s.lightsFrom, t + 6); // the lights on the path come after the teaching
   s.actions.push([Math.round(t * 10) / 10, 'tutorial', 'done', tut.seen.join('>')]);
   try {
     localStorage.setItem(SEEN_KEY, '1');
@@ -908,4 +1207,4 @@ choose(0);
 loadAmbienceList();
 
 // For checking from the browser console or an automated test.
-window.videoRoom = { state, music, instrumentsOf, natureEls, explorer };
+window.videoRoom = { state, music, instrumentsOf, natureEls, explorer, ready: () => instrumentsOf(wholeOf(state.scene)).every((id) => music.bank.has(id)) };

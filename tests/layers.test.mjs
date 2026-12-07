@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wakeStep, placeWake, moteFor, Colour } from '../js/layers.js';
+import { wakeStep, placeWake, moteFor, Colour, veilAt, VEIL } from '../js/layers.js';
 
 const thing = (over) => ({ state: 'stirring', att: 0, memory: 0, sungAt: [], ...over });
 const settle = (wake, th, seconds) => {
@@ -107,4 +107,26 @@ test('the colour layer is set by the level and the place: how strong, and how mu
   colour.setNadir(0.17);
   assert.equal(shader.uniforms.uEmuNadir.value, 0.17, 'walking to another node changes the veil at once');
   assert.equal(material.customProgramCacheKey(), 'emusion-colour');
+});
+
+// ---- the veil over what stands under the camera ----
+
+test('the veil is a soft dark patch: the picture is untouched above it, and gone before the line it must not show below', () => {
+  const nadir = 0.2;
+  assert.equal(veilAt(nadir + VEIL.above, nadir), 0);
+  assert.equal(veilAt(0.5, nadir), 0, 'at the horizon there is no veil');
+  assert.ok(veilAt(nadir, nadir) > 0.8, `at the line itself the picture is almost gone (${veilAt(nadir, nadir).toFixed(2)})`);
+  assert.equal(veilAt(nadir - VEIL.below, nadir), 1);
+  assert.equal(veilAt(0, nadir), 1, 'straight down it is dark');
+  for (let y = 0; y < 0.4; y += 0.005) assert.ok(veilAt(y, nadir) >= veilAt(y + 0.005, nadir), 'it only ever deepens downwards');
+  assert.equal(veilAt(0, 0), 0, 'a place with nothing to hide has no veil');
+  // The shader works in linear light: 0.005 there is about 9% on the screen.
+  assert.ok(VEIL.dark.every((c) => c > 0 && c <= 0.006), `a shadow, not a grey patch (${VEIL.dark})`);
+});
+
+test('the shader draws the veil the test describes: the same edges, and a fade to dark, not a smear', () => {
+  const { shader } = compiled({ strength: 1, nadir: 0.2 });
+  const f = shader.fragmentShader;
+  assert.ok(f.includes(`1.0 - smoothstep(uEmuNadir - ${VEIL.below.toFixed(3)}, uEmuNadir + ${VEIL.above.toFixed(3)}, vMapUv.y)`), 'the same edges');
+  assert.match(f, /diffuseColor\.rgb = mix\(diffuseColor\.rgb, vec3\([\d., ]+\), emuVeil\);/);
 });

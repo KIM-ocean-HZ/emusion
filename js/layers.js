@@ -33,6 +33,24 @@ export function placeWake(things, phase) {
   return phase === 'settle' || phase === 'end' ? Math.max(sung, 0.85) : sung;
 }
 
+// The veil over what stands under the camera (a tripod, the person who filmed): a soft dark
+// patch, as a shadow under the viewer. `nadir` is the height on the frame (0 at its very bottom,
+// 1 at its top) below which nothing may be shown.
+export const VEIL = {
+  above: 0.045, // the patch begins this far above that height,
+  below: 0.015, // and is complete this far below it
+  dark: [0.004, 0.0045, 0.005], // in linear light, as the shader works: about 8% on the screen
+};
+
+const step01 = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
+
+// How much of the picture the veil takes at a height on the frame (0–1): none above the patch,
+// most of it at `nadir` itself, all of it below. (The shader draws the same curve.)
+export function veilAt(height, nadir) {
+  if (!(nadir > 0)) return 0;
+  return step01((nadir + VEIL.above - height) / (VEIL.above + VEIL.below));
+}
+
 const DISTANCE = 38; // where motes are drawn (the lights on things are at 40)
 const EYE = 1.6;
 
@@ -83,10 +101,11 @@ export class Colour {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vEmuDir;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmuDir = normalize((modelMatrix * vec4(position, 1.0)).xyz);');
-      // Below `uEmuNadir` (a height on the frame, 0 at the very bottom) the ring of picture at
-      // that height is drawn down to the nadir and darkened: what stands under the camera (a
-      // tripod, the person who filmed) is not shown. All of it needs the picture (USE_MAP): the
-      // sphere is compiled once before its video arrives.
+      // Around `uEmuNadir` (a height on the frame, 0 at the very bottom) the picture fades to a
+      // dark patch (veilAt above): what stands under the camera is not shown. Below that height
+      // the picture is not even read (the row at that height is, instead), so nothing of it can
+      // show through the patch's soft edge. All of this needs the picture (USE_MAP): the sphere
+      // is compiled once before its video arrives.
       const sample = THREE.ShaderChunk.map_fragment.replace(/vMapUv/g, 'emuUv');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
@@ -102,11 +121,11 @@ export class Colour {
           vec2 emuUv = vMapUv;
           float emuVeil = 0.0;
           if (uEmuNadir > 0.0) {
-            emuVeil = smoothstep(uEmuNadir, uEmuNadir * 0.25, vMapUv.y);
+            emuVeil = 1.0 - smoothstep(uEmuNadir - ${VEIL.below.toFixed(3)}, uEmuNadir + ${VEIL.above.toFixed(3)}, vMapUv.y);
             emuUv.y = max(vMapUv.y, uEmuNadir);
           }
 ${sample}
-          diffuseColor.rgb *= 1.0 - 0.5 * emuVeil;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${VEIL.dark.join(', ')}), emuVeil);
           if (uEmuStrength > 0.0) {
             vec3 emuD = normalize(vEmuDir);
             float emuW = uEmuPlace;

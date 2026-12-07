@@ -20,6 +20,11 @@
 //                   drag (see touch.js): the view holds still and the page is told ('hold', then
 //                   'stroke' as the pointer moves, 'release'; 'tap' for a short press).
 //
+//   Walking         in a place filmed from several spots (js/walks.js) the page walks from one to
+//                   the next; here the guide then plans the new spot from the moment of arriving
+//                   (plan, arrive). The arrow keys still only turn the view: a light on the path
+//                   is what walks.
+//
 // Yaw and pitch are in radians, as three.js uses them: yaw grows to the left, pitch upwards.
 
 import { smoothstep } from './geometry.js';
@@ -92,9 +97,13 @@ const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 // out its moves once: where the view rests and how it gets from one rest to the next. step()
 // returns how far to turn this frame (radians), how dark the picture should be (fade, 0–1) and
 // the push-in (zoom, 1 = none). `active` is false while the hands have the view.
+//
+// A guide may begin part-way through a session (on arriving at another node of a walk): `start`
+// is that moment, and `establish: 0` opens on the first view itself, since a picture that has
+// only just appeared should rest, not pan.
 export class Guide {
   constructor(things, { cues = [], tl = { arrive: 30, settleAt: Infinity, total: Infinity } } = {}, options = {}) {
-    this.o = { ...GUIDE, ...options };
+    this.o = { start: 0, ...GUIDE, ...options };
     this.things = things;
     this.cues = cues;
     this.tl = tl;
@@ -179,9 +188,9 @@ export class Guide {
     // moves are slow pans.
     const first = views[0] || { yaw: 0, pitch: 0 };
     const side = Math.abs(wrap(first.yaw - o.establish * DEG)) <= Math.abs(wrap(first.yaw + o.establish * DEG)) ? -1 : 1;
-    this.home = { yaw: wrap(first.yaw + side * o.establish * DEG), pitch: 0.6 * first.pitch };
+    this.home = o.establish ? { yaw: wrap(first.yaw + side * o.establish * DEG), pitch: 0.6 * first.pitch } : { ...first };
     let pose = this.home;
-    let free = 0; // the earliest the next move may begin
+    let free = o.start > 0 ? o.start + o.rest : 0; // the earliest the next move may begin
     const add = (to, at) => {
       const d = separation(pose, to) / DEG;
       if (d < 0.5) return;
@@ -196,7 +205,7 @@ export class Guide {
         const t0 = Math.max(free, at - o.dipLead);
         move = { kind: 'dip', t0, t1: t0 + o.dipOut + o.dipDark + o.dipIn, from: pose, to };
       }
-      move.held = Math.max(0, move.t0 - (this.moves.length ? this.moves[this.moves.length - 1].t1 : 0));
+      move.held = Math.max(0, move.t0 - (this.moves.length ? this.moves[this.moves.length - 1].t1 : o.start));
       this.moves.push(move);
       pose = to;
       free = move.t1 + o.rest;
@@ -231,7 +240,7 @@ export class Guide {
 
   // The planned view at time t.
   poseAt(t) {
-    let pose = { ...this.home, fade: 0, zoom: this.#pushIn(t) };
+    let pose = { ...this.home, fade: 0, zoom: this.#pushIn(t - this.o.start) };
     let end = 0;
     for (const move of this.moves) {
       if (t < move.t0) break;
@@ -326,7 +335,8 @@ export class Explorer {
     // What counts as "in the picture" depends on the screen's shape: a phone held upright shows
     // much less to either side than a laptop.
     const half = Math.atan(Math.tan(40 * DEG) * (window.innerWidth / Math.max(1, window.innerHeight))) / DEG;
-    this.guide = new Guide(things, { cues, tl }, { frameYaw: clamp(0.62 * half, 12, GUIDE.frameYaw) });
+    this.frameYaw = clamp(0.62 * half, 12, GUIDE.frameYaw);
+    this.guide = new Guide(things, { cues, tl }, { frameYaw: this.frameYaw });
     this.guideFade = 0;
     this.guideZoom = 1;
     this.on = true;
@@ -341,6 +351,29 @@ export class Explorer {
       look.yawObject.rotation.y = open.yaw;
       look.pitchObject.rotation.x = open.pitch;
     }
+  }
+
+  // The guide's plan for the things now in the scene, from `start` (seconds of the session) on:
+  // on arriving at another node of a walk, or when the guide is switched on at one.
+  plan(things, { cues, tl, start = 0 }) {
+    this.guide = new Guide(things, { cues, tl }, { frameYaw: this.frameYaw ?? GUIDE.frameYaw, start, establish: 0 });
+  }
+
+  // Arriving at another node of a walk: the guide plans this node, and the view faces `yaw` (if
+  // the guide is leading, its own opening view). The picture is dark at this moment, so the view
+  // is never seen to jump; whatever the hands were doing to it stops.
+  arrive(things, { cues, tl, start, yaw }) {
+    this.plan(things, { cues, tl, start });
+    this.pending = { yaw: 0, pitch: 0 };
+    this.inertia = { yaw: 0, pitch: 0 };
+    this.dragV = { yaw: 0, pitch: 0 };
+    this.keyV = { yaw: 0, pitch: 0 };
+    this.edgeV = 0;
+    const look = this.look;
+    if (!look?.yawObject || this.#inVR()) return;
+    const open = this.guiding() ? this.guide.opening() : { yaw, pitch: 0 };
+    look.yawObject.rotation.y = open.yaw;
+    look.pitchObject.rotation.x = open.pitch;
   }
 
   end() {

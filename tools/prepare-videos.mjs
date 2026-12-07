@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Downloads the ten 360° clips and makes the files the page plays. `npm run setup` runs it, with
+// Downloads the 360° clips (the ten places and the nodes of the walk) and makes the files the page plays. `npm run setup` runs it, with
 // the nature sounds; run it on its own to choose sizes or places.
 //
 //   node tools/prepare-videos.mjs [--small] [--uhd] [--only=beach,dawn] [--keep-sources]
@@ -31,6 +31,7 @@ import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SCENES } from '../js/scenes.js';
+import { WALK_VIDEOS } from '../js/walks.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -46,7 +47,17 @@ export const SOURCES = [
   { scene: 'desert', id: 'DGIhoA9suP8', start: 300, end: 540, loop: true },
   { scene: 'coast', id: 'R0ZithbJtuI', start: 30, end: 270, loop: true },
   { scene: 'garden', id: '5uzrt2R1_HY', start: 60, end: 300, loop: true },
+  // The walk (js/walks.js): three stretches of one video in which nobody walks past the camera
+  // (the second begins once two walkers on the far path have gone).
+  // Only its 8K format is a panorama (the smaller ones are flat 16:9 pictures of the same film),
+  // so that is always the one fetched; and its 50 frames a second are halved.
+  { scene: 'silver-a', id: 'FyBTepOAAWM', start: 1614, end: 1702, loop: true, pano: true, fps: 25 },
+  { scene: 'silver-b', id: 'FyBTepOAAWM', start: 610, end: 692, loop: true, pano: true, fps: 25 },
+  { scene: 'silver-c', id: 'FyBTepOAAWM', start: 828, end: 928, loop: true, pano: true, fps: 25 },
 ];
+
+// Which of this copy's videos have an 8K source, and so a 5.7K file when --uhd is asked for.
+const hasUhd = (video) => Boolean(SCENES.find((s) => s.video === video)?.uhd || WALK_VIDEOS.find((v) => v.video === video)?.uhd);
 
 const CROSSFADE = 2; // seconds, for looping places
 const SIZE = { uhd: '5760:2880', hd: '3840:1920', sd: '2048:1024' };
@@ -54,7 +65,14 @@ const SIZE = { uhd: '5760:2880', hd: '3840:1920', sd: '2048:1024' };
 const FORMAT = {
   big: '571+251/401+251/313+251/bv*+ba',
   normal: '401+251/313+251/bv*[height<=2160]+ba/bv*+ba',
+  pano: '571+251',
 };
+
+// The formats to ask YouTube for, in order of preference.
+export function formatFor(source, tiers) {
+  if (source.pano) return FORMAT.pano;
+  return tiers.includes('uhd') ? FORMAT.big : FORMAT.normal;
+}
 
 export function parseArgs(argv) {
   const only = argv.find((a) => a.startsWith('--only='));
@@ -156,7 +174,7 @@ function makePlace(source, { tiers, keepSources, hardware, sourceDir, assetsDir 
   const video = (tier) => join(assetsDir, 'video', `${scene}-${tier}.mp4`);
   const poster = join(assetsDir, 'posters', `${scene}.jpg`);
   // Only places with an 8K source have a 5.7K file (scene.uhd in js/scenes.js).
-  const needed = tiers.filter((t) => t !== 'uhd' || SCENES.find((s) => s.video === scene)?.uhd);
+  const needed = tiers.filter((t) => t !== 'uhd' || hasUhd(scene));
   if (needed.every((t) => decodes(video(t))) && existsSync(poster)) {
     console.log(`  ${scene}: already made, skipped`);
     return;
@@ -174,7 +192,7 @@ function makePlace(source, { tiers, keepSources, hardware, sourceDir, assetsDir 
   for (let attempt = 1; ; attempt++) {
     if (!existsSync(src)) {
       console.log(`  ${scene}: downloading ${end - start} s from YouTube${attempt > 1 ? ` (try ${attempt})` : ''}…`);
-      const got = spawnSync('yt-dlp', ['-q', '--no-warnings', '--no-progress', '-f', tiers.includes('uhd') ? FORMAT.big : FORMAT.normal,
+      const got = spawnSync('yt-dlp', ['-q', '--no-warnings', '--no-progress', '-f', formatFor(source, tiers),
         '--download-sections', `*${start}-${end}`,
         '--downloader-args', 'ffmpeg_i:-reconnect 1 -reconnect_streamed 1 -reconnect_on_network_error 1 -reconnect_delay_max 10',
         '--merge-output-format', 'mkv',
@@ -196,7 +214,7 @@ function makePlace(source, { tiers, keepSources, hardware, sourceDir, assetsDir 
   const duration = Math.floor(length) - 0.5;
   // Keep the source's frame rate (24 fps footage would judder if forced to 30).
   const [num, den = 1] = probe(src, 'r_frame_rate').split('/').map(Number);
-  const fps = Math.round(num / den);
+  const fps = source.fps || Math.round(num / den);
   // Only an 8K source is worth a 5.7K file.
   const made = Number(probe(src, 'width')) >= 7000 ? tiers : tiers.filter((t) => t !== 'uhd');
   console.log(`  ${scene}: encoding ${made.join(', ')} (${duration} s at ${fps} fps, ${hardware ? 'hardware' : 'software'} encoder)…`);

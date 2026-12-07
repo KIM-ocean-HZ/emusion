@@ -162,3 +162,39 @@ test('the guide gets out of the way at once when the hands take over, and finds 
   for (let k = 0; k < 30; k++) fade = guide.step(dt, t + k * dt, view, { active: false }).fade;
   assert.ok(fade < 0.05, 'and any darkness lifts within half a second');
 });
+
+// ---- arriving at another node of a walk: the guide begins part-way through the session ----
+
+test('a guide that begins part-way opens on its first thing and makes no move before it begins', () => {
+  const scene = SCENES[0];
+  const tl = timeline(240, { arrive: 30, settle: 35, gap: 16 });
+  const things = scene.things.slice(0, 3).map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
+  const stay = { ...tl, arrive: 100, settleAt: Infinity };
+  const cues = arrange(things, { ...stay, settleAt: 160 }, { maxSinging: 2 });
+  const guide = new Guide(things, { cues, tl: stay }, { start: 100, establish: 0 });
+  const open = guide.opening();
+  const first = things.find((th) => th.id === cues[0].id);
+  assert.ok(angleBetween(forwardOf(open), first.dir) <= first.def.r + GUIDE.frameYaw, 'the first voice is in the opening picture');
+  assert.ok(guide.moves.every((m) => m.t0 >= 100), `no move begins before the arrival (${guide.moves.map((m) => m.t0.toFixed(0))})`);
+  const at = guide.poseAt(100);
+  assert.ok(Math.abs(wrap(at.yaw - open.yaw)) < 1e-9 && Math.abs(at.pitch - open.pitch) < 1e-9 && at.fade === 0, 'on arriving, the view is the opening view');
+  assert.equal(at.zoom, 1, 'and the slow push-in begins from there');
+  assert.ok(guide.poseAt(100.5).zoom < 1.001);
+  // With no settle part of its own (the walk goes on), it never turns back to where it began.
+  const last = guide.moves[guide.moves.length - 1];
+  assert.ok(!last || last.t1 <= 160 + GUIDE.dipLead + 4, 'no move home after the stay');
+});
+
+test('a picture that has only just appeared rests: no move for a few seconds after an arrival, and no dip before the first voice', () => {
+  for (const scene of SCENES) {
+    const tl = timeline(240, { arrive: 30, settle: 35, gap: 16 });
+    const things = scene.things.slice(0, 4).map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
+    const cues = arrange(things, { arrive: 100, settleAt: 160 }, { maxSinging: 2 });
+    const guide = new Guide(things, { cues, tl: { ...tl, arrive: 100, settleAt: Infinity } }, { start: 100, establish: 0 });
+    const tell = (moves) => `${scene.id}: ${moves.map((m) => `${m.kind} at ${m.t0.toFixed(1)}`)}`;
+    const early = guide.moves.filter((m) => m.t0 < 100 + GUIDE.rest - 1e-9);
+    assert.equal(early.length, 0, tell(early));
+    const dips = guide.moves.filter((m) => m.kind === 'dip' && m.t0 < cues[0].from + 2);
+    assert.equal(dips.length, 0, tell(dips));
+  }
+});

@@ -151,8 +151,23 @@ function sections(n, max) {
 
 // The arrangement for these things and this session: [{ id, from, to }], in seconds of the
 // session, in order of entry. A thing that sings in two sections running sings through.
-export function arrange(things, tl, { maxSinging = MAX_SINGING } = {}) {
-  const plan = sections(things.length, maxSinging);
+//
+// `plan` writes the sections out instead, as the ids of the things that sing in each (a node of a
+// walk does: js/walks.js). A thing this level does not wake is left out, and a section left empty
+// is dropped: the others share the time. A section with more voices than the level allows keeps
+// the ones just arriving (then the first named), so that where a calmer listener hears a second
+// voice join the first, a stressed one hears it take over.
+export function arrange(things, tl, { maxSinging = MAX_SINGING, plan: written = null } = {}) {
+  const own = [];
+  let before = [];
+  for (const set of written || []) {
+    const here = set.map((id) => things.findIndex((th) => th.id === id)).filter((i) => i >= 0);
+    const kept = [...here.filter((i) => !before.includes(i)), ...here.filter((i) => before.includes(i))].slice(0, maxSinging);
+    if (!kept.length) continue;
+    own.push(here.length > maxSinging ? kept : here);
+    before = own[own.length - 1];
+  }
+  const plan = own.length ? own : sections(things.length, maxSinging);
   const start = tl.arrive + ARRANGE.lead;
   const slot = (tl.settleAt - ARRANGE.tail - start) / plan.length;
   const breath = Math.min(ARRANGE.breath, 0.12 * slot);
@@ -184,4 +199,21 @@ export function arrangedAttention(cues, things, t) {
   for (const th of things) out[th.id] = 0;
   for (const c of cues) if (c.from <= t && t < c.to) out[c.id] = 1;
   return out;
+}
+
+// ---------- a guided walk ----------
+
+export const WALK = {
+  stay: 45, // the least seconds the guide spends at a node
+};
+
+// Where the guide is when, in a place that can be walked through: the awaken part shared equally
+// between the nodes, in the order of the trail, as [{ node, from, to }] in seconds of the session.
+// A short session goes less far, so that no stay is shorter than WALK.stay; the settle part is
+// spent where the walk ends. Each node's own arrangement is written into its share (arrange, with
+// { arrive: from, settleAt: to } for a timeline).
+export function itinerary(nodes, tl, { stay = WALK.stay } = {}) {
+  const span = tl.settleAt - tl.arrive;
+  const n = Math.max(1, Math.min(nodes.length, Math.floor(span / stay)));
+  return nodes.slice(0, n).map((node, i) => ({ node, from: tl.arrive + (i * span) / n, to: tl.arrive + ((i + 1) * span) / n }));
 }

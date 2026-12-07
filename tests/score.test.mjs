@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { timeline, phaseAt, createThing, stepThing, scriptedAttention, wakeNow, arrange, arrangedAttention, wakeForArrangement, DWELL } from '../js/score.js';
+import { timeline, phaseAt, createThing, stepThing, scriptedAttention, wakeNow, arrange, arrangedAttention, wakeForArrangement, itinerary, ARRANGE, DWELL } from '../js/score.js';
 
 const tl = timeline(240, { arrive: 50, settle: 40, gap: 18 });
 
@@ -196,4 +196,52 @@ test('the arrangement gives full attention to the things whose turn it is, and n
   assert.deepEqual(arrangedAttention(cues, things, tl.arrive + 8), { a: 1, b: 0, c: 0, d: 0 });
   assert.deepEqual(arrangedAttention(cues, things, 5), { a: 0, b: 0, c: 0, d: 0 });
   assert.deepEqual(arrangedAttention(cues, things, tl.settleAt + 5), { a: 0, b: 0, c: 0, d: 0 });
+});
+
+// ---- a walk: each node writes its own sections, and the guide shares the time between nodes ----
+
+test('a node\'s own sections are followed: who sings together, in the order written', () => {
+  const cues = arrange(names(3), tl, { maxSinging: 2, plan: [['a'], ['b'], ['a', 'b'], ['c']] });
+  assert.deepEqual(cues.map((c) => c.id), ['a', 'b', 'a', 'c']);
+  const [a1, b, a2, c] = cues;
+  assert.ok(a1.to < b.from && b.from < a2.from && a2.from < b.to, 'b sings through its two sections, and a joins it for the second');
+  assert.ok(Math.abs(a2.to - b.to) < 1e-9 && c.from > b.to);
+});
+
+test('a node\'s sections never ask more of a level than it gives: fewer voices, fewer things', () => {
+  const plan = [['a'], ['b'], ['a', 'b'], ['c']];
+  const one = arrange(names(3), tl, { maxSinging: 1, plan });
+  for (let t = 0; t < tl.total; t += 0.5) assert.ok(singingAt(one, t).length <= 1);
+  assert.deepEqual([...new Set(one.map((c) => c.id))].sort(), ['a', 'b', 'c']);
+  const two = arrange(names(2), tl, { maxSinging: 2, plan }); // the third thing does not wake at this level
+  assert.ok(!two.some((c) => c.id === 'c'));
+  assert.ok(Math.max(...two.map((c) => c.to)) > tl.settleAt - 8, 'the sections that remain share the whole time');
+});
+
+test('the guide shares a walk\'s time equally between its nodes, from the end of the arrive part to the settle part', () => {
+  const parts = itinerary(['trail', 'mouth', 'cavern'], tl); // arrive 50 s, settle at 200 s
+  assert.deepEqual(parts.map((p) => p.node), ['trail', 'mouth', 'cavern']);
+  assert.deepEqual(parts.map((p) => [p.from, p.to]), [[50, 100], [100, 150], [150, 200]]);
+});
+
+test('a short session walks less far: no stay is shorter than three quarters of a minute', () => {
+  const short = timeline(180, { arrive: 30, settle: 35 }); // 115 s to share
+  assert.deepEqual(itinerary(['trail', 'mouth', 'cavern'], short).map((p) => [p.node, p.from, p.to]), [['trail', 30, 87.5], ['mouth', 87.5, 145]]);
+  const tiny = timeline(100, { arrive: 30, settle: 35 }); // 35 s: it stays where it starts
+  assert.deepEqual(itinerary(['trail', 'mouth', 'cavern'], tiny).map((p) => [p.node, p.from, p.to]), [['trail', 30, 65]]);
+});
+
+test('a node\'s arrangement is written into its share of the walk', () => {
+  const [, second] = itinerary(['trail', 'mouth', 'cavern'], tl); // 100–150 s
+  const cues = arrange(names(3), { ...tl, arrive: second.from, settleAt: second.to }, { maxSinging: 2, plan: [['a'], ['a', 'b'], ['c']] });
+  assert.ok(Math.abs(cues[0].from - (second.from + ARRANGE.lead)) < 1e-9, 'the first voice enters a few seconds after arriving');
+  assert.ok(Math.max(...cues.map((c) => c.to)) <= second.to - ARRANGE.tail, 'and the last has let go before the walk goes on');
+});
+
+test('when a section has more voices than the level allows, the ones just arriving are kept', () => {
+  const plan = [['a'], ['a', 'b'], ['c']];
+  const one = arrange(names(3), tl, { maxSinging: 1, plan });
+  assert.deepEqual(one.map((c) => c.id), ['a', 'b', 'c'], 'b takes over from a, where at a calmer level it would join it');
+  const two = arrange(names(3), tl, { maxSinging: 2, plan });
+  assert.deepEqual(singingAt(two, two[1].from + 1).sort(), ['a', 'b']);
 });

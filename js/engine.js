@@ -354,7 +354,8 @@ export class MusicEngine {
     this.master.gain.setValueAtTime(0, now);
     this.master.gain.linearRampToValueAtTime(0.9, now + 5);
     this.music.gain.value = level.music.level * musicLevel;
-    this.nature.gain.value = level.music.nature * ambienceLevel;
+    this.natureLevel = level.music.nature * ambienceLevel;
+    this.nature.gain.value = this.natureLevel;
     this.#buildNature(scene, things, mix);
 
     // Bed: pad notes → filter (brightness) → swell (breath) → dry + chorus → music
@@ -400,29 +401,8 @@ export class MusicEngine {
       return o;
     });
 
-    // Voices of things: input → focus filter → focus gain → 3D panner, with reverb and echo sends.
-    this.voices = {};
-    for (const th of things) {
-      const input = c.createGain();
-      const filter = c.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 2400;
-      const gain = c.createGain();
-      gain.gain.value = 0.45;
-      const send = c.createGain();
-      send.gain.value = 0.35;
-      const echoSend = c.createGain();
-      echoSend.gain.value = 0.18;
-      const panner = this.#panner(th.dir);
-      input.connect(filter).connect(gain).connect(panner).connect(this.music);
-      gain.connect(send).connect(this.reverb);
-      gain.connect(echoSend).connect(this.echo);
-      this.voices[th.id] = { input, filter, gain, send, panner, focus: 0 };
-      th.voice = null;
-      th.echo = null;
-      th.glint = -1;
-      th.motion = 0;
-    }
+    this.voices = this.#makeVoices(things);
+    this.retired = [];
 
     // Loops: single held notes on incommensurate periods, each from its own place around you.
     const L = scene.loops;
@@ -465,8 +445,45 @@ export class MusicEngine {
       this.fragments = { input, def: scene.fragments, k: 0, next: this.t0 + tl.arrive + 6 + 10 * this.rand() };
     }
 
-    // Groove, for the calmer levels: each pattern from its own place.
-    this.grooves = level.music.groove > 0 ? (scene.groove || []).map((g) => {
+    this.grooves = this.#makeGrooves(scene, things);
+
+    this.timer = setInterval(() => this.pump(), 40);
+    this.pump();
+  }
+
+  // Voices of things: input → focus filter → focus gain → 3D panner, with reverb and echo sends.
+  #makeVoices(things) {
+    const c = this.ctx;
+    const voices = {};
+    for (const th of things) {
+      const input = c.createGain();
+      const filter = c.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 2400;
+      const gain = c.createGain();
+      gain.gain.value = 0.45;
+      const send = c.createGain();
+      send.gain.value = 0.35;
+      const echoSend = c.createGain();
+      echoSend.gain.value = 0.18;
+      const panner = this.#panner(th.dir);
+      input.connect(filter).connect(gain).connect(panner).connect(this.music);
+      gain.connect(send).connect(this.reverb);
+      gain.connect(echoSend).connect(this.echo);
+      voices[th.id] = { input, filter, gain, send, panner, focus: 0 };
+      th.voice = null;
+      th.echo = null;
+      th.glint = -1;
+      th.motion = 0;
+    }
+    return voices;
+  }
+
+  // Groove, for the calmer levels: each pattern from its own place.
+  #makeGrooves(scene, things) {
+    const c = this.ctx;
+    if (!(this.level.music.groove > 0)) return [];
+    return (scene.groove || []).map((g) => {
       const input = c.createGain();
       input.gain.value = 0;
       const th = g.at && things.find((x) => x.id === g.at);
@@ -476,10 +493,50 @@ export class MusicEngine {
       send.gain.value = 0.3;
       input.connect(send).connect(this.reverb);
       return { def: g, input };
-    }) : [];
+    });
+  }
 
-    this.timer = setInterval(() => this.pump(), 40);
-    this.pump();
+  // ---------- walking between the nodes of one place (js/walks.js) ----------
+
+  // A walk begins: the place's recordings step right back (they are exchanged in the dark), and
+  // the video's own sound goes silent with its picture. The music plays on.
+  leaving(seconds = 1) {
+    if (!this.nature) return;
+    const now = this.ctx.currentTime;
+    this.nature.gain.setTargetAtTime(0.08 * this.natureLevel, now, seconds / 3);
+    this.videoGain.gain.setTargetAtTime(0, now, seconds / 4);
+  }
+
+  // The walk could not be made (the next video did not load): the place's sound comes back.
+  stayed(mix = {}) {
+    if (!this.nature) return;
+    const now = this.ctx.currentTime;
+    this.nature.gain.setTargetAtTime(this.natureLevel, now, 0.5);
+    this.videoGain.gain.setTargetAtTime(mix.video ?? 0, now, 0.5);
+  }
+
+  // Arriving at another node. The clock, the tempo, the bed, the loops and the fragments go on;
+  // the things, their voices, the harmony (from the next phrase) and the place's sounds become
+  // the new node's. `things` are the new node's state objects, `mix` its sounds' levels.
+  moveTo(scene, things, mix = {}) {
+    const now = this.ctx.currentTime;
+    // The things left behind let go: their voices fade, and are taken away a little later.
+    const old = Object.values(this.voices || {});
+    for (const v of old) v.gain.gain.setTargetAtTime(0, now, 0.6);
+    this.retired.push({ at: now + 8, nodes: [...old.map((v) => v.panner), ...this.grooves.map((g) => g.input)] });
+    Object.assign(this, { scene, things });
+    this.swing = scene.swing || 0;
+    this.scale = scene.scale || undefined;
+    this.chordEvery = scene.chordEvery ?? this.level.music.chordEvery;
+    this.ladder = 0;
+    this.voices = this.#makeVoices(things);
+    this.grooves = this.#makeGrooves(scene, things);
+    this.#buildNature(scene, things, mix);
+    // The new place's sounds rise as its picture appears.
+    this.videoGain.gain.cancelScheduledValues(now);
+    this.videoGain.gain.setValueAtTime(0, now);
+    this.videoGain.gain.setTargetAtTime(mix.video ?? 0, now, 0.5);
+    this.nature.gain.setTargetAtTime(this.natureLevel, now, 0.7);
   }
 
   sessionTime() {
@@ -622,6 +679,8 @@ export class MusicEngine {
     for (const node of [this.bedOut, this.auto, ...(this.loops || []).map((l) => l.input), this.fragments?.input]) node?.disconnect();
     for (const v of Object.values(this.voices || {})) v.panner.disconnect();
     for (const g of this.grooves || []) g.input.disconnect();
+    for (const r of this.retired || []) for (const node of r.nodes) node.disconnect();
+    this.retired = [];
   }
 
   // ---------- scheduling ----------
@@ -675,6 +734,9 @@ export class MusicEngine {
     // On the world clock, phrases are numbered from the epoch, so every listener changes chord together.
     const n = this.phraseBase + index;
     this.phraseNumber = n;
+    // Voices of a node that was walked away from are taken away once they have faded.
+    for (const r of this.retired.filter((x) => x.at <= t)) for (const node of r.nodes) node.disconnect();
+    this.retired = this.retired.filter((x) => x.at > t);
     if (phase === 'settle') this.chord = this.#shape(scene.home);
     else if (n % every === 0) this.chord = this.#shape(chordAt(scene.progressions[this.ladder], Math.floor(n / every)));
     const left = this.tl.total - (t - this.t0);
