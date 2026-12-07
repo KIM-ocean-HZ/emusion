@@ -5,7 +5,7 @@ import { SCENES } from './scenes.js';
 import { MusicEngine, instrumentsOf } from './engine.js';
 import { VideoSampler, SoundBands } from './analysis.js';
 import { OnsetDetector } from './detect.js';
-import { timeline, phaseAt, createThing, stepThing, scriptedAttention, wakeNow } from './score.js';
+import { timeline, phaseAt, createThing, stepThing, scriptedAttention, wakeNow, arrange, arrangedAttention, wakeForArrangement } from './score.js';
 import { LEVELS, DEFAULT_LEVEL } from './levels.js';
 import { uvToDirection, directionToUv, angleBetween, attentionFor } from './geometry.js';
 import { saveLog, wireLogControls } from './log.js';
@@ -341,7 +341,12 @@ async function start(mode) {
   const tl = timeline(total, timing);
   const things = scene.things.slice(0, level.interaction.things)
     .map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
-  music.start(scene, things, tl, { level, mix, musicLevel: MUSIC_LEVEL, ambienceLevel: AMBIENCE_LEVEL });
+  // The written arrangement (score.js): what the guide performs, the same every time. A guided
+  // session wakes each thing just before its first entry and plays from a fixed seed.
+  const cues = arrange(things, tl, { maxSinging: level.interaction.maxSinging });
+  if (guided && mode !== 'vr') wakeForArrangement(things, cues, tl);
+  const seed = guided ? [...scene.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) : Date.now();
+  music.start(scene, things, tl, { seed, level, mix, musicLevel: MUSIC_LEVEL, ambienceLevel: AMBIENCE_LEVEL });
   let tutorial = null;
   if (teach) {
     tutorial = new Tutorial({ input: mode === 'vr' ? 'vr' : isPhoneOrTablet() ? 'touch' : 'mouse', guided, play: level.interaction.play });
@@ -362,6 +367,7 @@ async function start(mode) {
     minutes: total / 60,
     tl,
     things,
+    cues,
     sampler: new VideoSampler(video),
     bands: source ? new SoundBands(music.ctx, source) : null,
     detectors: scene.events.map((ev) => ({ ...ev, det: new OnsetDetector(ev) })),
@@ -399,7 +405,7 @@ async function start(mode) {
   $('soundsBtn').hidden = sceneEl.is('vr-mode');
   $('guideBtn').hidden = sceneEl.is('vr-mode');
   $('mixerFloat').appendChild($('mixer'));
-  explorer.begin(things, { guided });
+  explorer.begin(things, { guided, cues, tl });
   if (tutorial) $('coach').hidden = false;
   else if (!sceneEl.is('vr-mode')) showLookHint(guided);
   if (!REMOTE && !isPhoneOrTablet()) setTimeout(prefetchAll, 8000); // after the video has a head start
@@ -452,9 +458,18 @@ function frame(dt) {
     hasPointer: p.has, overScene: p.over, sinceMove: p.sinceMove, steering: p.steering, vr: sceneEl.is('vr-mode'), guiding: explorer.guiding(),
   });
   const aim = s.source === 'pointer' ? directionAt(p.x, p.y, cam) : forward;
-  const attention = s.interactive
-    ? Object.fromEntries(s.things.map((th) => [th.id, attentionFor(angleBetween(aim, th.dir), th.def.r)]))
-    : scriptedAttention(s.things, t, s.tl);
+  let attention;
+  if (!s.interactive) {
+    attention = scriptedAttention(s.things, t, s.tl);
+  } else {
+    attention = Object.fromEntries(s.things.map((th) => [th.id, attentionFor(angleBetween(aim, th.dir), th.def.r)]));
+    if (explorer.guided && !sceneEl.is('vr-mode')) {
+      // With the guide on, the written arrangement says who sings. The listener's pointer can
+      // still add to it; the centre of the view cannot (the guide's own moves would play things).
+      const written = arrangedAttention(s.cues, s.things, t);
+      for (const th of s.things) attention[th.id] = Math.max(written[th.id], s.source === 'pointer' ? attention[th.id] : 0);
+    }
+  }
   if (s.touch) attention[s.touch.th.id] = 1; // a thing being played has all the attention
   showPointing(s, p);
 
@@ -479,6 +494,7 @@ function frame(dt) {
     s.lastAttend = t;
     music.attend(Object.fromEntries(s.things.map((th) => [th.id, th.att])), { touching: Boolean(s.touch) });
   }
+  showGuide(s, cam);
   if (s.tutorial) coach(s, t);
   s.halos?.update(s.things, { dwell: s.level.interaction.dwell, t, beacon: s.tutorial?.beacon ? s.things[0].id : null }, dt);
   if (t - s.lastLook >= 0.2) {
@@ -530,6 +546,11 @@ function finish(early) {
   state.ending = true;
   clearInterval(s.listenTimer);
   explorer.end();
+  const lens = sceneEl.camera;
+  if (lens?.isPerspectiveCamera && lens.zoom !== 1) {
+    lens.zoom = 1;
+    lens.updateProjectionMatrix();
+  }
   music.fadeOut(early ? 3 : 6);
   fade(0, 1, early ? 2500 : 5500);
   saveLog({
@@ -544,6 +565,7 @@ function finish(early) {
     nature: readMix(),
     guided: s.guided,
     guideSeconds: Math.round(s.guideSeconds),
+    arrangement: s.guided ? s.cues.map((c) => [c.id, Math.round(c.from), Math.round(c.to)]) : undefined,
     startedAt: s.startedAt,
     endedAt: new Date().toISOString(),
     endedEarly: early,
@@ -658,6 +680,31 @@ function endTouch(s, t) {
   th.dwell = s.level.interaction.dwell; // it carries on without waiting to be looked at again
 }
 
+// ---------- the guide's picture ----------
+
+// The guide dips the picture to dark while it turns to something far away, and pushes in very
+// slowly while a view is held (explore.js works both out; here they are applied).
+function showGuide(s, cam) {
+  const dark = explorer.guideFade || 0;
+  if (dark > 0.002 || s.dipped) {
+    const mesh = $('fader').getObject3D('mesh');
+    if (mesh) mesh.material.opacity = dark > 0.002 ? dark : 0;
+    s.dipped = dark > 0.002;
+  }
+  const zoom = sceneEl.is('vr-mode') ? 1 : explorer.guideZoom || 1;
+  if (Math.abs(cam.zoom - zoom) > 1e-4 && cam.isPerspectiveCamera) {
+    cam.zoom = zoom;
+    cam.updateProjectionMatrix();
+  }
+}
+
+// Switching the guide on during a session: things that the arrangement needs soon wake in time.
+function joinArrangement(s) {
+  const times = s.things.map((th) => ({ id: th.id, wakeAt: th.wakeAt }));
+  wakeForArrangement(times, s.cues, s.tl);
+  s.things.forEach((th, i) => { if (th.state === 'asleep') th.wakeAt = Math.min(th.wakeAt, times[i].wakeAt); });
+}
+
 // ---------- the first minute ----------
 
 function wantsTutorial() {
@@ -753,6 +800,9 @@ window.AFRAME.registerComponent('video-room-loop', {
   },
 });
 sceneEl.setAttribute('video-room-loop', '');
+// The fader covers everything in the scene, the lights on things included.
+$('fader').addEventListener('loaded', () => { const m = $('fader').getObject3D('mesh'); if (m) m.renderOrder = 50; });
+if ($('fader').hasLoaded) { const m = $('fader').getObject3D('mesh'); if (m) m.renderOrder = 50; }
 
 sceneEl.addEventListener('enter-vr', () => { $('reticle').hidden = true; });
 sceneEl.addEventListener('exit-vr', () => {
@@ -764,7 +814,10 @@ $('soundsBtn').addEventListener('click', () => {
   $('mixerFloat').hidden = !$('mixerFloat').hidden;
   prefetchAll();
 });
-$('guideBtn').addEventListener('click', () => explorer.setGuided(!explorer.guided));
+$('guideBtn').addEventListener('click', () => {
+  explorer.setGuided(!explorer.guided);
+  if (explorer.guided && state.session) joinArrangement(state.session);
+});
 // The stress level suggests how to look around (guided when very stressed) until the listener
 // chooses for themselves.
 let lookChosen = false;

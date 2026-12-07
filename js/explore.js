@@ -1,9 +1,12 @@
 // How the view moves on a screen. (In a headset none of this runs: the head turns the view.)
 //
-//   The guide       drifts slowly round the place on its own, always the same way, and lingers
-//                   on each thing that has woken until it has sung for a while. Any hand on the
-//                   controls takes over at once; when the hands rest, the guide comes back gently.
-//                   It is on from the start for the most stressed level.
+//   The guide       shows the place as a slow film would: a view held still on one thing (with
+//                   only a very slow push-in), then a move to the next. A neighbour is reached
+//                   by a slow pan, 2° a second at most; anything further away by a dip to dark,
+//                   during which the view turns unseen. The views follow the written arrangement
+//                   (score.js), so each voice is in the picture as it enters. Any hand on the
+//                   controls takes over at once; when the hands rest, the guide finds its place
+//                   again. It is on from the start for the most stressed level.
 //
 //   Hand controls   all smoothed, so the picture glides and never jumps:
 //     drag              look around, with a short glide after letting go
@@ -25,17 +28,21 @@ import { HoldGesture } from './touch.js';
 const DEG = Math.PI / 180;
 
 export const GUIDE = {
-  cruise: 3.2, // degrees per second between things
-  approach: 35, // degrees before a thing where the guide starts looking up or down towards it
-  brake: 0.35, // degrees per second per second: how gently it slows down on arriving
-  arrive: 1.5, // degrees: close enough to stay
-  sway: 2, // degrees of slow sway while lingering, so the picture never freezes
-  swayPeriod: 23, // seconds
-  linger: 14, // seconds of singing before moving on
-  maxLinger: 30, // seconds at one thing at most (if it cannot sing yet)
-  again: 90, // seconds before the same thing is visited again
-  pitchMax: 60, // degrees above or below the horizon the guide looks at most
-  smooth: 1.4, // seconds: how gently the guide speeds up and slows down
+  near: 32, // degrees: a thing this close to the view is reached by a slow pan; further, by a dip
+  frameYaw: 34, // degrees to either side of the view's centre, and above or below it, within which a
+  framePitch: 33, // thing is "in the picture" (a wide screen; the page narrows it for a phone held upright)
+  pan: 1.3, // degrees per second, on average, during a pan (its peak is half as much again)
+  panMin: 6, // seconds a pan lasts at least
+  dipOut: 1.3, // seconds to fade to dark,
+  dipDark: 0.9, // to turn unseen,
+  dipIn: 1.3, // and to fade back
+  dipLead: 2.7, // seconds before a voice enters that the dip towards it begins
+  dark: 0.96, // how dark the dip gets
+  pitchMax: 34, // degrees above or below the horizon the guide looks at most
+  establish: 18, // degrees to the side of the first thing that a session opens on
+  rest: 3, // seconds a view is held at least before the next move may begin
+  zoom: 0.045, // how far the picture is pushed in while a view is held
+  zoomTime: 28, // seconds the push-in takes
   resume: 9, // seconds of resting hands before the guide comes back
 };
 
@@ -81,129 +88,206 @@ const ease = (dt, tau) => 1 - Math.exp(-dt / tau);
 const BEHIND = 15; // degrees: a thing this little behind the view is not a whole turn away
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
-// The guide. step() returns how far to turn this frame. `things` are the session's things (with
-// dir, state, wakeAt and id); `active` is false while the hands have the view.
+// The guide. It is given the things, the arrangement's cues and the session's timeline, and works
+// out its moves once: where the view rests and how it gets from one rest to the next. step()
+// returns how far to turn this frame (radians), how dark the picture should be (fade, 0–1) and
+// the push-in (zoom, 1 = none). `active` is false while the hands have the view.
 export class Guide {
-  constructor(things, options = {}) {
+  constructor(things, { cues = [], tl = { arrive: 30, settleAt: Infinity, total: Infinity } } = {}, options = {}) {
     this.o = { ...GUIDE, ...options };
     this.things = things;
-    this.sign = 0; // +1 turns left, -1 right; chosen by opening() or on the first step
-    this.stop = null; // the thing being lingered on
-    this.since = 0;
-    this.singing = 0;
-    this.left = new Map(); // thing id → session time the guide last left it
-    this.v = { yaw: 0, pitch: 0 };
-    this.mode = 'travel';
+    this.cues = cues;
+    this.tl = tl;
+    this.moves = [];
+    this.catching = null; // a move back to the planned view after the hands had it
+    this.engaged = false;
+    this.fade = 0;
+    this.zoom = 1;
+    this.#plan();
   }
 
-  // Where a guided session should begin: far enough before the first thing to wake that the
-  // slow drift reaches it just as it wakes, so the opening is a tour of the place. Of the two
-  // ways round, the one starting nearer the front of the video. Returns the yaw.
+  // Where a guided session begins (and ends): a little to the side of the first thing.
   opening() {
-    const first = this.#byWaking()[0];
-    if (!first) { this.sign = -1; return 0; }
-    const fy = yawPitchOf(first.dir).yaw;
-    const d = Math.min(300, 0.75 * this.o.cruise * Math.max(0, first.wakeAt ?? 0)) * DEG;
-    const fromRight = wrap(fy - d); // turning left (+1) from here reaches it
-    const fromLeft = wrap(fy + d); // turning right (-1)
-    if (Math.abs(fromRight) <= Math.abs(fromLeft)) { this.sign = 1; return fromRight; }
-    this.sign = -1;
-    return fromLeft;
+    return { ...this.home };
   }
 
-  #byWaking() {
-    return [...this.things].sort((a, b) => (a.wakeAt ?? 0) - (b.wakeAt ?? 0));
+  // The view that shows a thing: at it, but never far above or below the horizon, so that the
+  // place stays in the picture (a thing high in the sky is then near the top of the view).
+  #viewOf(id) {
+    const th = this.things.find((x) => x.id === id);
+    const { yaw, pitch } = yawPitchOf(th.dir);
+    const max = this.o.pitchMax * DEG;
+    return { yaw, pitch: clamp(pitch, -max, max) };
   }
 
-  // Turn (radians) from the view to a thing going `sign` way round. A thing only a little behind
-  // (above or below the view, say) counts as here, rather than a whole turn away.
-  #ahead(view, th, sign = this.sign) {
-    let d = wrap(yawPitchOf(th.dir).yaw - view.yaw) * sign;
-    if (d < -BEHIND * DEG) d += 2 * Math.PI;
-    return d;
-  }
-
-  #candidates(t, phase) {
-    if (phase !== 'awaken') return [];
-    return this.things.filter((th) => (th.state === 'stirring' || th.state === 'singing')
-      && t - (this.left.get(th.id) ?? -Infinity) >= this.o.again);
-  }
-
-  // Where to go next: the nearest woken thing ahead that has not just been visited; failing that,
-  // the next thing to wake, timed to arrive as it wakes.
-  #next(view, t, phase) {
-    if (phase === 'settle' || phase === 'end') return null;
-    let best = null;
-    for (const th of this.#candidates(t, phase)) {
-      const d = this.#ahead(view, th);
-      if (!best || d < best.d) best = { th, d };
-    }
-    if (best) return best;
-    const sleeper = this.#byWaking().find((th) => th.state === 'asleep' && (th.wakeAt ?? 0) > t);
-    return sleeper ? { th: sleeper, d: this.#ahead(view, sleeper), at: sleeper.wakeAt } : null;
-  }
-
-  // On leaving a thing (when the view is almost still), turn back if the next woken thing is much
-  // nearer that way.
-  #chooseWay(view, t, phase) {
-    const near = (sign) => Math.min(Infinity, ...this.#candidates(t, phase).map((th) => this.#ahead(view, th, sign)));
-    if (near(-this.sign) < 0.5 * near(this.sign)) this.sign = -this.sign;
-  }
-
-  step(dt, t, view, { active = true, phase = 'awaken' } = {}) {
+  // The thing the view should be on, and from when. A voice singing for the first time always
+  // gets the view. A voice that returns gets it only if the thing in view has fallen silent, and
+  // when the thing in view stops while another sings on, the view goes to the one still singing.
+  #subjects() {
     const o = this.o;
-    if (!this.sign) {
-      const first = this.#byWaking()[0];
-      this.sign = first && wrap(yawPitchOf(first.dir).yaw - view.yaw) > 0 ? 1 : -1;
-    }
-    const maxPitch = o.pitchMax * DEG;
-    let want = { yaw: 0, pitch: 0 };
-    if (!active) {
-      this.mode = 'travel';
-      this.stop = null;
-    } else if (this.mode === 'linger') {
-      const th = this.stop;
-      if (th.state !== 'asleep') this.since += dt;
-      if (th.state === 'singing') this.singing += dt;
-      const done = this.singing >= o.linger || this.since >= o.maxLinger || th.state === 'remembered' || phase === 'settle' || phase === 'end';
-      if (done) {
-        this.left.set(th.id, t);
-        this.stop = null;
-        this.mode = 'travel';
-        this.#chooseWay(view, t, phase);
-      } else {
-        const target = yawPitchOf(th.dir);
-        const sway = o.sway * DEG * Math.sin((2 * Math.PI * this.since) / o.swayPeriod);
-        want.yaw = clamp(0.5 * wrap(target.yaw + sway - view.yaw), -o.cruise * DEG, o.cruise * DEG);
-        want.pitch = clamp(0.4 * (clamp(target.pitch, -maxPitch, maxPitch) - view.pitch), -5 * DEG, 5 * DEG);
+    const cues = this.cues;
+    const singingAt = (t) => cues.filter((c) => c.from <= t && t < c.to);
+    const times = [...new Set(cues.flatMap((c) => [c.from, c.to]))].sort((a, b) => a - b);
+    const heard = new Set();
+    const out = [];
+    let subject = null;
+    for (const at of times) {
+      const entering = cues.filter((c) => c.from === at);
+      const fresh = entering.find((c) => !heard.has(c.id));
+      for (const c of entering) heard.add(c.id);
+      const stillOn = subject != null && singingAt(at + 0.01).some((c) => c.id === subject);
+      let next = null;
+      if (fresh) next = { at, id: fresh.id };
+      else if (entering.length && !stillOn) next = { at, id: entering[0].id };
+      else if (!entering.length && !stillOn) {
+        // The thing in view has just stopped: turn to whoever was singing with it and sings on
+        // (the latest to have begun), starting as it stops.
+        const others = singingAt(at + 2).filter((c) => c.from < at).sort((x, y) => y.from - x.from);
+        if (others.length) next = { at: at + o.dipLead, id: others[0].id };
+      }
+      if (next && next.id !== subject) {
+        out.push(next);
+        subject = next.id;
       }
     }
-    if (active && this.mode === 'travel') {
-      const next = this.#next(view, t, phase);
-      let speed = o.cruise * DEG * (phase === 'awaken' ? 1 : 0.7);
-      let pitchTarget = 0;
-      if (next) {
-        // Slow down on the way in; for a thing still asleep, pace the drift to arrive as it wakes.
-        if (next.at != null) speed = clamp(next.d / Math.max(1, next.at - t), 0.5 * DEG, speed);
-        // Slowing down evenly, as a camera operator would, to arrive without a bump.
-        speed = Math.max(0.25 * DEG, Math.min(speed, Math.sqrt(2 * o.brake * DEG * Math.max(0, next.d))));
-        const p = clamp(yawPitchOf(next.th.dir).pitch, -maxPitch, maxPitch);
-        pitchTarget = p * (1 - smoothstep(0, 1.5 * o.approach * DEG, Math.max(0, next.d)));
-        if (next.d <= o.arrive * DEG) {
-          this.mode = 'linger';
-          this.stop = next.th;
-          this.since = 0;
-          this.singing = 0;
-        }
-      }
-      want = { yaw: this.sign * speed, pitch: clamp(0.4 * (pitchTarget - view.pitch), -5 * DEG, 5 * DEG) };
-    }
-    // Gentle to start and to stop; quick to get out of the way when the hands take over.
-    const k = ease(dt, active ? o.smooth : 0.2);
-    this.v.yaw += (want.yaw - this.v.yaw) * k;
-    this.v.pitch += (want.pitch - this.v.pitch) * k;
-    return { yaw: this.v.yaw * dt, pitch: this.v.pitch * dt };
+    return out;
   }
+
+  #plan() {
+    const o = this.o;
+    const subjects = this.#subjects();
+    // Is a thing in the picture when the view is `view`?
+    const max = o.pitchMax * DEG;
+    const where = (id) => yawPitchOf(this.things.find((x) => x.id === id).dir);
+    const shows = (view, id) => {
+      const th = where(id);
+      return Math.abs(wrap(th.yaw - view.yaw)) <= o.frameYaw * DEG && Math.abs(th.pitch - view.pitch) <= o.framePitch * DEG;
+    };
+    // Two things sung one after the other that fit in one picture are shown in one view between
+    // them, so the picture does not shuttle back and forth.
+    const views = subjects.map((s) => this.#viewOf(s.id));
+    for (let i = 0; i + 1 < subjects.length; i++) {
+      const [a, b] = [where(subjects[i].id), where(subjects[i + 1].id)];
+      if (subjects[i].id === subjects[i + 1].id) continue;
+      const between = { yaw: wrap(a.yaw + wrap(b.yaw - a.yaw) / 2), pitch: clamp((a.pitch + b.pitch) / 2, -max, max) };
+      if (!shows(between, subjects[i].id) || !shows(between, subjects[i + 1].id)) continue;
+      // Every visit to either of the two uses the shared view.
+      subjects.forEach((s, k) => { if (s.id === subjects[i].id || s.id === subjects[i + 1].id) views[k] = between; });
+    }
+    // The session opens (and closes) a little to the side of the first view, on whichever side is
+    // nearer the front of the video, and not quite as high or low, so that the first and last
+    // moves are slow pans.
+    const first = views[0] || { yaw: 0, pitch: 0 };
+    const side = Math.abs(wrap(first.yaw - o.establish * DEG)) <= Math.abs(wrap(first.yaw + o.establish * DEG)) ? -1 : 1;
+    this.home = { yaw: wrap(first.yaw + side * o.establish * DEG), pitch: 0.6 * first.pitch };
+    let pose = this.home;
+    let free = 0; // the earliest the next move may begin
+    const add = (to, at) => {
+      const d = separation(pose, to) / DEG;
+      if (d < 0.5) return;
+      let move = null;
+      if (d <= o.near) {
+        // A slow pan that arrives as the voice enters, if there is time for one.
+        const wanted = clamp(d / o.pan, o.panMin, 40);
+        const t0 = Math.max(free, at - wanted);
+        if (at - t0 >= Math.max(o.panMin, d / (1.05 * o.pan))) move = { kind: 'pan', t0, t1: at, from: pose, to };
+      }
+      if (!move) {
+        const t0 = Math.max(free, at - o.dipLead);
+        move = { kind: 'dip', t0, t1: t0 + o.dipOut + o.dipDark + o.dipIn, from: pose, to };
+      }
+      move.held = Math.max(0, move.t0 - (this.moves.length ? this.moves[this.moves.length - 1].t1 : 0));
+      this.moves.push(move);
+      pose = to;
+      free = move.t1 + o.rest;
+    };
+    // A voice that enters within the picture needs no move: its light shows where it is.
+    subjects.forEach((s, i) => { if (i === 0 || !shows(pose, s.id)) add(views[i], s.at); });
+    // The piece comes home: back to the opening view as the settle part begins.
+    if (Number.isFinite(this.tl.settleAt)) add(this.home, Math.max(free, this.tl.settleAt) + o.dipLead);
+  }
+
+  // The push-in after `held` seconds on a view.
+  #pushIn(held) {
+    return 1 + this.o.zoom * smoothstep(0, this.o.zoomTime, held);
+  }
+
+  // One move at time t: the view, the darkness and the push-in.
+  #during(move, t, zoomBefore) {
+    const o = this.o;
+    const lerp = (k) => ({
+      yaw: move.from.yaw + wrap(move.to.yaw - move.from.yaw) * k,
+      pitch: move.from.pitch + (move.to.pitch - move.from.pitch) * k,
+    });
+    if (move.kind === 'pan') {
+      const k = smoothstep(move.t0, move.t1, t);
+      return { ...lerp(k), fade: 0, zoom: 1 + (zoomBefore - 1) * (1 - smoothstep(0, 0.5, k)) };
+    }
+    const x = t - move.t0;
+    if (x < o.dipOut) return { ...move.from, fade: o.dark * smoothstep(0, o.dipOut, x), zoom: zoomBefore };
+    if (x < o.dipOut + o.dipDark) return { ...lerp(smoothstep(0, o.dipDark, x - o.dipOut)), fade: o.dark, zoom: 1 };
+    return { ...move.to, fade: o.dark * (1 - smoothstep(0, o.dipIn, x - o.dipOut - o.dipDark)), zoom: 1 };
+  }
+
+  // The planned view at time t.
+  poseAt(t) {
+    let pose = { ...this.home, fade: 0, zoom: this.#pushIn(t) };
+    let end = 0;
+    for (const move of this.moves) {
+      if (t < move.t0) break;
+      const zoomBefore = this.#pushIn(move.held);
+      if (t < move.t1) return this.#during(move, t, zoomBefore);
+      end = move.t1;
+      // A dip ends pushed out; a pan has eased the push-in away.
+      pose = { ...move.to, fade: 0, zoom: this.#pushIn(t - end) };
+    }
+    return pose;
+  }
+
+  // After the hands had the view: a move from wherever they left it to the planned view.
+  #catchUp(view, t) {
+    const o = this.o;
+    const dip = o.dipOut + o.dipDark + o.dipIn;
+    const far = separation(view, this.poseAt(t + dip)) / DEG > o.near;
+    const length = far ? dip : Math.max(o.panMin, separation(view, this.poseAt(t + o.panMin)) / DEG / o.pan);
+    this.catching = { kind: far ? 'dip' : 'pan', t0: t, t1: t + length, from: { yaw: view.yaw, pitch: view.pitch } };
+  }
+
+  step(dt, t, view, { active = true } = {}) {
+    if (!active) {
+      // The hands have the view: add nothing, and let any darkness and push-in go quickly.
+      this.engaged = false;
+      this.catching = null;
+      this.fade *= Math.exp(-dt / 0.1);
+      this.zoom = 1 + (this.zoom - 1) * Math.exp(-dt / 0.4);
+      return { yaw: 0, pitch: 0, fade: this.fade, zoom: this.zoom };
+    }
+    if (!this.engaged) {
+      this.engaged = true;
+      if (separation(view, this.poseAt(t)) > 1.5 * DEG) this.#catchUp(view, t);
+    }
+    let want = this.poseAt(t);
+    if (this.catching) {
+      const c = this.catching;
+      if (t >= c.t1) {
+        this.catching = null;
+      } else {
+        // Towards where the plan will be when the catching-up ends, so the two meet.
+        const target = this.poseAt(c.t1);
+        want = this.#during({ ...c, to: { yaw: target.yaw, pitch: target.pitch } }, t, this.zoom);
+        if (c.kind === 'pan') want.fade = Math.max(want.fade, target.fade * smoothstep(c.t0, c.t1, t));
+      }
+    }
+    this.fade = want.fade;
+    this.zoom = want.zoom;
+    return { yaw: wrap(want.yaw - view.yaw), pitch: want.pitch - view.pitch, fade: want.fade, zoom: want.zoom };
+  }
+}
+
+// The angle between two views (radians).
+function separation(a, b) {
+  const dy = wrap(b.yaw - a.yaw) * Math.cos((a.pitch + b.pitch) / 2);
+  return Math.hypot(dy, b.pitch - a.pitch);
 }
 
 // The hand controls and the guide, applied to A-Frame's look-controls (whose own mouse dragging is
@@ -237,18 +321,25 @@ export class Explorer {
     return this.cameraEl.components['look-controls'];
   }
 
-  begin(things, { guided }) {
-    this.guide = new Guide(things);
+  // `cues` and `tl`: the written arrangement and the session's timeline, which the guide shows.
+  begin(things, { guided, cues, tl }) {
+    // What counts as "in the picture" depends on the screen's shape: a phone held upright shows
+    // much less to either side than a laptop.
+    const half = Math.atan(Math.tan(40 * DEG) * (window.innerWidth / Math.max(1, window.innerHeight))) / DEG;
+    this.guide = new Guide(things, { cues, tl }, { frameYaw: clamp(0.62 * half, 12, GUIDE.frameYaw) });
+    this.guideFade = 0;
+    this.guideZoom = 1;
     this.on = true;
     this.lastHands = -Infinity;
     this.setGuided(guided);
     this.cameraEl.setAttribute('look-controls', 'mouseEnabled', false);
-    // A guided session opens on a slow tour that reaches the first thing as it wakes (the picture
-    // fades in from black, so the starting direction is never seen to jump).
+    // A guided session opens a little to the side of the first thing (the picture fades in from
+    // black, so the starting direction is never seen to jump).
     const look = this.look;
     if (guided && look?.yawObject && !this.#inVR()) {
-      look.yawObject.rotation.y = this.guide.opening();
-      look.pitchObject.rotation.x = 0;
+      const open = this.guide.opening();
+      look.yawObject.rotation.y = open.yaw;
+      look.pitchObject.rotation.x = open.pitch;
     }
   }
 
@@ -425,7 +516,8 @@ export class Explorer {
       this.inertia = { yaw: 0, pitch: 0 };
       this.keyV = { yaw: 0, pitch: 0 };
       this.edgeV = 0;
-      if (this.guide) this.guide.v = { yaw: 0, pitch: 0 };
+      this.guideFade = 0;
+      this.guideZoom = 1;
       return;
     }
 
@@ -470,11 +562,17 @@ export class Explorer {
     dyaw += this.keyV.yaw * dt;
     dpitch += this.keyV.pitch * dt;
 
-    // The guide, when the hands rest.
+    // The guide, when the hands rest. It also says how dark the picture should be (during a dip)
+    // and how far it is pushed in; the page applies those.
     if (this.guide && this.guided) {
       const g = this.guide.step(dt, t, yawPitchOf(forward), { active: this.guiding(), phase });
       dyaw += g.yaw;
       dpitch += g.pitch;
+      this.guideFade = g.fade;
+      this.guideZoom = g.zoom;
+    } else {
+      this.guideFade = 0;
+      this.guideZoom = 1;
     }
 
     look.yawObject.rotation.y += dyaw;

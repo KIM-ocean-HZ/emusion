@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Guide, GUIDE, edgeSpeed, wrap, yawPitchOf } from '../js/explore.js';
 import { uvToDirection, angleBetween, attentionFor } from '../js/geometry.js';
-import { timeline, phaseAt, createThing, stepThing } from '../js/score.js';
+import { timeline, phaseAt, createThing, stepThing, arrange, arrangedAttention, wakeForArrangement } from '../js/score.js';
 import { LEVELS } from '../js/levels.js';
 import { SCENES } from '../js/scenes.js';
 
@@ -26,69 +26,139 @@ test('edge glide is still in the middle and slow at the edges', () => {
   assert.ok(edgeSpeed(0.81) < edgeSpeed(1) / 3, 'eases in');
 });
 
-// A whole guided session: the guide, the things' states and the attention they get from the view.
-function simulate(scene, levelId, seconds = 360, { handsFrom = Infinity, handsTo = -Infinity } = {}) {
+// A whole guided session: the written arrangement gives the attention, the guide shows it.
+function simulate(scene, levelId, seconds = 240, { handsFrom = Infinity, handsTo = -Infinity } = {}) {
   const level = LEVELS[levelId];
   const tl = timeline(seconds, { arrive: level.interaction.arrive, settle: 35, gap: level.interaction.gap });
   const things = scene.things.slice(0, level.interaction.things)
     .map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
-  const guide = new Guide(things);
-  const view = { yaw: guide.opening(), pitch: 0 };
+  const cues = arrange(things, tl, { maxSinging: level.interaction.maxSinging });
+  wakeForArrangement(things, cues, tl);
+  const guide = new Guide(things, { cues, tl });
+  const view = guide.opening();
+  const home = { ...view };
   const dt = 1 / 30;
-  let lastV = 0;
-  const out = { maxTurn: 0, maxTilt: 0, maxAccel: 0, sang: new Set(), still: 0, travelled: 0, things };
+  const out = { still: 0, dark: 0, dips: 0, maxSeen: 0, maxZoom: 1, minZoom: 1, sang: new Set(), onEntry: [], sung: 0, unseen: 0, things, cues, tl, home, view };
+  let wasDark = false;
   for (let t = 0; t < seconds; t += dt) {
     const phase = phaseAt(t, tl);
     const active = !(t >= handsFrom && t < handsTo);
-    const d = guide.step(dt, t, view, { active, phase });
-    view.yaw += d.yaw;
-    view.pitch += d.pitch;
-    const v = Math.hypot(d.yaw, d.pitch) / dt / DEG;
-    out.maxTurn = Math.max(out.maxTurn, Math.abs(d.yaw) / dt / DEG);
-    out.maxTilt = Math.max(out.maxTilt, Math.abs(d.pitch) / dt / DEG);
-    out.maxAccel = Math.max(out.maxAccel, Math.abs(v - lastV) / dt);
-    lastV = v;
-    out.travelled += Math.abs(d.yaw) / DEG;
-    if (active && guide.mode === 'linger' && phase === 'awaken') out.still += dt;
-    let singing = things.filter((th) => th.state === 'singing').length;
-    const fwd = forwardOf(view);
+    const g = guide.step(dt, t, view, { active, phase });
+    view.yaw += g.yaw;
+    view.pitch += g.pitch;
+    const speed = Math.hypot(g.yaw, g.pitch) / dt / DEG;
+    const seen = g.fade < 0.5;
+    if (seen) out.maxSeen = Math.max(out.maxSeen, speed);
+    if (seen && speed < 0.15) out.still += dt;
+    if (!seen) out.dark += dt;
+    if (g.fade >= 0.9 && !wasDark) out.dips++;
+    wasDark = g.fade >= 0.9;
+    out.maxZoom = Math.max(out.maxZoom, g.zoom);
+    out.minZoom = Math.min(out.minZoom, g.zoom);
+    // A second after a thing first sings: is it in the picture?
     for (const th of things) {
-      const a = attentionFor(angleBetween(fwd, th.dir), th.def.r);
-      const action = stepThing(th, { dt, t, attention: a, phase, canSing: singing < level.interaction.maxSinging, dwell: level.interaction.dwell, notice: level.interaction.notice });
+      const at = Math.min(...cues.filter((c) => c.id === th.id).map((c) => c.from));
+      if (t < at + 1 || t - dt >= at + 1) continue;
+      const d = yawPitchOf(th.dir);
+      out.onEntry.push({ id: th.id, at, yaw: Math.abs(wrap(d.yaw - view.yaw)) / DEG, pitch: Math.abs(d.pitch - view.pitch) / DEG, fade: g.fade });
+    }
+    // While something has been singing for a few seconds and the view is at rest: is a singing
+    // thing in the picture? (The guide must not park on a silent thing while the music is elsewhere.)
+    // A voice just entering, or about to, counts as singing: the view arrives a little before it.
+    if (cues.some((c) => c.from + 4 <= t && t < c.to)) {
+      out.sung += dt;
+      const voices = cues.filter((c) => c.from - 3 <= t && t < c.to).map((c) => yawPitchOf(things.find((th) => th.id === c.id).dir));
+      const shown = voices.some((d) => Math.abs(wrap(d.yaw - view.yaw)) / DEG <= 36 && Math.abs(d.pitch - view.pitch) / DEG <= 36);
+      if (seen && speed < 0.15 && !shown) out.unseen += dt;
+    }
+    const att = arrangedAttention(cues, things, t);
+    let singing = things.filter((th) => th.state === 'singing').length;
+    for (const th of things) {
+      const action = stepThing(th, { dt, t, attention: att[th.id], phase, canSing: singing < level.interaction.maxSinging, dwell: level.interaction.dwell, notice: level.interaction.notice });
       if (action === 'sing') { singing++; out.sang.add(th.id); }
       if (action === 'rest') singing--;
     }
+    if (Math.abs(t - (handsTo + 1)) < dt / 2) out.afterHands = { ...view };
   }
+  out.seconds = seconds;
   return out;
 }
 
-test('left alone, the guide brings every woken thing to sing, slowly and smoothly', () => {
+test('the guide rests: the picture is still for most of a session, and never turns fast while it can be seen', () => {
   for (const scene of SCENES) {
-    for (const levelId of ['high', 'medium']) {
+    for (const levelId of ['high', 'medium', 'low']) {
       const r = simulate(scene, levelId);
-      assert.equal(r.sang.size, r.things.length, `${scene.id}/${levelId}: every thing sings (${[...r.sang]})`);
-      assert.ok(r.maxTurn <= GUIDE.cruise + 0.3, `${scene.id}/${levelId}: turns no faster than ${GUIDE.cruise}°/s (${r.maxTurn.toFixed(2)})`);
-      assert.ok(r.maxTilt <= 5.3, `${scene.id}/${levelId}: tilts slowly (${r.maxTilt.toFixed(2)}°/s)`);
-      assert.ok(r.maxAccel <= 6, `${scene.id}/${levelId}: gentle starts and stops (${r.maxAccel.toFixed(2)}°/s²)`);
-      assert.ok(r.still > 20, `${scene.id}/${levelId}: it lingers (${r.still.toFixed(0)} s)`);
-      assert.ok(r.travelled > 300, `${scene.id}/${levelId}: it shows the whole place (${r.travelled.toFixed(0)}°)`);
+      const where = `${scene.id}/${levelId}`;
+      assert.ok(r.still / r.seconds >= 0.65, `${where}: still for ${(100 * r.still / r.seconds).toFixed(0)}% of the session`);
+      assert.ok(r.maxSeen <= 2.1, `${where}: turns at most ${r.maxSeen.toFixed(2)}°/s in view`);
+      assert.ok(r.dark / r.seconds <= 0.12, `${where}: dark for ${(100 * r.dark / r.seconds).toFixed(0)}% of the session`);
+      assert.ok(r.minZoom >= 1 && r.maxZoom <= 1.06, `${where}: the push-in stays slight (${r.minZoom.toFixed(3)}–${r.maxZoom.toFixed(3)})`);
     }
   }
 });
 
-test('the guide gets out of the way at once when the hands take over', () => {
-  const scene = SCENES[0];
-  const level = LEVELS.high;
-  const tl = timeline(300, { arrive: level.interaction.arrive, settle: 35, gap: level.interaction.gap });
-  const things = scene.things.slice(0, 2).map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
-  const guide = new Guide(things);
-  const view = { yaw: 0, pitch: 0 };
-  const dt = 1 / 60;
-  for (let t = 0; t < 20; t += dt) {
-    const d = guide.step(dt, t, view, { phase: 'settle' });
-    view.yaw += d.yaw;
+test('the guide shows the arrangement: each thing is in the picture when it first sings, and the picture stays with the music', () => {
+  for (const scene of SCENES) {
+    for (const levelId of ['high', 'medium', 'low']) {
+      const r = simulate(scene, levelId);
+      const where = `${scene.id}/${levelId}`;
+      assert.equal(r.sang.size, r.things.length, `${where}: every thing sings (${[...r.sang]})`);
+      assert.equal(r.onEntry.length, r.things.length, `${where}: ${r.onEntry.length} first entries`);
+      for (const e of r.onEntry) {
+        // On a wide screen the picture reaches 56° to either side and 40° up and down.
+        assert.ok(e.yaw <= 36 && e.pitch <= 36, `${where}: ${e.id}, first singing at ${e.at.toFixed(0)} s, is ${e.yaw.toFixed(0)}° to the side and ${e.pitch.toFixed(0)}° above or below the middle of the view`);
+        assert.ok(e.fade < 0.5, `${where}: the picture is back by the time ${e.id} is heard`);
+      }
+      assert.ok(r.unseen / r.sung <= 0.03, `${where}: for ${(100 * r.unseen / r.sung).toFixed(0)}% of the singing, the view rests where nothing sings`);
+      assert.ok(r.dips <= 6, `${where}: ${r.dips} dips to dark in four minutes`);
+    }
   }
-  assert.ok(Math.abs(guide.v.yaw) > 1.5 * DEG, 'moving');
-  for (let t = 20; t < 21; t += dt) guide.step(dt, t, view, { active: false, phase: 'settle' });
-  assert.ok(Math.abs(guide.v.yaw) < 0.05 * DEG, 'stopped within a second');
+});
+
+test('a guided session opens beside its first view, with the first thing in the picture, and ends where it began', () => {
+  for (const scene of SCENES) {
+    const r = simulate(scene, 'medium');
+    const first = yawPitchOf(r.things[0].dir);
+    const side = Math.abs(wrap(r.home.yaw - first.yaw)) / DEG;
+    // On a wide screen the picture reaches 56° to either side.
+    assert.ok(side <= 50, `${scene.id}: at the opening the first thing is ${side.toFixed(0)}° to the side`);
+    assert.ok(Math.abs(wrap(r.view.yaw - r.home.yaw)) / DEG < 1 && Math.abs(r.view.pitch - r.home.pitch) / DEG < 1, `${scene.id}: the last view is the first`);
+  }
+});
+
+test('the opening is a slow pan, not a dip, wherever the first thing is', () => {
+  for (const scene of SCENES) {
+    for (const levelId of ['high', 'medium', 'low']) {
+      const level = LEVELS[levelId];
+      const tl = timeline(240, { arrive: level.interaction.arrive, settle: 35, gap: level.interaction.gap });
+      const things = scene.things.slice(0, level.interaction.things).map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
+      const guide = new Guide(things, { cues: arrange(things, tl, { maxSinging: level.interaction.maxSinging }), tl });
+      assert.equal(guide.moves[0].kind, 'pan', `${scene.id}/${levelId}`);
+      assert.ok(guide.moves[0].t1 - guide.moves[0].t0 >= 10, `${scene.id}/${levelId}: it takes ${(guide.moves[0].t1 - guide.moves[0].t0).toFixed(0)} s`);
+    }
+  }
+});
+
+test('the guide gets out of the way at once when the hands take over, and finds its place again afterwards', () => {
+  const scene = SCENES[0];
+  // The hands hold the view from 60 s to 80 s (the page then waits for them to rest before
+  // calling the guide active again).
+  const r = simulate(scene, 'medium', 240, { handsFrom: 60, handsTo: 80 });
+  const free = simulate(scene, 'medium', 240);
+  assert.ok(Math.abs(wrap(r.view.yaw - free.view.yaw)) / DEG < 1, 'it ends on the same view as an undisturbed session');
+  // While the hands have it, the guide adds nothing.
+  const level = LEVELS.medium;
+  const tl = timeline(240, { arrive: level.interaction.arrive, settle: 35, gap: level.interaction.gap });
+  const things = scene.things.slice(0, 4).map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
+  const guide = new Guide(things, { cues: arrange(things, tl, { maxSinging: 2 }), tl });
+  const view = guide.opening();
+  const dt = 1 / 60;
+  let t = 0;
+  for (; t < 20; t += dt) { const g = guide.step(dt, t, view, {}); view.yaw += g.yaw; view.pitch += g.pitch; }
+  const g = guide.step(dt, t, view, { active: false });
+  assert.equal(g.yaw, 0);
+  assert.equal(g.pitch, 0);
+  let fade = g.fade;
+  for (let k = 0; k < 30; k++) fade = guide.step(dt, t + k * dt, view, { active: false }).fade;
+  assert.ok(fade < 0.05, 'and any darkness lifts within half a second');
 });

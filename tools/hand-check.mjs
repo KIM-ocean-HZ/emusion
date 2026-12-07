@@ -60,6 +60,7 @@ const firstAfter = (actions, kind, t) => actions.find((a) => a[2] === kind && a[
 
 await page.goto(url);
 await page.locator('.card').nth(0).click();
+await page.evaluate(() => { document.getElementById('more').open = true; });
 await page.locator('input[name="level"][value="low"]').check({ force: true });
 await page.locator('input[name="look"][value="free"]').check({ force: true });
 await page.waitForFunction(() => {
