@@ -1,5 +1,5 @@
-// Touching a thing (the owner's experiment, js/feel.js): what the engine plays and what it turns
-// down meanwhile. Run against the stand-in for the Web Audio API.
+// Touching a thing (the owner's experiment, js/feel.js): what the engine plays, how loud, and
+// that it turns nothing else down meanwhile. Run against the stand-in for the Web Audio API.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeContext } from './fake-audio.mjs';
@@ -61,17 +61,54 @@ test('the stroke follows the hand: louder and brighter as it quickens, and from 
   assert.equal(music.touch.gain.gain.value, 0, 'and it stops when the hand rests');
 });
 
-test('while a thing is touched the music steps right back and the place a little; both return afterwards', () => {
-  const { music } = session();
-  assert.equal(music.hush.gain.value, 1);
-  assert.equal(music.placeHush.gain.value, 1);
+test('while a thing is touched nothing else is turned down: every level stays where it was', () => {
+  const { music, ctx } = session();
+  const levels = () => ctx.gains.slice(0, made).map((g) => g.gain.value);
+  const made = ctx.gains.length;
+  const before = levels();
   music.touchStart(recording, { mode: 'stroke' });
-  assert.equal(music.hush.gain.value, TOUCH.music);
-  assert.equal(music.placeHush.gain.value, TOUCH.place);
-  assert.ok(TOUCH.music <= 0.35, 'background music weakens the effect: most of it goes');
+  music.touchMove({ speed: 30, pan: 0 });
+  assert.deepEqual(levels(), before, 'the music, the place and all their parts are as loud as before');
   music.touchEnd();
-  assert.equal(music.hush.gain.value, 1);
-  assert.equal(music.placeHush.gain.value, 1);
+  assert.deepEqual(levels(), before);
+});
+
+test('the touch itself is made loud enough to be heard over the music, and held under a ceiling', () => {
+  const { music } = session();
+  assert.equal(music.touchBus.gain.value, TOUCH.level);
+  assert.ok(TOUCH.level >= 4 && TOUCH.level <= 6, `about 14 dB above what it was when the music stepped back for it (${TOUCH.level})`);
+  const ceiling = music.touchLimit;
+  assert.ok(ceiling.ratio.value >= 8 && ceiling.threshold.value <= -8, 'whatever stands above the ceiling is pressed flat');
+  assert.ok(ceiling.attack.value <= 0.01, 'at once: nothing may suddenly be loud');
+});
+
+test('the ceiling adds no loudness of its own: what a browser\'s compressor makes up is taken off again', () => {
+  // A compressor node makes everything louder by a fixed amount: 0.6 of what it would take off a
+  // full-scale sound (Web Audio, "DynamicsCompressorNode"). With no knee that is exact.
+  const { music } = session();
+  const { threshold, ratio, knee } = music.touchLimit;
+  assert.equal(knee.value, 0);
+  const madeUp = 0.6 * -threshold.value * (1 - 1 / ratio.value); // dB
+  assert.ok(madeUp > 5 && madeUp < 8, `${madeUp.toFixed(1)} dB`);
+  assert.ok(Math.abs(20 * Math.log10(music.touchTrim.gain.value) + madeUp) < 0.01, `taken off: ${(20 * Math.log10(music.touchTrim.gain.value)).toFixed(2)} dB`);
+});
+
+test('a loud stroke cannot press the music down: the touch does not pass through the compressor that everything else shares', () => {
+  const { music, ctx } = session();
+  assert.deepEqual(music.touchBus.to, [music.touchLimit], 'the touch has its own ceiling');
+  assert.deepEqual(music.touchLimit.to, [music.touchTrim]);
+  assert.deepEqual(music.touchTrim.to, [ctx.destination], 'and goes straight out from there');
+});
+
+test('a session can ask for the touch a little louder or softer', () => {
+  const scene = SCENES[0];
+  const music = new MusicEngine();
+  music.unlock();
+  const tl = timeline(240, { arrive: 30, gap: 16, settle: 35 });
+  const things = scene.things.slice(0, 2).map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
+  music.start(scene, things, tl, { seed: 3, level: LEVELS.medium, mix: {}, touchLevel: 1.5 });
+  clearInterval(music.timer);
+  assert.equal(music.touchBus.gain.value, TOUCH.level * 1.5);
 });
 
 test('letting go fades the sound out and stops its recording a moment later', () => {
@@ -95,7 +132,6 @@ test('a second touch replaces the first, and nothing is touched without a record
   music.touchStart(recording, { mode: 'stroke' });
   assert.ok(first.stoppedAt != null, 'the first recording is stopped');
   assert.equal(music.touchStart(null), false);
-  assert.equal(music.hush.gain.value, TOUCH.music, 'the touch that is still going keeps the music back');
   const fresh = new MusicEngine();
   assert.equal(fresh.touchStart(recording), false);
 });
@@ -107,5 +143,4 @@ test('ending the session ends a touch', () => {
   music.stop();
   assert.equal(music.touch, null);
   assert.ok(src.stoppedAt != null);
-  assert.equal(music.hush.gain.value, 1);
 });

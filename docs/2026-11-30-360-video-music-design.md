@@ -548,6 +548,22 @@ Where what was built differs from the design above, and what was measured.
   mirror of the Sonniss bundles, taken to measure them: they must be replaced by Sonniss's own
   downloads before the experiment is shown.
 
+- **After the owner's first try of it (8 December).** Three things were changed and one version
+  added; the README has the detail. *What can be pressed is shown.* Nothing in the picture had
+  said so. Each thing now carries a small mark for what it answers to (touched, stroked, played,
+  or only sung to); the pointer becomes that mark's drawing over it, and a hand elsewhere; a ring
+  closes round the pointer while a press becomes a touch; and a surface that is held answers with
+  a soft breath of its sound and asks for the stroke (`js/marks.js`). *The music is no longer
+  turned down for a touch.* The design had the melody step back (Barratt, Spence and Davis 2017),
+  and it did, to about a quarter. The owner found the touch drowned all the same and ruled that
+  the music may not be weakened. Measured, an ordinary stroke sat about 10 dB under the music and
+  the place together, so the touch was raised by 14 dB instead, under a ceiling of its own. The
+  step-back lost because the fault was in the touch's level, not in the music's: stepping back
+  had hidden only part of it, at the music's cost. *A second set of recordings*, a classic ASMR
+  sound for every material, can be chosen against the first. It was put together by measurement
+  from the four voice-free recordings that could be fetched under an open licence, half of it
+  from one cardboard box: a first cut for the owner's ear, not a finished set.
+
 **Not checked.** No participant has tried any of this. Nobody has listened to the touch
 recordings as prepared, and the classic ones were chosen by measurement alone. The recordings were chosen from their
 descriptions and measured, not auditioned. Nothing was tried on a phone or in a headset, where

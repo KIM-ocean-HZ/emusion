@@ -10,7 +10,8 @@
 //                     project is always looked in. A file named after a material (leaves.wav,
 //                     bark.flac…) is used for that material before anything else, so any
 //                     recording of one's own can be tried.
-//   --only=a,b        only these materials
+//   --only=a,b        only these recordings (a material's own goes by the material's name, a
+//                     classic one made for a material by <material>-classic)
 //   --again           make files again even if they exist
 //   --report          only print the table of what is already made
 //
@@ -36,7 +37,7 @@ import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { MATERIALS } from '../js/feel.js';
+import { SOUNDS } from '../js/feel.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const AUDIO = ['.wav', '.flac', '.aif', '.aiff', '.mp3', '.m4a', '.ogg'];
@@ -175,8 +176,8 @@ export function parseArgs(argv) {
     else if (a === '--report') o.report = true;
     else throw new Error(`Unknown option: ${a}`);
   }
-  const unknown = (o.only || []).filter((id) => !MATERIALS[id]);
-  if (unknown.length) throw new Error(`Unknown material: ${unknown.join(', ')} (see js/feel.js)`);
+  const unknown = (o.only || []).filter((id) => !SOUNDS[id]);
+  if (unknown.length) throw new Error(`Unknown recording: ${unknown.join(', ')} (see js/feel.js)`);
   return o;
 }
 
@@ -222,8 +223,11 @@ const PCM = ['-ar', '48000', '-ac', '2', '-c:a', 'pcm_s24le'];
 function make(id, material, src, { work, out }) {
   // 1. The source, as a working file. Only the stretch asked for is read from the network.
   const raw = join(work, `${id}-raw.wav`);
-  if (src.kind === 'url') ff(['-ss', String(src.start), '-t', String(src.seconds), '-i', src.url, '-af', 'highpass=f=35', ...PCM, raw]);
-  else ff(['-i', src.path, '-af', 'highpass=f=35', ...PCM, raw]);
+  // (a recording may ask for the rumble under it to be taken out: `highpass`, in Hz, applied
+  // twice for a steeper cut)
+  const clean = material.highpass ? `highpass=f=${material.highpass},highpass=f=${material.highpass}` : 'highpass=f=35';
+  if (src.kind === 'url') ff(['-ss', String(src.start), '-t', String(src.seconds), '-i', src.url, '-af', clean, ...PCM, raw]);
+  else ff(['-i', src.path, '-af', clean, ...PCM, raw]);
 
   // 2. A performed recording has pauses between its moves: take them out.
   let packed = raw;
@@ -285,7 +289,7 @@ function make(id, material, src, { work, out }) {
   const round = (x) => Math.round(x * 10) / 10;
   const s = material.source;
   return {
-    id, label: material.label, kind: material.kind, mode: material.mode, file: `${id}.flac`,
+    id, label: material.label, kind: material.kind, mode: material.mode, ...(material.for ? { for: material.for } : {}), file: `${id}.flac`,
     seconds: result.seconds, lufs: result.lufs, jump: round(result.jump), attack: round(result.attack), dip: round(result.dip),
     evened: `${result.ratio}:1`, packed: Boolean(material.gaps), stretch: [round(best.start), round(best.start + best.seconds)],
     own: src.kind === 'file' && basename(src.path, extname(src.path)).toLowerCase() === id,
@@ -316,7 +320,7 @@ export async function main(argv = process.argv.slice(2)) {
   const made = [];
   const left = [];
   const missing = [];
-  for (const [id, material] of Object.entries(MATERIALS)) {
+  for (const [id, material] of Object.entries(SOUNDS)) {
     const known = old.find((m) => m.id === id);
     const wanted = !options.only || options.only.includes(id);
     if (options.report || !wanted || (known && existsSync(join(out, known.file)) && !options.again)) {
@@ -353,16 +357,16 @@ export async function main(argv = process.argv.slice(2)) {
     }, null, 1)}\n`);
   }
 
-  console.log('\nmaterial     kind     seconds  jump  attack  evened  from');
+  console.log('\nrecording          kind     seconds  jump  attack  evened  from');
   for (const m of made) {
-    console.log(`${m.id.padEnd(12)} ${m.kind.padEnd(8)} ${String(m.seconds).padStart(7)} ${String(m.jump).padStart(5)} ${String(m.attack).padStart(7)}  ${String(m.evened).padEnd(6)}  ${m.own ? 'a recording brought under the material\'s name' : `${m.from.by}: ${m.from.title}`}`);
+    console.log(`${m.id.padEnd(18)} ${m.kind.padEnd(8)} ${String(m.seconds).padStart(7)} ${String(m.jump).padStart(5)} ${String(m.attack).padStart(7)}  ${String(m.evened).padEnd(6)}  ${m.own ? 'a recording brought under the material\'s name' : `${m.from.by}: ${m.from.title}`}`);
   }
   console.log(`(jump: how far the loudest 50 ms stands above the typical level, in dB; at most ${STEADY.jump} is allowed.\n attack: the largest rise from one 50 ms window to the next; at most ${STEADY.attack}.)`);
   if (left.length) console.log(`\nLeft out, not steady enough or not usable:\n  ${left.join('\n  ')}`);
   if (missing.length) {
     console.log(`\nNot found:\n  ${missing.join('\n  ')}\nThese are in the Sonniss GDC Game Audio Bundles (free, from https://sonniss.com/gameaudiogdc).\nUnpack the bundle and run this again with --from=<its folder>, or put any recording of your own\nin .touch-source/ under the material's name (for example .touch-source/${missing[0].split(':')[0]}.wav).`);
   }
-  if (!options.report) console.log(`\nassets/touch written: ${made.length} of ${Object.keys(MATERIALS).length} materials.`);
+  if (!options.report) console.log(`\nassets/touch written: ${made.length} of ${Object.keys(SOUNDS).length} recordings.`);
   return 0;
 }
 

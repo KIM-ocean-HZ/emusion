@@ -3,9 +3,10 @@
 // With "Touch things" switched on, a press that stays put on a thing does not play its notes: it
 // touches it. Moving the hand then strokes its surface, and the thing's own close-up sound is
 // heard, as loud and as bright as the hand is quick, placed where the hand is on it, close and
-// dry. The music steps right back meanwhile (background music weakens the effect for many
-// listeners: Barratt, Spence and Davis 2017). With the guide on, the guide touches each thing once
-// for the listener.
+// dry. The music is not turned down for it: at first it stepped right back (background music
+// weakens the effect for many listeners: Barratt, Spence and Davis 2017), but the owner decided
+// that the music may not be weakened, so the touch is made loud enough to stand above it. With
+// the guide on, the guide touches each thing once for the listener.
 //
 // A thing is given a material by what it is (FEEL). Some materials are recordings of the thing
 // itself; others are classic ASMR sounds that stand in for it by what they sound like: a hand
@@ -89,6 +90,92 @@ export const MATERIALS = {
   },
 };
 
+// ---------- two sets of recordings ----------
+
+// The listener chooses between two sets. The first is the one above: the things themselves where
+// a steady recording of the thing was found, and a classic ASMR sound for the three where none
+// was. The second, asked for by the owner on 8 December, gives every material a classic ASMR
+// sound, so that the two can be compared: no recording of a thing itself is left in it.
+export const SETS = {
+  natural: {
+    label: 'The things themselves',
+    hint: 'Water, leaves, grass, wood and snow as they were recorded; bark, stones and sand have classic ASMR sounds standing in.',
+  },
+  classic: {
+    label: 'Classic ASMR sounds',
+    hint: 'Every thing has a classic ASMR sound standing in for it: tea cups being filled, a cardboard box, pages, beans.',
+  },
+};
+export const DEFAULT_SET = 'natural';
+
+const GNAUK = { by: 'freetousesounds.com (Marcel Gnauk)', licence: 'CC BY-SA 3.0' };
+const BOX = { ...GNAUK, title: 'ASMR, Foley Cardboard box', page: 'https://archive.org/details/Karton5Bis10WAVE' };
+
+// The classic set: what stands in for each material whose own recording is of the thing itself.
+// Either a recording made for it (kept as `<material>-classic`), or `as`: the classic sound of
+// another material. The three materials that are classic already keep theirs.
+//
+// All come from four recordings by one recordist, made close to binaural microphones, with no
+// voice in them: nothing else that could be fetched from its maker under an open licence was
+// found (8 December). Each stretch was chosen by measurement alone: the steadiest of its
+// recording that is not a pause, and among those by how its sound is shared between low and high
+// and how often it knocks. What each is said to be below is read from those measurements and
+// from the recording's title, not heard. `highpass` (Hz) takes out a rumble under a recording.
+export const CLASSIC = {
+  water: {
+    what: 'water being poured into tea cups: a soft, steady stretch of it',
+    standsFor: 'water: it is water, poured into a cup and not running over stones',
+    source: {
+      url: 'https://archive.org/download/TeaCupSecond10Minutes/Tea%20Cup%20WAVE%20First%2010%20Minutes.WAV', start: 658, end: 680,
+      page: 'https://archive.org/details/TeaCupSecond10Minutes', title: 'Japanese and Chinese Tea Cup ASMR', ...GNAUK,
+    },
+  },
+  leaves: {
+    what: 'a cardboard box handled softly: the dullest steady stretch of the recording',
+    standsFor: 'green leaves: soft and dull, as a leaf brushed by a hand is',
+    source: { url: 'https://archive.org/download/Karton5Bis10WAVE/Karton%200%20bis%205%20WAVE.WAV', start: 108, end: 130, ...BOX },
+  },
+  'dry-leaves': {
+    what: 'the pages of books, magazines and a newspaper being handled',
+    standsFor: 'dry leaves: paper is as dry and as light',
+    highpass: 80,
+    gaps: true,
+    source: {
+      url: 'https://archive.org/download/BuchSoundWAVE/Buch%20Sound%20WAVE.WAV', start: 76, end: 98,
+      page: 'https://archive.org/details/BuchSoundWAVE', title: 'The Sound Of Books, Magazines and Newspaper', ...GNAUK,
+    },
+  },
+  grass: {
+    what: 'the cardboard box rubbed and scratched: a brighter stretch than bark\'s',
+    standsFor: 'grass and moss: many small rough fibres under the hand',
+    source: { url: 'https://archive.org/download/Karton5Bis10WAVE/Karton%205%20bis%2010%20WAVE.WAV', start: 222, end: 244, ...BOX },
+  },
+  wood: {
+    what: 'the cardboard box knocked and tapped: the stretch where it knocks most often, about twice a second',
+    standsFor: 'worked wood: hollow and hard under the fingers, as a board is',
+    source: { url: 'https://archive.org/download/Karton5Bis10WAVE/Karton%205%20bis%2010%20WAVE.WAV', start: 472, end: 494, ...BOX },
+  },
+  snow: { as: 'sand' }, // the beans running softly through the fingers: the finest grain there is
+};
+
+// Every recording there is, by the name it is kept under: each material's own, then the classic
+// ones made for a material (`for` says which).
+export const SOUNDS = {
+  ...MATERIALS,
+  ...Object.fromEntries(Object.entries(CLASSIC).filter(([, c]) => c.source).map(([id, c]) => [`${id}-classic`, {
+    label: `${MATERIALS[id].label} (classic ASMR)`, kind: 'classic', mode: MATERIALS[id].mode, for: id, ...c,
+  }])),
+};
+
+// The recording a material plays in a set, or null if there is none.
+export function soundOf(material, set = DEFAULT_SET) {
+  if (!MATERIALS[material]) return null;
+  if (set !== 'classic') return material;
+  const c = CLASSIC[material];
+  if (!c) return MATERIALS[material].kind === 'classic' ? material : null;
+  return c.as ? soundOf(c.as, 'classic') : `${material}-classic`;
+}
+
 // What each thing is made of, by place (and by spot of the walk). A thing left out cannot be
 // touched (the sun, the mist, a far valley): a press on it plays its notes, as without touching.
 export const FEEL = {
@@ -118,6 +205,11 @@ export function materialsOf(scene) {
   return [...new Set(ids.flatMap((id) => Object.values(FEEL[id] || {})))];
 }
 
+// Every recording a place needs in a set.
+export function soundsOf(scene, set = DEFAULT_SET) {
+  return [...new Set(materialsOf(scene).map((m) => soundOf(m, set)).filter(Boolean))];
+}
+
 // ---------- how a stroke sounds ----------
 
 export const TOUCH = {
@@ -127,9 +219,16 @@ export const TOUCH = {
   bright: 18000, // and of the quickest
   pan: 0.55, // how far to one side the sound goes at most (1 would be one ear only)
   smooth: 0.12, // seconds over which the hand's speed is averaged
-  level: 0.9, // the touch against everything else
-  music: 0.28, // what is left of the music while touching,
-  place: 0.7, // and of the place's sound
+  // The touch against everything else. Nothing is turned down for it (the owner's decision of
+  // 8 December: the music may not be weakened), so it is raised instead. Measured on four places
+  // (beach, winter stream, jungle waterfall, garden), the music and the place together run at
+  // -27 to -31 dB and an ordinary stroke at 0.9 came out at about -39 dB: 10 dB under them. At
+  // 5.6 (16 dB more) an ordinary stroke stands a few dB above them (see the README for what was
+  // measured afterwards).
+  level: 5.6,
+  ceiling: -12, // dB: what a recording still has above this is pressed flat at once (engine.js)
+  land: 0.8, // seconds a hand takes to land on a surface: a breath of its sound, in and out,
+  landing: 7, // as loud at its middle as a stroke of this many degrees a second
   guide: 7, // seconds the guide touches a thing for
   rest: 4, // seconds at least between two of the guide's touches
   into: 0.3, // how far into a thing's first section the guide touches it (a share of the section)
@@ -152,6 +251,22 @@ export function strokeTone(speed) {
 // and never goes hard over.
 export function strokePan(offset, radius) {
   return TOUCH.pan * Math.tanh(offset / Math.max(4, radius));
+}
+
+// A hand lands on a surface: how quick a stroke it is heard as, `x` seconds after the hold began.
+// A still hand on a surface is silent, so without this nothing would say that the touch has
+// begun; with it the surface answers the press with a soft breath of its sound, in over 0.4 s
+// and out again, and is then silent until the hand moves.
+export function landing(x) {
+  if (!(x > 0) || x >= TOUCH.land) return 0;
+  return TOUCH.landing * Math.sin((Math.PI * x) / TOUCH.land) ** 2;
+}
+
+// What the things are asked for while the listener's hand is on one: whatever is singing and
+// still attended to goes on (the music is not thinned for the touch), one that was already being
+// let go keeps fading, and nothing new is asked to sing. { id: attention }.
+export function attentionWhileTouching(things) {
+  return Object.fromEntries(things.map((th) => [th.id, th.state === 'singing' ? (th.att >= 0.5 ? 1 : th.att) : 0]));
 }
 
 // ---------- the guide touches for the listener ----------

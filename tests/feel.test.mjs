@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MATERIALS, FEEL, TOUCH, materialOf, materialsOf, strokeGain, strokeTone, strokePan, guideTouches, guideStroke } from '../js/feel.js';
+import { MATERIALS, SOUNDS, SETS, DEFAULT_SET, soundOf, soundsOf, FEEL, TOUCH, materialOf, materialsOf, strokeGain, strokeTone, strokePan, guideTouches, guideStroke, landing, attentionWhileTouching } from '../js/feel.js';
 import { SCENES } from '../js/scenes.js';
 import { WALKS, nodeScene } from '../js/walks.js';
 
 const everyScene = [...SCENES, ...WALKS.flatMap((w) => w.nodes.map((n) => nodeScene(w, n.id)))];
 
-test('every material says what it is, where it comes from and under what licence', () => {
-  for (const [id, m] of Object.entries(MATERIALS)) {
+test('every recording says what it is, where it comes from and under what licence', () => {
+  assert.deepEqual(Object.keys(SOUNDS).slice(0, Object.keys(MATERIALS).length), Object.keys(MATERIALS), 'each material\'s own recording goes by its name');
+  for (const [id, m] of Object.entries(SOUNDS)) {
     assert.match(id, /^[a-z][a-z-]*$/);
     assert.ok(m.label && m.what, id);
     assert.ok(['natural', 'classic'].includes(m.kind), `${id}: ${m.kind}`);
@@ -133,4 +134,81 @@ test('the guide does not play the same recording twice running: a second thing o
   const cues = [{ id: 'falls', from: 10, to: 40 }, { id: 'pool', from: 30, to: 70 }, { id: 'cliff', from: 75, to: 110 }, { id: 'stream', from: 115, to: 150 }];
   const touches = guideTouches(cues, four, of);
   assert.deepEqual(touches.map((x) => `${x.id}:${x.material}`), ['falls:water', 'cliff:grass', 'stream:water']);
+});
+
+// ---- the hand lands, and the music goes on ----
+
+test('a hand landing on a surface is heard: a soft breath of its sound, in and out, so that the touch is known to have begun', () => {
+  assert.equal(landing(0), 0, 'from nothing');
+  assert.equal(landing(TOUCH.land), 0, 'to nothing: after it a still hand is silent again');
+  assert.equal(landing(TOUCH.land + 3), 0);
+  assert.equal(landing(-1), 0);
+  let peak = 0;
+  let last = 0;
+  for (let x = 0.01; x < TOUCH.land; x += 0.01) {
+    const v = landing(x);
+    peak = Math.max(peak, v);
+    assert.ok(Math.abs(v - last) < 0.8, 'it comes and goes smoothly');
+    last = v;
+  }
+  const loudest = strokeGain(peak, 'stroke');
+  assert.ok(loudest > 0.25 && loudest < 0.5, `clearly there, and well under a real stroke (${loudest.toFixed(2)} of full)`);
+  assert.ok(TOUCH.land >= 0.5 && TOUCH.land <= 1.2);
+});
+
+test('while the listener touches a thing, what was singing goes on singing and nothing new is asked to', () => {
+  const now = attentionWhileTouching([
+    { id: 'a', state: 'singing', att: 0.9 },
+    { id: 'b', state: 'stirring', att: 0.8 },
+    { id: 'c', state: 'asleep', att: 0.3 },
+    { id: 'd', state: 'singing', att: 0.1 },
+  ]);
+  assert.deepEqual(now, { a: 1, b: 0, c: 0, d: 0.1 });
+});
+
+// ---- two sets of recordings ----
+
+test('there are two sets to choose from: the things themselves, and classic ASMR sounds for everything', () => {
+  assert.deepEqual(Object.keys(SETS), ['natural', 'classic']);
+  assert.equal(DEFAULT_SET, 'natural');
+  for (const set of Object.values(SETS)) assert.ok(set.label && set.hint);
+  assert.notEqual(SETS.natural.label, SETS.classic.label);
+});
+
+test('in the first set every material plays its own recording', () => {
+  for (const id of Object.keys(MATERIALS)) assert.equal(soundOf(id, 'natural'), id);
+  assert.equal(soundOf('velvet', 'natural'), null);
+  assert.equal(soundOf('water'), 'water', 'the first set is the one played unless another is asked for');
+});
+
+test('in the classic set every material plays a classic ASMR sound, and no recording of the thing itself is left', () => {
+  for (const [id, m] of Object.entries(MATERIALS)) {
+    const sound = soundOf(id, 'classic');
+    assert.ok(SOUNDS[sound], `${id} → ${sound}`);
+    assert.equal(SOUNDS[sound].kind, 'classic', `${id} → ${sound}`);
+    assert.ok(SOUNDS[sound].standsFor, `${sound} says what it stands in for`);
+    if (m.kind === 'classic') assert.equal(sound, id, `${id} was a classic sound already, and keeps it`);
+    else assert.notEqual(sound, id, `${id} is no longer the thing itself`);
+  }
+  assert.equal(soundOf('velvet', 'classic'), null);
+});
+
+test('a classic recording made for a material is heard the way that material is: water at once, a surface as the hand moves', () => {
+  for (const [id, sound] of Object.entries(SOUNDS)) {
+    if (!sound.for) continue;
+    assert.ok(MATERIALS[sound.for], `${id} is for ${sound.for}`);
+    assert.equal(sound.mode, MATERIALS[sound.for].mode, id);
+    assert.equal(soundOf(sound.for, 'classic'), id);
+  }
+  assert.ok(Object.values(SOUNDS).filter((x) => x.for).length >= 4, 'most materials have a classic recording of their own');
+});
+
+test('the recordings a place needs depend on the set', () => {
+  const beach = SCENES.find((s) => s.id === 'beach');
+  assert.deepEqual(soundsOf(beach, 'natural').sort(), materialsOf(beach).sort());
+  const classic = soundsOf(beach, 'classic');
+  assert.ok(classic.length >= 2 && classic.every((id) => SOUNDS[id].kind === 'classic'), classic.join(', '));
+  assert.equal(classic.length, new Set(classic).size, 'each once');
+  const walk = { id: 'silverfalls', walk: 'silverfalls', nodes: ['trail', 'mouth', 'cavern'] };
+  assert.deepEqual(soundsOf(walk, 'natural').sort(), ['grass', 'leaves', 'water']);
 });

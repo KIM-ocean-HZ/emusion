@@ -86,6 +86,7 @@ test('the options are read, and an unknown one is refused', () => {
   assert.deepEqual(o.only, ['bark', 'sand']);
   assert.ok(o.again && !o.report);
   assert.throws(() => parseArgs(['--only=velvet']), /velvet/);
+  assert.deepEqual(parseArgs(['--only=water-classic']).only, ['water-classic'], 'a classic recording made for a material can be asked for by its own name');
   assert.throws(() => parseArgs(['--loud']), /--loud/);
 });
 

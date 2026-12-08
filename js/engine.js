@@ -132,10 +132,7 @@ export class MusicEngine {
     warmth.type = 'highshelf';
     warmth.frequency.value = 7000;
     warmth.gain.value = -4;
-    // (Everything musical passes `hush`, and the place's sound `placeHush`: both step back
-    // while the listener touches a thing: see "touching" below.)
-    this.hush = c.createGain();
-    this.music.connect(warmth).connect(this.hush).connect(this.master);
+    this.music.connect(warmth).connect(this.master);
 
     // Space: a long dark reverb and a wavering tape echo, both returning into the music.
     this.reverb = c.createConvolver();
@@ -171,13 +168,27 @@ export class MusicEngine {
     // Nature: the recordings, and the video's own sound.
     this.nature = c.createGain();
     this.nature.gain.value = 1;
-    this.placeHush = c.createGain();
-    this.nature.connect(this.placeHush).connect(this.master);
+    this.nature.connect(this.master);
 
-    // Touch: a thing's own close-up recording, dry and near (js/feel.js).
+    // Touch: a thing's own close-up recording, dry and near (js/feel.js). Nothing else is turned
+    // down for it (the owner's decision), so it is made loud enough to stand above the music, and
+    // held under a ceiling: whatever a recording still has above it is pressed flat at once. It
+    // goes straight out, past the compressor that the music and the place share: through that, a
+    // loud stroke would press them down after all.
     this.touchBus = c.createGain();
     this.touchBus.gain.value = TOUCH.level;
-    this.touchBus.connect(this.master);
+    this.touchLimit = c.createDynamicsCompressor();
+    this.touchLimit.threshold.value = TOUCH.ceiling;
+    this.touchLimit.knee.value = 0;
+    this.touchLimit.ratio.value = 12;
+    this.touchLimit.attack.value = 0.003;
+    this.touchLimit.release.value = 0.25;
+    // A compressor node also makes everything louder, by 0.6 of what it would take off a
+    // full-scale sound: with no knee, 0.6 × 11 dB here. That is taken off again, so that under
+    // the ceiling the touch is exactly as loud as it is set.
+    this.touchTrim = c.createGain();
+    this.touchTrim.gain.value = 10 ** ((0.6 * TOUCH.ceiling * (1 - 1 / this.touchLimit.ratio.value)) / 20);
+    this.touchBus.connect(this.touchLimit).connect(this.touchTrim).connect(c.destination);
     this.touch = null;
     this.videoGain = c.createGain();
     this.videoGain.gain.value = 0;
@@ -325,7 +336,7 @@ export class MusicEngine {
   // `clock`: seconds since the epoch, read now. When given (the live scene), the tempo stays at BPM
   // and the beat and the chords follow the world clock (see clockGrid in theory.js), so every
   // listener hears the same chord at the same moment. Session time still starts at 0.
-  start(scene, things, tl, { seed = Date.now(), level = LEVELS[DEFAULT_LEVEL], mix = {}, musicLevel = 1, ambienceLevel = 1, clock = null } = {}) {
+  start(scene, things, tl, { seed = Date.now(), level = LEVELS[DEFAULT_LEVEL], mix = {}, musicLevel = 1, ambienceLevel = 1, touchLevel = 1, clock = null } = {}) {
     this.stop();
     const c = this.ctx;
     const now = c.currentTime;
@@ -366,6 +377,7 @@ export class MusicEngine {
     this.master.gain.linearRampToValueAtTime(0.9, now + 5);
     this.music.gain.value = level.music.level * musicLevel;
     this.natureLevel = level.music.nature * ambienceLevel;
+    this.touchBus.gain.value = TOUCH.level * touchLevel;
     this.nature.gain.value = this.natureLevel;
     this.#buildNature(scene, things, mix);
 
@@ -685,7 +697,7 @@ export class MusicEngine {
   stop() {
     clearInterval(this.timer);
     this.timer = 0;
-    this.touchEnd(0.05);
+    this.touchEnd();
     if (this.drone) for (const o of this.drone) try { o.stop(); } catch { /* already stopped */ }
     this.drone = null;
     for (const node of [this.bedOut, this.auto, ...(this.loops || []).map((l) => l.input), this.fragments?.input]) node?.disconnect();
@@ -699,8 +711,8 @@ export class MusicEngine {
 
   // A touch begins. `buffer` is the thing's own close-up recording, made to loop: it plays from
   // somewhere in it, silent until the hand moves (heard softly at once for something held, like
-  // water). The music steps right back and the place's sound a little. Returns false if there is
-  // nothing to play.
+  // water). The music and the place's sound stay as they are. Returns false if there is nothing
+  // to play.
   touchStart(buffer, { mode = 'stroke', pan = 0 } = {}) {
     if (!this.ctx || !this.touchBus || !buffer) return false;
     if (this.touch) this.#release(this.touch, 0.08);
@@ -722,8 +734,6 @@ export class MusicEngine {
     src.connect(tone).connect(gain).connect(where).connect(this.touchBus);
     src.start(now, Math.random() * (buffer.duration || 0));
     this.touch = { src, tone, gain, pan: where, mode };
-    this.hush.gain.setTargetAtTime(TOUCH.music, now, 0.25);
-    this.placeHush.gain.setTargetAtTime(TOUCH.place, now, 0.25);
     return true;
   }
 
@@ -737,14 +747,11 @@ export class MusicEngine {
     t.pan.pan?.setTargetAtTime(pan, now, 0.1);
   }
 
-  // The hand lets go: the sound fades, and the music and the place come back.
-  touchEnd(seconds = 0.9) {
+  // The hand lets go: the sound fades.
+  touchEnd() {
     if (!this.touch) return;
-    const now = this.ctx.currentTime;
     this.#release(this.touch, 0.12);
     this.touch = null;
-    this.hush.gain.setTargetAtTime(1, now, seconds);
-    this.placeHush.gain.setTargetAtTime(1, now, seconds);
   }
 
   #release(touch, fade) {

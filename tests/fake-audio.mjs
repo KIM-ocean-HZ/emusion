@@ -10,7 +10,8 @@ export class Param {
 }
 class Node {
   constructor(ctx) { this.ctx = ctx; }
-  connect(n) { return n; }
+  // (where a node leads is kept, so a test can see what a sound passes through)
+  connect(n) { (this.to ||= []).push(n); return n; }
   disconnect() {}
 }
 export class FakeContext {
@@ -23,7 +24,8 @@ export class FakeContext {
     this.started = [];
   }
   resume() { return Promise.resolve(); }
-  createGain() { const n = new Node(this); n.gain = new Param(1); return n; }
+  // (every gain made is kept, so a test can see that none of them was turned down)
+  createGain() { const n = new Node(this); n.gain = new Param(1); (this.gains ||= []).push(n); return n; }
   createBiquadFilter() { const n = new Node(this); n.frequency = new Param(); n.Q = new Param(); n.gain = new Param(); return n; }
   createDynamicsCompressor() { const n = new Node(this); for (const k of ['threshold', 'knee', 'ratio', 'attack', 'release']) n[k] = new Param(); return n; }
   createConvolver() { return new Node(this); }

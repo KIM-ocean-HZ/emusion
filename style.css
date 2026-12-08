@@ -167,6 +167,64 @@ h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
 #lookHint.gone { opacity: 0; }
 @media (max-width: 560px) { #lookHint { bottom: 64px; max-width: calc(100vw - 32px); } }
 
+/* What each thing answers to (js/marks.js): a small round sign at its middle. The three that are
+   pressed share a colour family by what they give: its own sound (blue), its notes (gold). */
+#marks { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.mark {
+  position: absolute; left: 0; top: 0; width: 32px; height: 32px; margin: -16px 0 0 -16px;
+  display: grid; place-items: center; box-sizing: border-box; border-radius: 50%;
+  background: rgba(16, 20, 26, 0.55); border: 1.5px solid var(--mark, #fff); color: #fff;
+  opacity: 0; transition: opacity 0.5s ease, box-shadow 0.25s ease; will-change: transform, opacity;
+}
+.mark:empty { display: none; }
+.mark svg { display: block; transition: transform 0.25s ease; }
+.mark.on { box-shadow: 0 0 0 3px color-mix(in srgb, var(--mark) 28%, transparent), 0 0 16px 2px color-mix(in srgb, var(--mark) 45%, transparent); }
+.mark.on svg { transform: scale(1.15); }
+.mark.touch-hold, .mark.touch-stroke, .key.touch-hold, .key.touch-stroke { --mark: #9fdcff; }
+.mark.play, .key.play { --mark: var(--accent); }
+.mark.sing, .key.sing { --mark: #fff3dc; }
+.mark.sing { width: 28px; height: 28px; margin: -14px 0 0 -14px; border-width: 1px; background: rgba(16, 20, 26, 0.45); }
+/* The key to the marks, in the note at the foot of the picture. */
+#lookHint .key { display: inline-flex; align-items: center; gap: 6px; margin: 1px 9px; white-space: nowrap; color: var(--text); }
+#lookHint .key svg { flex: none; color: var(--mark); }
+
+/* A press must stay put for a moment to become a touch: a ring closes round the pointer while it
+   does, and stays under the hand. */
+#pressRing { position: fixed; left: 0; top: 0; z-index: 6; width: 44px; height: 44px; margin: -22px 0 0 -22px; pointer-events: none; }
+#pressRing.finger { width: 88px; height: 88px; margin: -44px 0 0 -44px; }
+#pressRing svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#pressRing circle { fill: none; stroke-width: 2.5; }
+#pressRing .track { stroke: rgba(255, 255, 255, 0.3); }
+#pressRing .fill {
+  stroke: #fff; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+  transform: rotate(-90deg); transform-origin: 22px 22px; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.65));
+}
+#pressRing.filling .fill { animation: press-fill var(--hold, 0.3s) linear forwards; }
+#pressRing.held .fill { stroke-dashoffset: 0; }
+#pressRing.held svg { opacity: 0.7; animation: press-caught 0.45s ease-out; }
+@keyframes press-fill { to { stroke-dashoffset: 0; } }
+@keyframes press-caught { 0% { transform: scale(1); opacity: 1; } 45% { transform: scale(1.28); opacity: 1; } 100% { transform: scale(1); opacity: 0.7; } }
+/* A surface that is held asks for the stroke: an arrow on each side, moving to and fro. */
+#pressRing.ask::before, #pressRing.ask::after {
+  content: ""; position: absolute; top: 50%; width: 9px; height: 9px; margin-top: -6px;
+  border: solid #fff; border-width: 0 0 2.5px 2.5px; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7));
+}
+#pressRing.ask::before { left: -22px; rotate: 45deg; animation: ask-left 0.9s ease-in-out infinite; }
+#pressRing.ask::after { right: -22px; rotate: -135deg; animation: ask-right 0.9s ease-in-out infinite; }
+@keyframes ask-left { 0%, 100% { translate: 0 0; opacity: 0.55; } 50% { translate: -8px 0; opacity: 1; } }
+@keyframes ask-right { 0%, 100% { translate: 0 0; opacity: 0.55; } 50% { translate: 8px 0; opacity: 1; } }
+/* The words beside the pointer (above a finger): what a press does here, until it has been done. */
+#handWords {
+  position: fixed; left: 0; top: 0; z-index: 6; margin: 0; padding: 5px 11px; border-radius: 14px; white-space: nowrap;
+  background: rgba(16, 20, 26, 0.68); color: var(--text); font-size: 13px; pointer-events: none;
+  opacity: 0; transition: opacity 0.2s ease;
+}
+#handWords.on { opacity: 1; transition: opacity 0.3s ease 0.35s; }
+#handWords.on.now { transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) {
+  #pressRing.ask::before, #pressRing.ask::after, #pressRing.held svg { animation: none; }
+}
+
 /* Where a light on the path leads: just below the light, while it is pointed at. */
 #waylabel {
   position: fixed; z-index: 6; margin: 0; padding: 6px 13px; border-radius: 16px; white-space: nowrap;

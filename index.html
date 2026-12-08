@@ -31,6 +31,11 @@
     </a-scene>
 
     <div id="reticle" hidden></div>
+    <!-- What each thing answers to: a small mark at its middle (js/marks.js). -->
+    <div id="marks"></div>
+    <!-- The ring that closes round the pointer while a press is becoming a touch, and the words beside it. -->
+    <div id="pressRing" hidden><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="track" cx="22" cy="22" r="18"/><circle class="fill" cx="22" cy="22" r="18" pathLength="1"/></svg></div>
+    <p id="handWords"></p>
 
     <main id="start" class="panel">
       <h1>Emusion</h1>
@@ -86,6 +91,9 @@
           <label class="check"><input type="checkbox" id="follow" checked> Music follows what I attend to</label>
           <label class="check"><input type="checkbox" id="teach"> Show the first-minute guide</label>
           <label class="check" id="feelRow" hidden><input type="checkbox" id="feel"> Touch things to hear them up close (an experiment)</label>
+          <label id="feelSetRow" hidden>Touch sounds
+            <select id="feelSet"></select>
+          </label>
         </div>
         <p class="small" id="feelNote" hidden></p>
         <p class="small hint" id="howToLook">On a phone, move it around you. On a laptop, point with the mouse and drag to turn; the Guide button lets the view move by itself. Press E to end early.</p>
@@ -102,7 +110,7 @@
         <p class="small">Add <code>?interactive=0</code> for the comparison without the listener's attention, <code>?debug=1</code> to see
           the things and live values, <code>?music=0.8</code> or <code>?amb=1.3</code> to adjust the mix,
           <code>?q=sd</code> for the lighter video, <code>?arrive=10&amp;gap=6</code> for a quicker demonstration, <code>?glow=0</code> to hide the light on things,
-          <code>?tutorial=1</code> or <code>0</code> to always or never show the first-minute guide, <code>?layers=0</code> for the plain picture, <code>?feel=1</code> to touch things (an experiment).</p>
+          <code>?tutorial=1</code> or <code>0</code> to always or never show the first-minute guide, <code>?layers=0</code> for the plain picture, <code>?feel=1</code> to touch things (an experiment; <code>?feel=classic</code> for the classic ASMR sounds), <code>?touch=1.5</code> to make the touch louder or <code>0.7</code> softer, <code>?marks=0</code> to hide the marks on things.</p>
       </details>
     </main>
 

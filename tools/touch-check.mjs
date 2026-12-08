@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Opens the page in Google Chrome with "Touch things" on (the owner's ASMR experiment, js/feel.js)
-// and checks what a hand does: a press that stays put on a thing touches it (its own close-up
-// recording is heard, louder as the hand moves, from the side the hand is on, while the music
-// steps right back), letting go brings the music back and wakes the thing, a thing that cannot be
-// touched still plays notes, the guide touches a thing by itself, and without the option nothing
-// of this happens.
+// and checks what a hand does: every thing carries a mark that says what it answers to, and the
+// pointer and the words beside it say the same; a press that stays put on a thing touches it (a
+// ring closes round the pointer meanwhile; its own close-up recording is heard, louder as the
+// hand moves, from the side the hand is on, and nothing else is turned down for it), a surface
+// answers the hand landing on it and asks for the stroke, letting go wakes the thing, a thing
+// that cannot be touched still plays notes, the guide touches a thing by itself, the classic set
+// plays other recordings, and without the option nothing of this happens.
 //
 //   node serve.mjs --http &              (in this folder)
 //   node tools/touch-check.mjs [folder for screenshots]
@@ -17,7 +19,8 @@ import { join } from 'node:path';
 
 const require = createRequire(process.env.PLAYWRIGHT_FROM || new URL('../package.json', import.meta.url));
 const { chromium } = require('playwright');
-const { TOUCH, FEEL, MATERIALS } = await import('../js/feel.js');
+const { TOUCH, FEEL, MATERIALS, soundsOf } = await import('../js/feel.js');
+const { SCENES } = await import('../js/scenes.js');
 
 const shots = process.argv[2];
 const base = process.env.URL || 'http://localhost:8080/';
@@ -74,6 +77,15 @@ const now = (page) => page.evaluate(() => {
   window.touchMeter.getFloatTimeDomainData(buf);
   let sum = 0;
   for (const x of buf) sum += x * x;
+  // The same moment after the touch's ceiling, as it goes out.
+  if (!window.outMeter) {
+    window.outMeter = music.ctx.createAnalyser();
+    window.outMeter.fftSize = 2048;
+    music.touchTrim.connect(window.outMeter);
+  }
+  window.outMeter.getFloatTimeDomainData(buf);
+  let out = 0;
+  for (const x of buf) out += x * x;
   const lc = document.getElementById('camera').components['look-controls'];
   return {
     t: music.sessionTime(),
@@ -82,8 +94,17 @@ const now = (page) => page.evaluate(() => {
     pan: music.touch?.pan.pan ? music.touch.pan.pan.value : null,
     tone: music.touch ? music.touch.tone.frequency.value : null,
     rms: Math.sqrt(sum / buf.length),
-    hush: music.hush.gain.value,
-    place: music.placeHush.gain.value,
+    out: Math.sqrt(out / buf.length),
+    bus: music.touchBus.gain.value,
+    sound: music.touch ? [...window.videoRoom.feelBank.buffers].find(([, b]) => b === music.touch.src.buffer)?.[0] ?? null : null,
+    levels: [music.music.gain.value, music.nature.gain.value, music.auto.gain.value].map((x) => Math.round(x * 1000) / 1000),
+    cursor: document.querySelector('a-scene').canvas.style.cursor,
+    ring: document.getElementById('pressRing').hidden ? null : document.getElementById('pressRing').className,
+    words: document.getElementById('handWords').classList.contains('on') ? document.getElementById('handWords').textContent : null,
+    marks: Object.fromEntries(s.things.map((th, i) => {
+      const el = document.querySelectorAll('#marks .mark')[i];
+      return [th.id, el ? { kind: el.className.replace(/^mark ?| on$/g, ''), level: Number(el.style.opacity) } : null];
+    })),
     states: Object.fromEntries(s.things.map((th) => [th.id, th.state])),
     felt: s.felt,
     plays: s.actions.filter((a) => a[2] === 'play').length,
@@ -109,18 +130,43 @@ const now = (page) => page.evaluate(() => {
   await page.mouse.move(330, 90);
   await waitUntil(page, ARRIVE + 1);
 
-  // The sea: water, which is heard softly as soon as it is held.
+  // What can be pressed is marked, each kind with its own sign, before anything is tried.
   await turnTo(page, 'sea');
   await page.waitForTimeout(600);
   const sea = await screenOf(page, 'sea');
   const before = await now(page);
+  const m = before.marks;
+  check(m.sea.kind === 'touch-hold' && m['palms-left'].kind === 'touch-stroke' && m.rocks.kind === 'touch-stroke' && m.sun.kind === 'play',
+    `every thing carries the mark of what it answers to (${Object.entries(m).map(([id, x]) => `${id}: ${x.kind}`).join(', ')})`);
+  const inView = Object.entries(m).filter(([id]) => ['sea', 'sun', 'rocks'].includes(id));
+  check(inView.every(([, x]) => x.level >= 0.6), `and those in view show it whether they have woken or not (${inView.map(([id, x]) => `${id} ${x.level}`).join(', ')})`);
+  check(before.cursor === 'grab', `away from things the pointer is a hand to turn the view with (${before.cursor})`);
+  check(Math.abs(before.bus - TOUCH.level) < 1e-5, `the touch is set ${TOUCH.level} times above a recording's own level, to stand over the music`);
+
+  // The sea: water, which is heard softly as soon as it is held.
+  // (Pressed at once: a pointer that rests on the sea first makes it sing, as it always did.)
   await page.mouse.move(sea.x, sea.y, { steps: 3 });
   await page.mouse.down();
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(150);
+  const over = await now(page);
+  check(/^url\("data:image\/svg/.test(over.cursor) && /press and hold/i.test(over.words || '') && over.marks.sea.level === 1,
+    `over the sea the pointer becomes its mark, the words say what to do and the mark stands out (“${over.words}”)`);
+  check(over.ring === 'filling' && over.feel === null, `a ring closes round the pointer while the press becomes a touch (${over.ring})`);
+  await page.waitForTimeout(1350);
   const held = await now(page);
+  check(/^held/.test(held.ring || '') && held.cursor !== over.cursor, `and stays under the hand once it has (${held.ring})`);
   check(held.feel?.material === 'water' && held.feel.by === 'hand', `a press that stays put on the sea touches it (${JSON.stringify(held.feel)})`);
   check(held.gain > 0.2 && held.gain < 0.5 && held.rms > 0.002, `water is heard softly even under a still hand (gain ${held.gain?.toFixed(2)}, sounding at ${held.rms.toFixed(4)})`);
-  check(held.hush < TOUCH.music + 0.08 && held.place < TOUCH.place + 0.06 && before.hush > 0.95, `the music steps right back, and the place a little (music ${before.hush.toFixed(2)} → ${held.hush.toFixed(2)}, place → ${held.place.toFixed(2)})`);
+  // Under its ceiling the touch goes out as loud as it is set: the ceiling adds nothing of its own.
+  const through = [];
+  for (let k = 0; k < 12; k++) {
+    const x = await now(page);
+    if (x.rms > 0.002) through.push(20 * Math.log10(x.out / x.rms));
+    await page.waitForTimeout(80);
+  }
+  const added = through.reduce((a, b) => a + b, 0) / Math.max(1, through.length);
+  check(through.length >= 6 && added < 1 && added > -4, `its ceiling adds no loudness of its own (${added.toFixed(1)} dB through it, softly held)`);
+  check(JSON.stringify(held.levels) === JSON.stringify(before.levels), `nothing else is turned down for it: the music, the place and the layers that play by themselves stay as they were (${before.levels.join(', ')} → ${held.levels.join(', ')})`);
   check(held.plays === 0 && held.states.sea !== 'singing', `no notes are played and the sea does not sing meanwhile (${held.states.sea})`);
 
   // Stroking: to and fro across it.
@@ -152,7 +198,7 @@ const now = (page) => page.evaluate(() => {
   await page.waitForTimeout(3500);
   const after = await now(page);
   check(after.feel === null && after.gain === null && after.rms < 0.001, 'letting go ends the touch');
-  check(after.hush > 0.9 && after.place > 0.95, `and the music comes back (${after.hush.toFixed(2)})`);
+  check(after.levels[0] === before.levels[0] && after.levels[1] === before.levels[1], `the music and the place were never turned down (${after.levels.join(', ')})`);
   const logged = after.felt[after.felt.length - 1];
   check(logged && logged[1] === 'sea' && logged[2] === 'water' && logged[4] === 'hand' && logged[3] > 2, `the touch is in the log (${JSON.stringify(logged)})`);
   check(after.states.sea === 'singing', `the sea, woken by the touch and still pointed at, now sings (${after.states.sea}, ${(after.t - releasedAt).toFixed(1)} s after letting go)`);
@@ -163,14 +209,25 @@ const now = (page) => page.evaluate(() => {
   await page.waitForTimeout(700);
   const rocks = await screenOf(page, 'rocks');
   await page.mouse.move(rocks.x, rocks.y, { steps: 3 });
+  await page.waitForTimeout(700);
+  const overRocks = await now(page);
+  check(/stroke/i.test(overRocks.words || '') && overRocks.cursor !== over.cursor, `over the rocks the words and the pointer are those of a surface (“${overRocks.words}”)`);
   await page.mouse.down();
-  await page.waitForTimeout(1200);
+  let landed = 0;
+  for (let k = 0; k < 8; k++) {
+    await page.waitForTimeout(100);
+    landed = Math.max(landed, (await now(page)).gain ?? 0);
+  }
+  check(landed > 0.15 && landed < 0.5, `the hand landing on them is heard: a soft breath of their sound (gain up to ${landed.toFixed(2)})`);
+  await page.waitForTimeout(900);
   const still = await now(page);
-  check(still.feel?.material === 'stones' && still.gain < 0.08 && still.rms < 0.002, `a still hand on the rocks makes no sound (gain ${still.gain?.toFixed(2)})`);
+  check(still.feel?.material === 'stones' && still.gain < 0.08, `after it a still hand on the rocks makes no sound (gain ${still.gain?.toFixed(2)})`);
+  check(/ask/.test(still.ring || '') && /stroke/i.test(still.words || ''), `and the ring and the words ask for the stroke (${still.ring}, “${still.words}”)`);
   await page.mouse.move(rocks.x + 90, rocks.y, { steps: 8 });
   await page.mouse.move(rocks.x - 90, rocks.y, { steps: 8 });
   const moved = await now(page);
   check(moved.gain > 0.5 && moved.rms > 0.003, `moving it does: ${MATERIALS.stones.what} (gain ${moved.gain.toFixed(2)}, sounding at ${moved.rms.toFixed(4)})`);
+  check(!/ask/.test(moved.ring || '') && moved.words === null, 'and they stop asking once the hand moves');
   await page.mouse.up();
   await page.waitForTimeout(600);
 
@@ -181,11 +238,22 @@ const now = (page) => page.evaluate(() => {
   const sun = await screenOf(page, 'sun');
   const playsBefore = (await now(page)).plays;
   await page.mouse.move(sun.x, sun.y, { steps: 3 });
+  await page.waitForTimeout(700);
+  const overSun = await now(page);
+  check(/play/i.test(overSun.words || '') && ![over.cursor, overRocks.cursor, 'grab'].includes(overSun.cursor), `over the sun the pointer and the words are those of a thing that plays notes (“${overSun.words}”)`);
   await page.mouse.down();
   await page.waitForTimeout(900);
   const onSun = await now(page);
   await page.mouse.up();
   check(onSun.feel === null && onSun.plays > playsBefore, `the sun cannot be touched: a press plays its notes (${onSun.plays - playsBefore} note)`);
+  // Dragging the view from an empty part of the picture.
+  await page.waitForTimeout(400);
+  await page.mouse.move(sun.x + 330, sun.y + 60, { steps: 3 });
+  await page.mouse.down();
+  await page.mouse.move(sun.x + 380, sun.y + 70, { steps: 4 });
+  const dragging = await now(page);
+  await page.mouse.up();
+  check(dragging.cursor === 'grabbing' && dragging.ring === null, `a press on nothing turns the view: a closed hand, and no ring (${dragging.cursor})`);
   check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await page.close();
 }
@@ -213,10 +281,45 @@ const now = (page) => page.evaluate(() => {
   const peak = Math.max(...during.map((x) => x.gain ?? 0));
   const loud = Math.max(...during.map((x) => x.rms));
   check(peak > 0.25 && peak < 0.9 && loud > 0.002, `its hand is slow: the sound swells and never shouts (gain at most ${peak.toFixed(2)})`);
-  check(during.every((x) => x.states[first.id] === 'singing'), `${first.id} goes on singing underneath, softly (music at ${Math.min(...during.map((x) => x.hush)).toFixed(2)})`);
+  check(during.every((x) => x.states[first.id] === 'singing'), `${first.id} goes on singing underneath, as loud as before (music at ${Math.min(...during.map((x) => x.levels[0]))} of ${samples[0].levels[0]})`);
   const end = samples[samples.length - 1];
-  check(end.feel === null && end.felt.some((f) => f[1] === first.id && f[4] === 'guide') && end.hush > 0.85, `then it lets go, the music returns and the touch is in the log (${JSON.stringify(end.felt)})`);
+  check(end.feel === null && end.felt.some((f) => f[1] === first.id && f[4] === 'guide'), `then it lets go, and the touch is in the log (${JSON.stringify(end.felt)})`);
   await shot(page, 'touch-guide');
+  check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+  await page.close();
+}
+
+// ---------- the classic set ----------
+{
+  const { page, errors } = await open('&feel=classic&touch=1.5');
+  const offered = await page.evaluate(() => ({
+    row: !document.getElementById('feelSetRow').hidden,
+    set: document.getElementById('feelSet').value,
+    sets: [...document.getElementById('feelSet').options].map((o) => o.textContent),
+    note: document.getElementById('feelNote').textContent,
+  }));
+  check(offered.row && offered.set === 'classic' && offered.sets.length === 2, `the two sets can be chosen between, and ?feel=classic chooses the classic one (${offered.sets.join(' / ')})`);
+  check(/classic ASMR/i.test(offered.note) && /CC BY-SA 3\.0/.test(offered.note), `the note says what the set is and credits it (“${offered.note}”)`);
+  const needed = soundsOf(SCENES[0], 'classic');
+  await page.waitForFunction((ids) => ids.every((id) => window.videoRoom.feelBank.has(id)), needed, { timeout: 30000 });
+  check(needed.every((id) => MATERIALS[id]?.kind === 'classic' || id.endsWith('-classic')), `the beach's classic recordings are loaded (${needed.join(', ')})`);
+  await page.click('#startLook');
+  await page.waitForFunction(() => window.videoRoom.state.session, null, { timeout: 15000 });
+  await page.mouse.move(330, 90);
+  await waitUntil(page, 3);
+  await turnTo(page, 'sea');
+  await page.waitForTimeout(600);
+  const sea = await screenOf(page, 'sea');
+  await now(page); // (the meter on the touch is put in before the press, so that it has something to read)
+  await page.mouse.move(sea.x, sea.y, { steps: 3 });
+  await page.mouse.down();
+  await page.waitForTimeout(1200);
+  const held = await now(page);
+  await page.mouse.up();
+  check(held.feel?.material === 'water' && held.sound === 'water-classic' && held.rms > 0.002, `the sea is still water to the touch, heard as its classic recording (${held.sound}, sounding at ${held.rms.toFixed(4)}, ${JSON.stringify(held.feel)})`);
+  check(Math.abs(held.bus - TOUCH.level * 1.5) < 1e-6, `?touch=1.5 makes the touch half as loud again (${held.bus})`);
+  const set = await page.evaluate(() => window.videoRoom.state.session.feelSet);
+  check(set === 'classic', 'and the session remembers which set it played, for the log');
   check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await page.close();
 }
@@ -238,7 +341,8 @@ const now = (page) => page.evaluate(() => {
   await page.waitForTimeout(900);
   const pressed = await now(page);
   await page.mouse.up();
-  check(pressed.feel === null && pressed.gain === null && pressed.plays >= 1 && pressed.hush > 0.95, `then a press plays the sea's notes as before, and nothing is touched (${pressed.plays} note)`);
+  check(pressed.feel === null && pressed.gain === null && pressed.plays >= 1, `then a press plays the sea's notes as before, and nothing is touched (${pressed.plays} note)`);
+  check(Object.values(pressed.marks).every((x) => x.kind === 'play'), `and every thing carries the mark of one that plays notes (${Object.values(pressed.marks).map((x) => x.kind).join(', ')})`);
   check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await page.close();
 }
