@@ -813,3 +813,11 @@ first (a video encode running alongside makes everything stutter, and can fail t
 | `tools/live-check.mjs` | Checks with yt-dlp that the six cameras are live, and makes a sheet of frames from their live edge |
 | `tools/live-browser-check.mjs` | Automated check of the live page in Chrome |
 
+## Licence
+
+This project's own code and documents are under the MIT licence: see [LICENSE](LICENSE).
+
+What comes from others keeps its own terms. A-Frame in `vendor/` is MIT-licensed, with its
+licence beside it, and the instrument samples in `assets/samples/` are public domain (CC0). The
+videos and the sound recordings that the setup and preparation tools download are not in this
+repository, and this licence does not cover them: see [Videos and rights](#videos-and-rights).

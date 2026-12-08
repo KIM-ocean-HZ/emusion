@@ -1,6 +1,7 @@
 {
   "name": "emusion",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Emusion: 360° video with music that follows the scene and the gaze",
   "scripts": {
