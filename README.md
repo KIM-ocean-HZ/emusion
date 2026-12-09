@@ -357,6 +357,15 @@ With it on, a press that stays put on a thing touches it instead of playing its 
 | Lets go | The sound fades, and the thing, woken by the touch and still pointed at, sings. |
 | Presses on something that cannot be touched (the sun, the mist, a far valley) | Its notes, as without the option. 50 of the 59 things can be touched. |
 
+**Turning it down or off.** During a session that touches things, the Sounds panel begins with
+the touch ("Up close"): a switch and a slider, found with two taps on a phone. The slider makes
+the touch softer, or louder up to half as loud again, moving there smoothly; the touch's ceiling
+still holds. Switched off (or turned right down), touching stops: a touch in progress fades, a
+press plays notes again, the guide touches nothing more, and the marks say so. The music and the
+place's sounds are not changed. Switched on again, it carries on. The session's log keeps each
+change in its actions (`touch off`, `touch on`, `touch level 50`), the touches, the set and the
+level the session was set to with `?touch=` (`touchLevel`).
+
 With "Guide me" the guide touches for the listener: each thing once, a little into the first
 section it sings in, for seven seconds, with a hand that moves like a slow breath across it. The
 thing goes on singing underneath, softly. The same recording is not played twice running: after
@@ -770,7 +779,10 @@ The browser checks open the page in Chrome through Playwright (install it in thi
   out, louder and brighter with the hand's speed and on the side the hand is on; nothing else is
   turned down meanwhile; the thing wakes and sings afterwards; a thing that cannot be touched
   plays notes; the guide touches when it planned to; the classic set plays its own recordings;
-  what the listener last chose decides, not the link (a link to the classic set, changed to the
+  the Sounds panel begins with the touch, whose slider makes it softer and whose switch turns
+  touching off (a press then plays notes, the music and the place unchanged) and on again, each
+  change logged, and on a phone two taps turn it off while the music goes on; what the listener
+  last chose decides, not the link (a link to the classic set, changed to the
   other set, plays and logs that set; switched off, it touches nothing and logs nothing); without
   its recordings the option is shown off, cannot be switched on and says why; `?feel=0` leaves it
   out; without the option a press plays notes as before.

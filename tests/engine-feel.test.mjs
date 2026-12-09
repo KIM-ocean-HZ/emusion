@@ -111,6 +111,38 @@ test('a session can ask for the touch a little louder or softer', () => {
   assert.equal(music.touchBus.gain.value, TOUCH.level * 1.5);
 });
 
+test('during a session the listener can turn the touch down, off or up: it moves there smoothly, and nothing else moves', () => {
+  const { music, ctx } = session();
+  const made = ctx.gains.length;
+  const others = () => ctx.gains.slice(0, made).filter((g) => g !== music.touchBus).map((g) => g.gain.value);
+  const before = others();
+  music.setTouchShare(0.5);
+  assert.equal(music.touchBus.gain.value, TOUCH.level * 0.5);
+  assert.ok(music.touchBus.gain.timeConstant >= 0.05, 'it does not jump');
+  music.setTouchShare(0);
+  assert.equal(music.touchBus.gain.value, 0, 'off is silent');
+  music.setTouchShare(1.5);
+  assert.equal(music.touchBus.gain.value, TOUCH.level * 1.5);
+  assert.equal(music.touchLimit.threshold.value, TOUCH.ceiling, 'and the ceiling still holds');
+  assert.deepEqual(others(), before, 'the music and the place are as they were');
+});
+
+test('the listener\'s share is of the level the session was set to, and a new session starts from all of it', () => {
+  const scene = SCENES[0];
+  const music = new MusicEngine();
+  music.unlock();
+  const tl = timeline(240, { arrive: 30, gap: 16, settle: 35 });
+  const things = scene.things.slice(0, 2).map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
+  music.start(scene, things, tl, { seed: 3, level: LEVELS.medium, mix: {}, touchLevel: 1.5 });
+  clearInterval(music.timer);
+  music.setTouchShare(0.5);
+  assert.equal(music.touchBus.gain.value, TOUCH.level * 0.75);
+  music.start(scene, things, tl, { seed: 3, level: LEVELS.medium, mix: {}, touchLevel: 1 });
+  clearInterval(music.timer);
+  assert.equal(music.touchBus.gain.value, TOUCH.level);
+  assert.equal(new MusicEngine().setTouchShare(0.5), undefined, 'before a session there is nothing to set');
+});
+
 test('letting go fades the sound out and stops its recording a moment later', () => {
   const { music, ctx } = session();
   music.touchStart(recording, { mode: 'hold' });

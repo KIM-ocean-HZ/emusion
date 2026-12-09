@@ -5,7 +5,7 @@ export class Param {
   constructor(v = 0) { this.value = v; }
   setValueAtTime(v) { this.value = v; return this; }
   linearRampToValueAtTime(v) { this.value = v; return this; }
-  setTargetAtTime(v) { this.value = v; return this; }
+  setTargetAtTime(v, at, timeConstant) { this.value = v; this.timeConstant = timeConstant; return this; } // (how quickly it moves there, kept)
   cancelScheduledValues() { return this; }
 }
 class Node {

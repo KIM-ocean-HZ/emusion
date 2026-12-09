@@ -441,8 +441,10 @@ async function start(mode) {
     walking: null, // a walk in progress
     lightsFrom: tl.arrive + 4, // when the lights on the path show
     visited: {}, // what the things of nodes left behind did, for the log
-    feelOn: wantsFeel(), // a press touches a thing instead of playing it (the owner's experiment)
+    feelBegan: wantsFeel(), // the session began touching things (the owner's experiment)
+    feelOn: wantsFeel(), // a press touches a thing instead of playing it; the listener can switch it off
     feelSet: feelSet(), // with which set of recordings
+    touchShare: 1, // the listener's share of the touch's level (the Sounds panel)
     feel: null, // the touch in progress
     felt: [], // the touches so far, for the log
     touches: null, // when the guide touches what
@@ -483,6 +485,7 @@ async function start(mode) {
   $('soundsBtn').hidden = sceneEl.is('vr-mode');
   $('guideBtn').hidden = sceneEl.is('vr-mode');
   $('endBtn').hidden = sceneEl.is('vr-mode');
+  showTouchMix(session);
   $('mixerFloat').appendChild($('mixer'));
   explorer.begin(things, { guided, cues, tl: guideTimeline(session) });
   if (tutorial) $('coach').hidden = false;
@@ -672,8 +675,9 @@ function finish(early) {
     guided: s.guided,
     guideSeconds: Math.round(s.guideSeconds),
     arrangement: s.guided ? s.cues.map((c) => [c.id, Math.round(c.from), Math.round(c.to)]) : undefined,
-    feel: s.feelOn ? s.felt : undefined,
-    feelSet: s.feelOn ? s.feelSet : undefined,
+    feel: s.feelBegan ? s.felt : undefined,
+    feelSet: s.feelBegan ? s.feelSet : undefined,
+    touchLevel: s.feelBegan ? TOUCH_LEVEL : undefined, // ?touch=; the listener's own changes are in the actions
     startedAt: s.startedAt,
     endedAt: new Date().toISOString(),
     endedEarly: early,
@@ -701,6 +705,7 @@ function finish(early) {
     $('soundsBtn').hidden = true;
     $('guideBtn').hidden = true;
     $('mixerFloat').hidden = true;
+    $('touchMix').hidden = true;
     $('coach').hidden = true;
     for (const el of Object.values(natureEls)) el.pause();
     $('end').hidden = false;
@@ -1247,8 +1252,47 @@ function feelOf(s, th) {
 // When the guide touches what (again on arriving at another spot of a walk). Whether a
 // recording has loaded is asked when its moment comes, not now.
 function planTouches(s) {
-  s.touches = s.feelOn ? guideTouches(s.cues, s.things, (id) => materialOf(s.scene, id)) : null;
+  s.touches = s.feelBegan ? guideTouches(s.cues, s.things, (id) => materialOf(s.scene, id)) : null;
 }
+
+// ---------- the up-close sound during a session (the first row of Sounds) ----------
+
+// In a session that touches things, the Sounds panel begins with the touch: how loud it is, and
+// a switch for it. Switched off (or turned right down), touching stops: a touch in progress fades,
+// a press plays notes again, the guide touches nothing, and the marks say so; the music and the
+// place's sounds are not changed. Switched on again, it carries on. The log keeps each change.
+function showTouchMix(s) {
+  $('touchMix').hidden = !s.feelBegan;
+  $('touchOn').checked = s.feelOn;
+  $('touchVol').value = String(Math.round(100 * s.touchShare));
+}
+
+function applyTouchMix() {
+  const s = state.session;
+  if (!s?.feelBegan || state.ending) return;
+  const share = Number($('touchVol').value) / 100;
+  const on = $('touchOn').checked && share > 0;
+  s.touchShare = share;
+  music.setTouchShare(share);
+  if (on === s.feelOn) return;
+  const t = music.sessionTime();
+  if (!on && s.feel) endFeel(s, t);
+  s.feelOn = on;
+  s.actions.push([Math.round(t * 10) / 10, 'touch', on ? 'on' : 'off']);
+}
+
+$('touchOn').addEventListener('change', () => {
+  if ($('touchOn').checked && Number($('touchVol').value) === 0) $('touchVol').value = '100';
+  applyTouchMix();
+});
+$('touchVol').addEventListener('input', () => {
+  $('touchOn').checked = Number($('touchVol').value) > 0;
+  applyTouchMix();
+});
+$('touchVol').addEventListener('change', () => {
+  const s = state.session;
+  if (s?.feelBegan && !state.ending) s.actions.push([Math.round(music.sessionTime() * 10) / 10, 'touch', 'level', Number($('touchVol').value)]);
+});
 
 // How far to the right of the middle of the view a direction lies, in degrees.
 function rightOfView(dir) {

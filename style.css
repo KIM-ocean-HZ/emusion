@@ -165,6 +165,11 @@ h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
 #controls button, #endBtn { opacity: 0.75; }
 #controls button:hover, #controls button:focus-visible, #endBtn:hover, #endBtn:focus-visible { opacity: 1; }
 .panel.floating { top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); left: auto; right: 12px; transform: none; width: min(420px, calc(100vw - 24px)); }
+/* However short the screen, the panel's first row stays on it: the panel scrolls instead. */
+.panel.floating { max-height: calc(100vh - 88px); max-height: calc(100dvh - 88px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
+/* The touch, first in the Sounds panel during a session that touches things. */
+#touchMix { margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+#touchMix .small { margin: 2px 0 0; }
 
 #guideBtn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 #endBtn {

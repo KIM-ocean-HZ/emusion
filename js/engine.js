@@ -177,6 +177,8 @@ export class MusicEngine {
     // loud stroke would press them down after all.
     this.touchBus = c.createGain();
     this.touchBus.gain.value = TOUCH.level;
+    this.touchLevel = 1; // the session's own setting (?touch=)
+    this.touchShare = 1; // and the listener's share of it (the Sounds panel)
     this.touchLimit = c.createDynamicsCompressor();
     this.touchLimit.threshold.value = TOUCH.ceiling;
     this.touchLimit.knee.value = 0;
@@ -377,6 +379,8 @@ export class MusicEngine {
     this.master.gain.linearRampToValueAtTime(0.9, now + 5);
     this.music.gain.value = level.music.level * musicLevel;
     this.natureLevel = level.music.nature * ambienceLevel;
+    this.touchLevel = touchLevel;
+    this.touchShare = 1;
     this.touchBus.gain.value = TOUCH.level * touchLevel;
     this.nature.gain.value = this.natureLevel;
     this.#buildNature(scene, things, mix);
@@ -745,6 +749,14 @@ export class MusicEngine {
     t.gain.gain.setTargetAtTime(strokeGain(speed, t.mode), now, 0.06);
     t.tone.frequency.setTargetAtTime(strokeTone(speed), now, 0.08);
     t.pan.pan?.setTargetAtTime(pan, now, 0.1);
+  }
+
+  // The listener's share of the touch's level (the Sounds panel): 1 as it is set, 0 silent, more
+  // for louder. It moves there smoothly, so that nothing jumps, and the ceiling still holds.
+  setTouchShare(share) {
+    if (!this.ctx || !this.touchBus) return;
+    this.touchShare = Math.max(0, share);
+    this.touchBus.gain.setTargetAtTime(TOUCH.level * this.touchLevel * this.touchShare, this.ctx.currentTime, 0.08);
   }
 
   // The hand lets go: the sound fades.

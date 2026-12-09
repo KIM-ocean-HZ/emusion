@@ -18,7 +18,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 const require = createRequire(process.env.PLAYWRIGHT_FROM || new URL('../package.json', import.meta.url));
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 const { TOUCH, FEEL, MATERIALS, soundsOf } = await import('../js/feel.js');
 const { SCENES } = await import('../js/scenes.js');
 
@@ -30,8 +30,8 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
 
-async function open(query, { look = 'free', level = 'low', before = null } = {}) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+async function open(query, { look = 'free', level = 'low', before = null, device = null } = {}) {
+  const page = device ? await (await browser.newContext(device)).newPage() : await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
@@ -338,6 +338,70 @@ const now = (page) => page.evaluate(() => {
   check(Math.abs(held.bus - TOUCH.level * 1.5) < 1e-6, `?touch=1.5 makes the touch half as loud again (${held.bus})`);
   const set = await page.evaluate(() => window.videoRoom.state.session.feelSet);
   check(set === 'classic', 'and the session remembers which set it played, for the log');
+  check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+  await page.close();
+}
+
+// ---------- the up-close sound during a session: the first row of Sounds ----------
+{
+  const { page, errors } = await open('&feel=1');
+  await page.waitForFunction(() => window.videoRoom.feelBank.has('water'), null, { timeout: 30000 });
+  await page.click('#startLook');
+  await page.waitForFunction(() => window.videoRoom.state.session, null, { timeout: 15000 });
+  await page.mouse.move(330, 90);
+  await waitUntil(page, ARRIVE + 1);
+  const before = await now(page);
+  await page.click('#soundsBtn');
+  await page.waitForTimeout(300);
+  const panel = await page.evaluate(() => ({
+    first: [...document.querySelectorAll('#mixerFloat h2')].find((h) => h.checkVisibility())?.textContent,
+    on: document.getElementById('touchOn').checked,
+    level: Number(document.getElementById('touchVol').value),
+  }));
+  check(panel.first === 'Up close' && panel.on && panel.level === 100, `the Sounds panel begins with the touch, switched on at its own level (“${panel.first}”, ${panel.level})`);
+  await page.locator('#touchVol').fill('50');
+  await page.waitForTimeout(500);
+  const half = await now(page);
+  check(Math.abs(half.bus - TOUCH.level * 0.5) < 0.05, `turned down, the touch is softer (${half.bus.toFixed(2)} of ${TOUCH.level})`);
+  await page.locator('#touchOn').uncheck();
+  await page.waitForTimeout(300);
+  await page.click('#soundsBtn');
+  const off = await page.evaluate(() => window.videoRoom.state.session.feelOn);
+  const pressed = await pressSea(page);
+  check(off === false && pressed.feel === null && pressed.plays >= 1, `switched off, a press on the sea plays its notes again (${pressed.plays} note)`);
+  check(pressed.marks.sea.kind === 'play', `and its mark says so (${pressed.marks.sea.kind})`);
+  check(JSON.stringify(pressed.levels.slice(0, 2)) === JSON.stringify(before.levels.slice(0, 2)) && pressed.t > before.t, `the music and the place go on as they were (${before.levels.slice(0, 2).join(', ')} → ${pressed.levels.slice(0, 2).join(', ')})`);
+  await page.click('#soundsBtn');
+  await page.locator('#touchOn').check();
+  await page.click('#soundsBtn');
+  const again = await pressSea(page);
+  check(again.feel?.material === 'water' && Math.abs(again.bus - TOUCH.level * 0.5) < 0.05, `switched on again, the sea is touched, at the level it was turned down to (${again.bus.toFixed(2)})`);
+  await page.keyboard.press('e');
+  await page.waitForTimeout(300);
+  const logged = await lastLog(page);
+  const changes = logged.actions.filter((a) => a[1] === 'touch').map((a) => a.slice(2).join(' '));
+  check(changes.join(', ') === 'level 50, off, on' && logged.feel?.length >= 1, `the log keeps each change (${changes.join(', ')}) and the touches (${logged.feel?.length})`);
+  check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+  await page.close();
+}
+{
+  // On a phone: two taps, and the music goes on.
+  const { page, errors } = await open('&feel=1', { device: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } } });
+  await page.locator('#startLook').tap();
+  await page.waitForFunction(() => window.videoRoom.state.session, null, { timeout: 15000 });
+  await page.waitForTimeout(2500);
+  const music = () => page.evaluate(() => ({ level: window.videoRoom.music.music.gain.value, t: window.videoRoom.music.sessionTime(), ending: window.videoRoom.state.ending }));
+  const before = await music();
+  await page.locator('#soundsBtn').tap();
+  await page.waitForTimeout(300);
+  const box = await page.evaluate(() => { const r = document.getElementById('touchOn').getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+  check(box.top >= 0 && box.bottom <= 844, `on a phone the switch is on the screen as soon as Sounds is open (${Math.round(box.top)}–${Math.round(box.bottom)} px)`);
+  await page.locator('#touchOn').tap();
+  await page.waitForTimeout(1500);
+  const after = await music();
+  const off = await page.evaluate(() => window.videoRoom.state.session.feelOn);
+  check(off === false && !after.ending && after.t > before.t + 1 && after.level === before.level, `a tap on Sounds and a tap on the switch turn the touch off, and the music goes on as it was (${before.level} → ${after.level})`);
+  await shot(page, 'touch-sounds-phone');
   check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await page.close();
 }
