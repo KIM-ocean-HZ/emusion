@@ -126,8 +126,8 @@ a phone (motion sensors work, because the link is HTTPS) or a headset. Nobody ne
 | `?debug=1` | Rings around the things (grey asleep, white stirring, gold singing, blue remembered) and live values (H hides them) |
 | `?tutorial=1` / `?tutorial=0` | Always or never teach the first minute (by default it is taught once on each device; "More settings" has a switch) |
 | `?layers=0` | The plain picture: no colour layer and no motes of light (the veil under the camera on the walk stays) |
-| `?feel=1` / `?feel=0` | Switch "Touch things" on or off (the owner's ASMR experiment on this branch; off by default, and offered only where its recordings have been made) |
-| `?feel=classic` / `?feel=natural` | Switch it on with that set of recordings: classic ASMR sounds for everything, or the things themselves |
+| `?feel=1` / `?feel=0` | Start with "Touch things" switched on, or do not offer it at all (the owner's ASMR experiment on this branch; off by default). A link only sets where the switch starts: the listener can still change it under "More settings", and what they last chose is what a session plays and logs |
+| `?feel=classic` / `?feel=natural` | Start with it on and that set of recordings chosen: classic ASMR sounds for everything, or the things themselves (again only where the choice starts) |
 | `?touch=1.5` | Make the touch louder (or `0.7`, softer) than it is set |
 | `?marks=0` | Hide the mark on each thing that says what it answers to |
 | `?glow=0` | Hide the light and ring on each thing |
@@ -340,6 +340,11 @@ experiment: it is kept off the room's branch, and in the page it is off
 unless switched on ("Touch things to hear them up close" under "More settings", or `?feel=1`).
 Only some people respond to such sounds at all (Poerio et al. 2018), which is one reason it is an
 option and not the experience.
+
+What the listener last chose is what a session plays and what its log says: a link (`?feel=1`,
+`?feel=classic`) only sets where the switch and the choice of set start. Where the recordings have
+not been prepared, the switch is shown off, cannot be switched on, and says so ("Not on this
+device"), so that a facilitator who expected it sees that it is missing; `?feel=0` leaves it out.
 
 With it on, a press that stays put on a thing touches it instead of playing its notes
 ([`js/feel.js`](js/feel.js)):
@@ -762,9 +767,13 @@ The browser checks open the page in Chrome through Playwright (install it in thi
 
 - **touch-check:** the option is offered and credited; a press that stays put touches (water is
   heard at once, a surface only when the hand moves); the touch's own sound is measured coming
-  out, louder and brighter with the hand's speed and on the side the hand is on; the music steps
-  back and returns; the thing wakes and sings afterwards; a thing that cannot be touched plays
-  notes; the guide touches when it planned to; without the option a press plays notes as before.
+  out, louder and brighter with the hand's speed and on the side the hand is on; nothing else is
+  turned down meanwhile; the thing wakes and sings afterwards; a thing that cannot be touched
+  plays notes; the guide touches when it planned to; the classic set plays its own recordings;
+  what the listener last chose decides, not the link (a link to the classic set, changed to the
+  other set, plays and logs that set; switched off, it touches nothing and logs nothing); without
+  its recordings the option is shown off, cannot be switched on and says why; `?feel=0` leaves it
+  out; without the option a press plays notes as before.
 
 The live browser check opens `live.html` against the real streams and weather and checks that at
 least four of the six streams play, the weather arrives for all six, the music follows the world

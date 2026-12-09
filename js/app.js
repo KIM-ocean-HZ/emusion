@@ -28,7 +28,10 @@ const GLOW = params.get('glow') !== '0';
 const LAYERS = params.get('layers') !== '0'; // the picture shows the music (layers.js)
 const MARKS = GLOW && params.get('marks') !== '0'; // each thing shows what it answers to (marks.js)
 const TOUCH_LEVEL = Number(params.get('touch')) || 1; // the touch louder (1.5) or softer (0.7) than it is set
-const FEEL_PARAM = params.get('feel'); // '1': touch things (the owner's experiment, feel.js); '0': never; 'natural' or 'classic': with that set of recordings
+// Touching things (the owner's experiment, feel.js): where the option starts. '1': on; 'natural'
+// or 'classic': on, with that set of recordings; '0': not offered at all. The listener's own last
+// choice under "More settings" decides what a session plays.
+const FEEL_PARAM = params.get('feel');
 const MUSIC_LEVEL = Number(params.get('music')) || 1;
 const AMBIENCE_LEVEL = Number(params.get('amb')) || 1;
 const Q_PARAM = ['uhd', 'hd', 'sd'].includes(params.get('q')) ? params.get('q') : null;
@@ -1214,10 +1217,12 @@ function showMusic(s, t, phase, dt) {
 
 const feelBank = new FeelBank();
 let feelAvailable = [];
+let feelOffered = false; // the recordings are here and the option was not taken away (?feel=0)
 
+// Whether a session started now touches things: what the listener last chose. A link (?feel=)
+// only sets where that choice starts, so what is shown is always what is played, and logged.
 function wantsFeel() {
-  if (FEEL_PARAM === '0' || !feelAvailable.length) return false;
-  return FEEL_PARAM === '1' || FEEL_PARAM in SETS || $('feel').checked;
+  return feelOffered && $('feel').checked;
 }
 
 // The sets this copy of the project has recordings for: the first always, the classic one if
@@ -1226,9 +1231,9 @@ function setsAvailable() {
   return Object.keys(SETS).filter((id) => id === DEFAULT_SET || feelAvailable.some((m) => SOUNDS[m.id]?.for));
 }
 
-// The set of recordings chosen (js/feel.js SETS).
+// The set of recordings chosen (js/feel.js SETS): again the listener's last choice.
 function feelSet() {
-  const asked = FEEL_PARAM in SETS ? FEEL_PARAM : $('feelSet').value;
+  const asked = $('feelSet').value;
   return setsAvailable().includes(asked) ? asked : DEFAULT_SET;
 }
 
@@ -1313,13 +1318,23 @@ function feelFrame(s, t, dt, cam) {
   music.touchMove({ speed, pan: strokePan(rightOfView(dir), 25) });
 }
 
-// The option is offered only where the recordings have been prepared (tools/prepare-touch.mjs),
-// with the choice between the sets that were made and the credit their licences ask for.
+// The option can be switched on only where the recordings have been prepared
+// (tools/prepare-touch.mjs), with the choice between the sets that were made and the credit their
+// licences ask for. Where they have not been, it is shown switched off and says why, so that a
+// facilitator who expected it sees that it is missing instead of a switch that does nothing.
 async function offerFeel() {
+  if (FEEL_PARAM === '0') return; // sessions without it: not offered at all
   feelAvailable = await feelBank.available();
-  if (!feelAvailable.length) return;
-  const sets = setsAvailable();
   $('feelRow').hidden = false;
+  if (!feelAvailable.length) {
+    $('feel').checked = false;
+    $('feel').disabled = true;
+    $('feelNote').textContent = 'Not on this device: its touch recordings have not been prepared.';
+    $('feelNote').hidden = false;
+    return;
+  }
+  feelOffered = true;
+  const sets = setsAvailable();
   $('feel').checked = FEEL_PARAM === '1' || FEEL_PARAM in SETS;
   $('feelSet').replaceChildren(...sets.map((id) => new Option(SETS[id].label, id)));
   if (sets.includes(FEEL_PARAM)) $('feelSet').value = FEEL_PARAM;

@@ -30,11 +30,12 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
 
-async function open(query, { look = 'free', level = 'low' } = {}) {
+async function open(query, { look = 'free', level = 'low', before = null } = {}) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
+  if (before) await before(page);
   await page.goto(`${base}?q=sd&arrive=${ARRIVE}&gap=5&tutorial=0&min=3${query}`);
   await page.locator('.card').nth(0).click();
   await page.evaluate(() => { document.getElementById('more').open = true; });
@@ -46,6 +47,23 @@ async function open(query, { look = 'free', level = 'low' } = {}) {
 const sessionTime = (page) => page.evaluate(() => window.videoRoom.music.sessionTime());
 async function waitUntil(page, seconds) {
   while ((await sessionTime(page)) < seconds) await page.waitForTimeout(100);
+}
+const lastLog = (page) => page.evaluate(() => { const log = JSON.parse(localStorage.getItem('videoRoomLog')) || []; return log[log.length - 1]; });
+const shown = (page, id) => page.evaluate((id) => document.getElementById(id).checkVisibility(), id);
+// Presses the sea and holds it still for a moment: what is touched, and what is played.
+async function pressSea(page) {
+  await page.mouse.move(330, 90);
+  await waitUntil(page, ARRIVE + 1);
+  await turnTo(page, 'sea');
+  await page.waitForTimeout(600);
+  const sea = await screenOf(page, 'sea');
+  await now(page); // (the meter on the touch is put in before the press, so that it has something to read)
+  await page.mouse.move(sea.x, sea.y, { steps: 3 });
+  await page.mouse.down();
+  await page.waitForTimeout(1200);
+  const held = await now(page);
+  await page.mouse.up();
+  return held;
 }
 const shot = async (page, name) => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`) }); };
 const turnTo = (page, id) => page.evaluate((id) => {
@@ -320,6 +338,73 @@ const now = (page) => page.evaluate(() => {
   check(Math.abs(held.bus - TOUCH.level * 1.5) < 1e-6, `?touch=1.5 makes the touch half as loud again (${held.bus})`);
   const set = await page.evaluate(() => window.videoRoom.state.session.feelSet);
   check(set === 'classic', 'and the session remembers which set it played, for the log');
+  check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+  await page.close();
+}
+
+// ---------- the listener's last choice decides, not the link ----------
+{
+  // A link that starts the option on with the classic set, changed by the listener: first to the
+  // other set, then off. What is shown is what is played, and what is logged.
+  const { page, errors } = await open('&feel=classic');
+  await page.selectOption('#feelSet', 'natural');
+  const note = await page.evaluate(() => document.getElementById('feelNote').textContent);
+  check(/as they were recorded/.test(note), `choosing the other set changes what the note says (“${note}”)`);
+  await page.locator('#feel').uncheck();
+  check(!(await shown(page, 'feelSetRow')) && !(await shown(page, 'feelNote')), 'switched off, the choice of set and its note go away');
+  await page.click('#startLook');
+  await page.waitForFunction(() => window.videoRoom.state.session, null, { timeout: 15000 });
+  check((await page.evaluate(() => window.videoRoom.state.session.feelOn)) === false, 'a session started then does not touch things, though the link asked for the classic set');
+  const held = await pressSea(page);
+  check(held.feel === null && held.gain === null && held.plays >= 1, `a press on the sea plays its notes (${held.plays} note)`);
+  await page.keyboard.press('e');
+  await page.waitForTimeout(300);
+  const logged = await lastLog(page);
+  check(logged.feel === undefined && logged.feelSet === undefined, 'and the log says nothing was touched');
+  check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+  await page.close();
+}
+{
+  // The same link, with the listener choosing the other set and leaving the option on.
+  const { page, errors } = await open('&feel=classic');
+  await page.selectOption('#feelSet', 'natural');
+  const needed = soundsOf(SCENES[0], 'natural');
+  await page.waitForFunction((ids) => ids.every((id) => window.videoRoom.feelBank.has(id)), needed, { timeout: 30000 });
+  await page.click('#startLook');
+  await page.waitForFunction(() => window.videoRoom.state.session, null, { timeout: 15000 });
+  const held = await pressSea(page);
+  check(held.feel?.material === 'water' && held.sound === 'water', `the set the listener chose is the one played: the sea is heard as ${held.sound}`);
+  await page.keyboard.press('e');
+  await page.waitForTimeout(300);
+  const logged = await lastLog(page);
+  check(logged.feelSet === 'natural' && logged.feel?.some((f) => f[1] === 'sea'), `and logged (${logged.feelSet}, ${JSON.stringify(logged.feel)})`);
+  check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+  await page.close();
+}
+
+// ---------- where the recordings have not been prepared, and ?feel=0 ----------
+{
+  const missing = (page) => page.route('**/assets/touch/manifest.json', (r) => r.fulfill({ status: 404, body: '' }));
+  const { page, errors } = await open('&feel=1', { before: missing });
+  await page.waitForFunction(() => !document.getElementById('feelRow').hidden, null, { timeout: 10000 });
+  const offered = await page.evaluate(() => ({
+    disabled: document.getElementById('feel').disabled,
+    on: document.getElementById('feel').checked,
+    note: document.getElementById('feelNote').checkVisibility() ? document.getElementById('feelNote').textContent : '',
+  }));
+  check(offered.disabled && !offered.on && /not been prepared/.test(offered.note), `without its recordings the option is shown switched off, cannot be switched on, and says why (“${offered.note}”)`);
+  check(!(await shown(page, 'feelSetRow')), 'and offers no choice of set');
+  await page.click('#startLook');
+  await page.waitForFunction(() => window.videoRoom.state.session, null, { timeout: 15000 });
+  check((await page.evaluate(() => window.videoRoom.state.session.feelOn)) === false, 'a session then touches nothing, as the page said');
+  const other = errors.filter((e) => !/status of 404/.test(e)); // (the missing list is reported by the browser)
+  check(other.length === 0, `no other errors in the page${other.length ? `: ${other.join(' | ')}` : ''}`);
+  await page.close();
+}
+{
+  const { page, errors } = await open('&feel=0');
+  await page.waitForTimeout(1500);
+  check(!(await shown(page, 'feelRow')) && !(await shown(page, 'feelSetRow')), '?feel=0 does not offer the option at all');
   check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await page.close();
 }
