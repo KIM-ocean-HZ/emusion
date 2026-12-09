@@ -741,12 +741,14 @@ export class MusicEngine {
     return true;
   }
 
-  // The hand moves: `speed` in degrees a second, `pan` where it is on the thing (-1 … 1).
-  touchMove({ speed = 0, pan = 0 } = {}) {
+  // The hand moves: `speed` in degrees a second, `pan` where it is on the thing (-1 … 1), and
+  // `on` how much of it is still on the thing (feel.js onSurface): off it, the sound goes, more
+  // slowly than a stroke changes it, and comes back as slowly.
+  touchMove({ speed = 0, pan = 0, on = 1 } = {}) {
     const t = this.touch;
     if (!t) return;
     const now = this.ctx.currentTime;
-    t.gain.gain.setTargetAtTime(strokeGain(speed, t.mode), now, 0.06);
+    t.gain.gain.setTargetAtTime(on * strokeGain(speed, t.mode), now, on < 1 ? 0.12 : 0.06);
     t.tone.frequency.setTargetAtTime(strokeTone(speed), now, 0.08);
     t.pan.pan?.setTargetAtTime(pan, now, 0.1);
   }

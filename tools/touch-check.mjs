@@ -105,8 +105,21 @@ const now = (page) => page.evaluate(() => {
   let out = 0;
   for (const x of buf) out += x * x;
   const lc = document.getElementById('camera').components['look-controls'];
+  // How far the hand on a thing is from its middle, in degrees.
+  let off = null;
+  if (s.feel?.at) {
+    const THREE = window.AFRAME.THREE;
+    const scene = document.querySelector('a-scene');
+    const rect = scene.canvas.getBoundingClientRect();
+    const eye = new THREE.Vector3();
+    scene.camera.getWorldPosition(eye);
+    const d = new THREE.Vector3(((s.feel.at.x - rect.left) / rect.width) * 2 - 1, 1 - ((s.feel.at.y - rect.top) / rect.height) * 2, 0.5).unproject(scene.camera).sub(eye).normalize();
+    const c = s.feel.th.dir;
+    off = (Math.acos(Math.max(-1, Math.min(1, d.x * c.x + d.y * c.y + d.z * c.z))) * 180) / Math.PI;
+  }
   return {
     t: music.sessionTime(),
+    off,
     feel: s.feel ? { thing: s.feel.th.id, material: s.feel.material, by: s.feel.by } : null,
     gain: music.touch ? music.touch.gain.gain.value : null,
     pan: music.touch?.pan.pan ? music.touch.pan.pan.value : null,
@@ -210,6 +223,26 @@ const now = (page) => page.evaluate(() => {
   await page.waitForTimeout(900);
   const rested = await now(page);
   check(rested.gain < 0.45, `and settles when the hand rests (gain ${rested.gain.toFixed(2)})`);
+
+  // Still held, the hand slides off the sea, up into the sky: its sound goes, softly, and comes
+  // back when the hand does. Dragging away is not a way of making it louder.
+  const seaR = SCENES[0].things.find((th) => th.id === 'sea').r;
+  const trail = [];
+  for (let k = 1; k <= 9; k++) {
+    await page.mouse.move(sea.x, sea.y - 36 * k, { steps: 4 });
+    await page.waitForTimeout(90);
+    trail.push(await now(page));
+  }
+  await page.waitForTimeout(700);
+  const away = await now(page);
+  const near = trail.filter((x) => x.off <= seaR + TOUCH.edge);
+  check(away.feel?.thing === 'sea' && away.off > seaR + TOUCH.edge + TOUCH.off && away.gain < 0.02,
+    `slid ${Math.round(away.off)}° from the middle of the sea (its radius ${seaR}°), the hand no longer touches it: its sound has gone (gain ${away.gain.toFixed(3)}; on the way ${trail.map((x) => `${Math.round(x.off)}° ${x.gain.toFixed(2)}`).join(', ')})`);
+  check(near.length >= 1 && near.every((x) => x.gain > 0.3), `while the hand is still on it, or just past its edge, it is heard as before (${near.map((x) => `${Math.round(x.off)}° ${x.gain.toFixed(2)}`).join(', ')})`);
+  await page.mouse.move(sea.x, sea.y, { steps: 10 });
+  await page.waitForTimeout(900);
+  const back = await now(page);
+  check(back.feel?.thing === 'sea' && back.gain > 0.25, `back on the sea, the water is heard again (gain ${back.gain.toFixed(2)})`);
 
   await page.mouse.up();
   const releasedAt = await sessionTime(page);

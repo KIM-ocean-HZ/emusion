@@ -352,7 +352,7 @@ With it on, a press that stays put on a thing touches it instead of playing its 
 | The listener | What is heard |
 | --- | --- |
 | Presses and holds on a thing (0.3 s without moving) | A ring closes round the pointer in that time. Then the thing's own close-up recording, from somewhere in it, round and round. Water is heard softly at once. A surface answers the hand landing on it with a soft breath of its sound (0.8 s, about a third as loud as a full stroke) and is then silent until the hand moves; the ring and the words beside the pointer ask for the stroke meanwhile. A light rests on the thing under the hand. |
-| Moves the hand across it | Louder and brighter as the hand quickens, and no louder than full however quick it is. The sound sits on the side the hand is on, and never goes hard over to one ear. |
+| Moves the hand across it | Louder and brighter as the hand quickens, and no louder than full however quick it is. The sound sits on the side the hand is on, and never goes hard over to one ear. The touch stays on the thing: a hand that slides off it (more than 3° past its edge) lets its sound go over the next 5°, softly, and brings it back on returning. Dragging away is not a way of making it louder. |
 | Meanwhile | Nothing else is turned down. The music and the place's sound stay as they are, what was singing goes on, and nothing new is asked to sing. The touch is loud enough to stand above them (see "How loud a touch is"). |
 | Lets go | The sound fades, and the thing, woken by the touch and still pointed at, sings. |
 | Presses on something that cannot be touched (the sun, the mist, a far valley) | Its notes, as without the option. 50 of the 59 things can be touched. |
@@ -550,6 +550,8 @@ bundles should be downloaded from Sonniss and the tool run again, so that their 
   jumps. They do not say that a sound is pleasant, or that it sounds like the thing it is given
   to. All eight classic recordings were chosen by measurement alone (the owner auditioned only
   natural candidates), and the five of the classic set are the least certain: see above.
+- **How far past a thing's edge a stroke may go** before its sound fades (3°, then gone over 5°)
+  was set by reasoning from how far a press may land (also 3°), not by trying it on anyone.
 - **How loud the touch is was set by measurement**, to stand a few decibels above the music and
   the place on four places. Whether that is right to the ear, and on a place whose own sound is
   much louder or softer, is for the owner to settle (`?touch=`).
@@ -776,7 +778,9 @@ The browser checks open the page in Chrome through Playwright (install it in thi
 
 - **touch-check:** the option is offered and credited; a press that stays put touches (water is
   heard at once, a surface only when the hand moves); the touch's own sound is measured coming
-  out, louder and brighter with the hand's speed and on the side the hand is on; nothing else is
+  out, louder and brighter with the hand's speed and on the side the hand is on; a hand that
+  slides off the sea into the sky (to about 37° from its middle) is no longer heard, and is heard
+  again on returning; nothing else is
   turned down meanwhile; the thing wakes and sings afterwards; a thing that cannot be touched
   plays notes; the guide touches when it planned to; the classic set plays its own recordings;
   the Sounds panel begins with the touch, whose slider makes it softer and whose switch turns

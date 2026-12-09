@@ -218,6 +218,8 @@ export const TOUCH = {
   dull: 3000, // Hz: the brightness of the slowest stroke,
   bright: 18000, // and of the quickest
   pan: 0.55, // how far to one side the sound goes at most (1 would be one ear only)
+  edge: 3, // degrees beyond a thing's radius that still count as on it (as for a press, app.js)
+  off: 5, // degrees past that over which its sound fades as the hand slides off it
   smooth: 0.12, // seconds over which the hand's speed is averaged
   // The touch against everything else. Nothing is turned down for it (the owner's decision of
   // 8 December: the music may not be weakened), so it is raised instead. Measured on four places
@@ -251,6 +253,18 @@ export function strokeTone(speed) {
 // and never goes hard over.
 export function strokePan(offset, radius) {
   return TOUCH.pan * Math.tanh(offset / Math.max(4, radius));
+}
+
+// How much of a touch is heard (0–1) with the hand `offset` degrees from the middle of a thing of
+// the given radius: all of it on the thing and just beyond its edge, then less over a few degrees
+// more, to nothing. A hand that slides off lets the sound go softly, and one that comes back
+// brings it back: the touch stays on the thing's surface, and dragging it away is not a way of
+// making it louder.
+export function onSurface(offset, radius) {
+  const x = (offset - (radius + TOUCH.edge)) / TOUCH.off;
+  if (!(x > 0)) return 1;
+  if (x >= 1) return 0;
+  return 1 - x * x * (3 - 2 * x);
 }
 
 // A hand lands on a surface: how quick a stroke it is heard as, `x` seconds after the hold began.

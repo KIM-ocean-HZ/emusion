@@ -18,7 +18,7 @@ import { GROUPS, paletteOf, defaultMix } from './sounds.js';
 import { Colour, Motes } from './layers.js';
 import { WALKS, WALKING, nodeScene, walkAsPlace, linkAt, stayAt, stayCues, walkPicture } from './walks.js';
 import { Waymarks } from './waymarks.js';
-import { MATERIALS, SOUNDS, SETS, DEFAULT_SET, TOUCH, FeelBank, materialOf, soundOf, soundsOf, strokePan, guideTouches, guideStroke, landing, attentionWhileTouching } from './feel.js';
+import { MATERIALS, SOUNDS, SETS, DEFAULT_SET, TOUCH, FeelBank, materialOf, soundOf, soundsOf, strokePan, onSurface, guideTouches, guideStroke, landing, attentionWhileTouching } from './feel.js';
 import { Marks, kindOf, cursorFor, CURSORS, wordsFor, legendFor, svgOf } from './marks.js';
 import { yawPitchOf } from './explore.js';
 
@@ -1216,9 +1216,10 @@ function showMusic(s, t, phase, dt) {
 // ---------- touching things (the owner's experiment: js/feel.js) ----------
 
 // With "Touch things" switched on, a press that stays put on a thing touches it: its own close-up
-// sound is heard, as loud and bright as the hand is quick and from where the hand is, while the
-// music steps right back. Things that cannot be touched (the sun, the mist) still play notes. With
-// the guide on, the guide touches each thing once for the listener.
+// sound is heard, as loud and bright as the hand is quick, from where the hand is, and only while
+// the hand is on the thing; nothing else is turned down for it. Things that cannot be touched (the
+// sun, the mist) still play notes. With the guide on, the guide touches each thing once for the
+// listener.
 
 const feelBank = new FeelBank();
 let feelAvailable = [];
@@ -1359,7 +1360,10 @@ function feelFrame(s, t, dt, cam) {
   f.dir = f.dir.copy ? f.dir.copy(dir) : dir;
   // A surface answers the hand landing on it with a soft breath of its sound (feel.js).
   speed = MATERIALS[f.material].mode === 'stroke' ? Math.max(f.speed, landing(t - f.from)) : f.speed;
-  music.touchMove({ speed, pan: strokePan(rightOfView(dir), 25) });
+  // The touch stays on the thing: a hand that slides off it lets its sound go, softly, and brings
+  // it back on returning (feel.js onSurface). Still held, the press goes on touching it.
+  f.on = onSurface(angleBetween(dir, f.th.dir), f.th.def.r);
+  music.touchMove({ speed, pan: strokePan(rightOfView(dir), 25), on: f.on });
 }
 
 // The option can be switched on only where the recordings have been prepared

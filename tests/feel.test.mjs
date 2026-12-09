@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MATERIALS, SOUNDS, SETS, DEFAULT_SET, soundOf, soundsOf, FEEL, TOUCH, materialOf, materialsOf, strokeGain, strokeTone, strokePan, guideTouches, guideStroke, landing, attentionWhileTouching } from '../js/feel.js';
+import { MATERIALS, SOUNDS, SETS, DEFAULT_SET, soundOf, soundsOf, FEEL, TOUCH, materialOf, materialsOf, strokeGain, strokeTone, strokePan, onSurface, guideTouches, guideStroke, landing, attentionWhileTouching } from '../js/feel.js';
 import { SCENES } from '../js/scenes.js';
 import { WALKS, nodeScene } from '../js/walks.js';
 
@@ -88,6 +88,28 @@ test('the sound sits where the hand is on the thing, and never hard to one side'
 
 const things = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 const feelOf = (id) => ({ a: 'water', b: 'leaves', c: null })[id];
+
+test('a touch stays on the thing: all of it on the surface and just past its edge, fading softly to nothing beyond', () => {
+  const r = 12; // the sea at the beach
+  assert.equal(onSurface(0, r), 1);
+  assert.equal(onSurface(r, r), 1, 'at its edge');
+  assert.equal(onSurface(r + TOUCH.edge, r), 1, 'and as far past it as a press may land');
+  const past = r + TOUCH.edge + TOUCH.off;
+  assert.equal(onSurface(past, r), 0);
+  assert.equal(onSurface(38, r), 0, 'a hand dragged 38 degrees from the middle of the sea is no longer touching it');
+  let last = 1;
+  for (let a = r + TOUCH.edge; a <= past; a += 0.25) {
+    const x = onSurface(a, r);
+    assert.ok(x <= last && last - x < 0.08, `it fades without a step (${a}°: ${x.toFixed(3)})`);
+    last = x;
+  }
+  assert.ok(TOUCH.edge >= 2 && TOUCH.edge <= 6 && TOUCH.off >= 3 && TOUCH.off <= 10, 'a little room at the edge, and a soft fade');
+  for (const scene of everyScene) {
+    for (const th of scene.things) {
+      if (materialOf(scene, th.id)) assert.equal(onSurface(th.r, th.r), 1, `${scene.id}/${th.id}: its whole surface can be stroked`);
+    }
+  }
+});
 
 test('the guide touches each thing once, a little into the first time it sings, if it can be touched', () => {
   const cues = [{ id: 'a', from: 34, to: 60 }, { id: 'b', from: 50, to: 80 }, { id: 'a', from: 90, to: 120 }, { id: 'c', from: 100, to: 130 }];

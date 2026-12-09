@@ -61,6 +61,23 @@ test('the stroke follows the hand: louder and brighter as it quickens, and from 
   assert.equal(music.touch.gain.gain.value, 0, 'and it stops when the hand rests');
 });
 
+test('a hand that slides off the thing lets its sound go, softly, and brings it back on returning', () => {
+  const { music } = session();
+  music.touchStart(recording, { mode: 'hold' });
+  music.touchMove({ speed: 20, pan: 0, on: 1 });
+  const full = music.touch.gain.gain.value;
+  assert.equal(full, strokeGain(20, 'hold'));
+  music.touchMove({ speed: 20, pan: 0, on: 0.5 });
+  assert.equal(music.touch.gain.gain.value, full * 0.5);
+  assert.ok(music.touch.gain.gain.timeConstant > 0.06, 'more slowly than a stroke changes it');
+  music.touchMove({ speed: 0, pan: 0, on: 0 });
+  assert.equal(music.touch.gain.gain.value, 0, 'off the thing even water held still is silent');
+  music.touchMove({ speed: 20, pan: 0, on: 1 });
+  assert.equal(music.touch.gain.gain.value, full, 'and back on it, the sound returns');
+  music.touchMove({ speed: 20, pan: 0 });
+  assert.equal(music.touch.gain.gain.value, full, 'a hand is on the thing unless said otherwise');
+});
+
 test('while a thing is touched nothing else is turned down: every level stays where it was', () => {
   const { music, ctx } = session();
   const levels = () => ctx.gains.slice(0, made).map((g) => g.gain.value);
