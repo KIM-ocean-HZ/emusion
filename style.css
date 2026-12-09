@@ -153,11 +153,23 @@ h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
 .mixrow { display: grid; grid-template-columns: auto 1fr 110px; gap: 8px; align-items: center; font-size: 14px; }
 .mixrow input[type=range] { width: 110px; accent-color: var(--accent); }
 
-#soundsBtn { position: fixed; z-index: 7; right: 12px; bottom: 12px; opacity: 0.75; }
-.panel.floating { top: auto; bottom: 64px; left: auto; right: 12px; transform: none; width: min(420px, calc(100vw - 24px)); }
+/* During a session: the guide and the sounds side by side in the bottom corner (laid out together,
+   so that a longer label never runs into its neighbour), and End alone in the top corner. */
+#controls {
+  position: fixed; z-index: 7; display: flex; gap: 8px;
+  right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom));
+}
+#controls button, #endBtn { opacity: 0.75; }
+#controls button:hover, #controls button:focus-visible, #endBtn:hover, #endBtn:focus-visible { opacity: 1; }
+.panel.floating { top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); left: auto; right: 12px; transform: none; width: min(420px, calc(100vw - 24px)); }
 
-#guideBtn { position: fixed; z-index: 7; right: 104px; bottom: 12px; opacity: 0.75; }
 #guideBtn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+#endBtn {
+  position: fixed; z-index: 7; padding: 7px 16px; font-size: 14px;
+  top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
+}
+/* A first press asks again, so that a stray tap while looking around does not end the session. */
+#endBtn.confirm { opacity: 1; border-color: var(--accent); color: var(--accent); }
 #lookHint {
   position: fixed; z-index: 6; left: 50%; bottom: 18px; transform: translateX(-50%);
   max-width: min(560px, calc(100vw - 240px)); margin: 0; padding: 8px 14px; border-radius: 18px;

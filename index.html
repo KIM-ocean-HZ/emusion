@@ -86,7 +86,7 @@
           <label class="check"><input type="checkbox" id="follow" checked> Music follows what I attend to</label>
           <label class="check"><input type="checkbox" id="teach"> Show the first-minute guide</label>
         </div>
-        <p class="small hint" id="howToLook">On a phone, move it around you. On a laptop, point with the mouse and drag to turn; the Guide button lets the view move by itself. Press E to end early.</p>
+        <p class="small hint" id="howToLook">On a phone, move it around you. On a laptop, point with the mouse and drag to turn; the Guide button lets the view move by itself. End, in the top corner, finishes early (press it twice; on a laptop, E does too).</p>
       </details>
 
       <details id="facilitator">
@@ -121,8 +121,12 @@
       <p><b id="coachText"></b><span id="coachSub"></span></p>
       <button id="coachSkip" type="button">Skip</button>
     </div>
-    <button id="guideBtn" type="button" hidden aria-pressed="false" title="Let the view drift slowly from thing to thing">Guide</button>
-    <button id="soundsBtn" type="button" hidden aria-label="Nature sounds">Sounds</button>
+    <!-- During a session: ending it, alone in the top corner; the guide and the sounds side by side in the bottom one. -->
+    <button id="endBtn" type="button" hidden title="End the session: the music fades out">End</button>
+    <div id="controls">
+      <button id="guideBtn" type="button" hidden aria-pressed="false" title="Let the view drift slowly from thing to thing">Guide</button>
+      <button id="soundsBtn" type="button" hidden aria-label="Nature sounds">Sounds</button>
+    </div>
     <div id="mixerFloat" class="panel floating" hidden></div>
   </body>
 </html>
