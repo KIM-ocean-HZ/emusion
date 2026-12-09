@@ -421,6 +421,7 @@ async function start(mode) {
     mode,
     interactive,
     level,
+    levelChosen, // whether the listener chose how they feel, or left the level preselected
     mix,
     minutes: total / 60,
     tl,
@@ -478,6 +479,7 @@ async function start(mode) {
   if (LAYERS && level.effects.motes > 0) session.motes = new Motes(THREE, sceneEl.object3D, { level: level.effects.motes });
   $('soundsBtn').hidden = sceneEl.is('vr-mode');
   $('guideBtn').hidden = sceneEl.is('vr-mode');
+  $('endBtn').hidden = sceneEl.is('vr-mode');
   $('mixerFloat').appendChild($('mixer'));
   explorer.begin(things, { guided, cues, tl: guideTimeline(session) });
   if (tutorial) $('coach').hidden = false;
@@ -643,6 +645,8 @@ function finish(early) {
   state.ending = true;
   clearInterval(s.listenTimer);
   explorer.end();
+  stopAskingToEnd();
+  $('endBtn').hidden = true; // at once: the fading picture and music say that it was heard
   const lens = sceneEl.camera;
   if (lens?.isPerspectiveCamera && lens.zoom !== 1) {
     lens.zoom = 1;
@@ -660,6 +664,7 @@ function finish(early) {
     minutes: s.minutes,
     quality: qualityFor(s.scene),
     level: s.level.id,
+    levelChosen: s.levelChosen,
     nature: readMix(),
     guided: s.guided,
     guideSeconds: Math.round(s.guideSeconds),
@@ -1481,6 +1486,33 @@ $('guideBtn').addEventListener('click', () => {
   explorer.setGuided(!explorer.guided);
   if (explorer.guided && state.session) joinArrangement(state.session);
 });
+// Ending early, on any device: End, in the top corner of the screen (or the E key on a computer).
+// The button asks once more, so that a stray tap while looking around does not end the session:
+// a second press within a few seconds ends it, softly (the picture and the music fade out).
+const END_ASK = 4000; // ms in which the second press counts
+let endAsk = 0;
+function askToEnd() {
+  if (!state.session || state.ending) return;
+  if (endAsk) {
+    finish(true);
+    return;
+  }
+  const btn = $('endBtn');
+  btn.textContent = `${isPhoneOrTablet() ? 'Tap' : 'Click'} again to end`;
+  btn.classList.add('confirm');
+  endAsk = setTimeout(stopAskingToEnd, END_ASK);
+}
+function stopAskingToEnd() {
+  clearTimeout(endAsk);
+  endAsk = 0;
+  $('endBtn').textContent = 'End';
+  $('endBtn').classList.remove('confirm');
+}
+$('endBtn').addEventListener('click', askToEnd);
+// Whether the listener chose how they feel: the level is preselected, and a session started
+// without choosing is logged as such, so that the default is not read as their answer.
+let levelChosen = false;
+for (const r of document.querySelectorAll('input[name="level"]')) r.addEventListener('change', () => { levelChosen = true; });
 // The stress level suggests how to look around (guided when very stressed) until the listener
 // chooses for themselves.
 let lookChosen = false;

@@ -84,8 +84,9 @@ npm run share                # a public link anyone can open (see below)
 
 Use headphones: the voices are placed in 3D. On a laptop, point with the mouse, and drag, swipe or
 use the arrow keys to turn, or let the guide perform (see "Looking around" and "Pointing and
-playing"); on a phone, move it around you; in a headset, choose "Start in the headset". Press E to
-end early. For smooth playback, do not run the setup
+playing"); on a phone, move it around you; in a headset, choose "Start in the headset". End, in the
+top corner of the screen, finishes early on any device (a second press within four seconds
+confirms it, so that a stray tap does not; on a computer the E key does too). For smooth playback, do not run the setup
 (or any other video encoding) at the same time: the encoder and the player share the computer's
 media engine.
 
@@ -702,7 +703,9 @@ read positions off a frame and write a new entry in `js/scenes.js`.
 
 Open "For the facilitator", type the participant code, start. Each session is saved on that device
 and "Download sessions" exports them as JSON. Nothing leaves the device. A session records the
-place, level and length; the seconds spent attending to each thing and when each one sang; every
+place, level and length; whether the listener chose the level or left the one that is preselected
+("A bit tense", `levelChosen`), so that a default is not read as an answer; whether it was ended
+early (`endedEarly`); the seconds spent attending to each thing and when each one sang; every
 state change, with what caused it (a glance answered, a note played by hand and which, a video
 event heard); the steps of the first-minute guide that were shown; whether the view started guided,
 how many seconds the guide moved it and, if guided, the arrangement it played; the mix of the
@@ -721,6 +724,7 @@ node tools/guide-check.mjs /tmp                   # 76 s of the guide's performa
 node tools/layers-check.mjs /tmp                  # the colour layer and the motes
 node tools/walk-check.mjs /tmp                    # the walk, by hand and with the guide
 node tools/touch-check.mjs /tmp                   # "Touch things" (needs node tools/prepare-touch.mjs first)
+node tools/controls-check.mjs /tmp                # ending early and the other controls, on a laptop and a phone
 node tools/live-check.mjs --frames /tmp/live.png  # are the six cameras live, and do they look it?
 node tools/live-browser-check.mjs /tmp/live       # the live page in Chrome
 ```
@@ -750,6 +754,11 @@ The browser checks open the page in Chrome through Playwright (install it in thi
   the path leads and says so; a click walks (the video, things, voices, sounds, panel, veil and
   log all follow), in about two seconds at 2K and at 5.7K (`QUALITY=uhd`); walking back works; the
   guide plays the trail's own sections, walks on when its stay ends and plans the rest.
+- **controls-check:** on a laptop-sized window and as a phone (390 × 844), End, Guide and Sounds are
+  all on the screen during a session and none runs into another; a first press on End only asks
+  again, and the question goes away by itself; a second press ends the session with the music
+  fading, not cut; the log says it was ended early, and whether the level was chosen or left as
+  preselected.
 
 - **touch-check:** the option is offered and credited; a press that stays put touches (water is
   heard at once, a surface only when the hand moves); the touch's own sound is measured coming
@@ -804,7 +813,7 @@ first (a video encode running alongside makes everything stutter, and can fail t
 | `tools/prepare-samples.mjs` | Downloads and encodes the instrument samples, writes their manifest |
 | `tools/prepare-touch.mjs` | Makes the close-up recordings for "Touch things": finds each one's steadiest stretch, softens and levels it, measures it, leaves out what jumps (not committed) |
 | `assets/samples/` | The instrument samples (CC0) and `manifest.json` |
-| `tools/browser-check.mjs`, `first-minute-check.mjs`, `hand-check.mjs`, `guide-check.mjs`, `layers-check.mjs`, `walk-check.mjs`, `touch-check.mjs` | Automated checks in Chrome (see "Checks") |
+| `tools/browser-check.mjs`, `first-minute-check.mjs`, `hand-check.mjs`, `guide-check.mjs`, `layers-check.mjs`, `walk-check.mjs`, `touch-check.mjs`, `controls-check.mjs` | Automated checks in Chrome (see "Checks") |
 | `tools/perf-check.mjs` | Several minutes in Chrome, measuring what could make it stutter |
 | `vendor/` | A-Frame 1.8.0 (MIT licence) |
 | `live.html`, `live.css`, `js/live.js` | The live page: six windows by longitude, the YouTube players, weather, the shared clock |
@@ -813,11 +822,3 @@ first (a video encode running alongside makes everything stutter, and can fail t
 | `tools/live-check.mjs` | Checks with yt-dlp that the six cameras are live, and makes a sheet of frames from their live edge |
 | `tools/live-browser-check.mjs` | Automated check of the live page in Chrome |
 
-## Licence
-
-This project's own code and documents are under the MIT licence: see [LICENSE](LICENSE).
-
-What comes from others keeps its own terms. A-Frame in `vendor/` is MIT-licensed, with its
-licence beside it, and the instrument samples in `assets/samples/` are public domain (CC0). The
-videos and the sound recordings that the setup and preparation tools download are not in this
-repository, and this licence does not cover them: see [Videos and rights](#videos-and-rights).
