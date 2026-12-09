@@ -581,3 +581,42 @@ opening reads as intended or merely as a duller picture, are questions for the n
 | Looking wakes colour; notes are light (4) | built; unit tests, `tools/layers-check.mjs`; the later layers are not built |
 | One walkable place (1) | built: three spots; unit tests, `tools/walk-check.mjs`; desktop Chrome only |
 | Spatial ASMR (5) | the owner's experiment, built on this branch (`asmr-experiment`) only; unit tests, `tools/touch-check.mjs`; nobody has listened |
+
+## After an acceptance review (9 December)
+
+A review of this branch as it stood after the owner's first try (8 December) ran the unit tests
+and the browser checks and used the page as a listener would, in desktop Chrome and an emulated
+phone. Each of its three findings for before the next trial was reproduced and fixed:
+
+- *The switch did not decide.* Opened with `?feel=classic`, a listener who chose the other set and
+  switched touching off was shown it off, yet touched things with the classic set, and the log
+  said so. Where the recordings were missing, a switch could be ticked that did nothing (the
+  labels' display rule overrode their hidden attribute). Now what the listener last chose is what
+  is played and logged; a link only sets where the choice starts; without recordings the switch
+  is shown off and says why.
+- *Nothing on the screen could stop it.* During a session only Guide and Sounds were on the
+  screen: ending early needed the E key, and the touch could be neither softened nor stopped. The
+  room now has End in a corner on every device (a second press confirms it; this is on the room's
+  branch too), and the Sounds panel begins with the touch: a slider, and a switch that turns
+  touching off without changing the music.
+- *A touch could be dragged anywhere.* A press on the sea (12° in radius) dragged 38° up into the
+  sky still touched the sea, louder as it moved. A touch is now heard only while the hand is on
+  the thing: up to 3° past its edge, then fading over 5°, and back on returning.
+
+All three lived in the page's wiring (`js/app.js`, `style.css`), which no unit test reaches, on
+paths the browser checks did not take; each is now checked (`tools/touch-check.mjs`,
+`tools/controls-check.mjs`). The review also found the level preselected and, on a phone, below
+the eleven places, so that a session started without choosing one looked like an answer: the log
+now says whether it was chosen (`levelChosen`).
+
+**Proposed, not decided.** The review proposed making the waterfall trail the experience: a first
+screen that offers it, a walk that carries a listener who does nothing through a whole piece, and
+the touch offered once, at the mouth of the cavern, as a layer to join and leave. That changes the
+room, not the experiment, and its direction is the owner's to decide. For the sound it proposed
+concentrating on two materials that are told apart at once, water (heard under a still hand) and
+dry leaves (each stroke answered by a sound of its own, which a steady loop cannot do), and
+comparing the two sets on materials whose recordings differ between them, not on bark, stones or
+sand.
+
+**Not checked.** The fixes were checked in desktop Chrome and an emulated phone only. The margin
+at a thing's edge and the confirmation on End have not been tried by anyone.

@@ -536,8 +536,8 @@ from them are under the same licence. The six natural ones are in the
 and may be used in projects, but whose files may not be passed on: each person downloads the
 bundles from Sonniss and points the tool at the folder. A recording of one's own can be tried for
 any material by putting it in `.touch-source/` under the material's name (`leaves.wav`,
-`bark.flac`…). The page offers the option only when recordings have been made, and only the
-materials that passed.
+`bark.flac`…). The option can be switched on only when recordings have been made (without them
+it is shown off and says so), and only the materials that passed can be touched.
 
 **On the computer this was built on**, the six natural recordings were not downloaded from
 Sonniss: they are the first 42 seconds of each file, taken from a third-party copy of the bundles
