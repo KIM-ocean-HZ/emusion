@@ -1377,8 +1377,7 @@ async function offerFeel() {
   if (!feelAvailable.length) {
     $('feel').checked = false;
     $('feel').disabled = true;
-    $('feelNote').textContent = 'Not on this device: its touch recordings have not been prepared.';
-    $('feelNote').hidden = false;
+    $('feelLabel').textContent = 'Up close (ASMR): not on this device, its recordings have not been prepared';
     return;
   }
   feelOffered = true;
@@ -1394,7 +1393,7 @@ async function offerFeel() {
       .map((m) => `${m.from.by}${/^CC /.test(m.from.licence) ? ` (${m.from.licence})` : ''}`))];
     $('feelSetRow').hidden = !on || sets.length < 2;
     $('feelNote').hidden = !on;
-    $('feelNote').textContent = `${SETS[set].hint} Recordings: ${credits.join(', ')}. The owner's experiment: off unless switched on.`;
+    $('feelNote').textContent = `Up close: ${SETS[set].hint} Recordings: ${credits.join(', ')}.`;
     if (on) feelBank.load(soundsOf(state.scene, set));
   };
   $('feel').addEventListener('change', show);

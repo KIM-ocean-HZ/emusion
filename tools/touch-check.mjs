@@ -487,9 +487,9 @@ const now = (page) => page.evaluate(() => {
   const offered = await page.evaluate(() => ({
     disabled: document.getElementById('feel').disabled,
     on: document.getElementById('feel').checked,
-    note: document.getElementById('feelNote').checkVisibility() ? document.getElementById('feelNote').textContent : '',
+    label: document.getElementById('feelRow').checkVisibility() ? document.getElementById('feelLabel').textContent : '',
   }));
-  check(offered.disabled && !offered.on && /not been prepared/.test(offered.note), `without its recordings the option is shown switched off, cannot be switched on, and says why (“${offered.note}”)`);
+  check(offered.disabled && !offered.on && /not been prepared/.test(offered.label), `without its recordings the option is shown switched off on the start screen, cannot be switched on, and says why (“${offered.label}”)`);
   check(!(await shown(page, 'feelSetRow')), 'and offers no choice of set');
   await page.click('#startLook');
   await page.waitForFunction(() => window.videoRoom.state.session, null, { timeout: 15000 });
