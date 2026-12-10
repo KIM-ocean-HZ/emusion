@@ -1,17 +1,26 @@
 // How the view moves on a screen. (In a headset none of this runs: the head turns the view.)
 //
-//   The guide       shows the place as a slow film would: a view held still on one thing (with
-//                   only a very slow push-in), then a move to the next. A neighbour is reached
-//                   by a slow pan, 2° a second at most; anything further away by a dip to dark,
+//   The guide       shows the place as a calm film would: a view held still on one thing (with
+//                   only a very slow push-in), then a short, gentle move to the next. A neighbour
+//                   is reached by a pan of a few seconds; anything further away by a dip to dark,
 //                   during which the view turns unseen. The views follow the written arrangement
-//                   (score.js), so each voice is in the picture as it enters. Any hand on the
-//                   controls takes over at once; when the hands rest, the guide finds its place
-//                   again. It is on from the start for the most stressed level.
+//                   (score.js), so each voice is in the picture as it enters, and the page shows
+//                   when the next move comes (app.js). Turning the view takes over at once; when
+//                   the hands rest, the guide finds its place again. Playing a thing does not
+//                   take over: the view holds still under the hand, and the guide goes on as soon
+//                   as it lets go. It is on from the start for the most stressed level.
+//
+//                   (Until 10 December the pans were slow, 2° a second at most, and began long
+//                   before each voice: the view was moving most of the time. The owner found it
+//                   tiring not to know when it would move, and found it slow; now it rests, then
+//                   moves briefly.)
 //
 //   Hand controls   all smoothed, so the picture glides and never jumps:
 //     drag              look around, with a short glide after letting go
 //     edge glide        rest the pointer near the left or right edge to turn that way, slowly;
-//                       the middle of the screen is still, so the pointer can go anywhere
+//                       the middle of the screen is still, so the pointer can go anywhere. Not
+//                       with the guide on: there the pointer is free to play and to move across
+//                       things without turning the view.
 //     two-finger swipe  (trackpad) or the wheel
 //     arrow keys, WASD  turn and tilt. A 360° video is filmed from one spot, so there is nowhere
 //                       to walk to: the keys only turn the view.
@@ -33,15 +42,18 @@ import { HoldGesture } from './touch.js';
 const DEG = Math.PI / 180;
 
 export const GUIDE = {
-  near: 32, // degrees: a thing this close to the view is reached by a slow pan; further, by a dip
+  near: 32, // degrees: a thing this close to the view is reached by a pan; further, by a dip
   frameYaw: 34, // degrees to either side of the view's centre, and above or below it, within which a
   framePitch: 33, // thing is "in the picture" (a wide screen; the page narrows it for a phone held upright)
-  pan: 1.3, // degrees per second, on average, during a pan (its peak is half as much again)
-  panMin: 6, // seconds a pan lasts at least
-  dipOut: 1.3, // seconds to fade to dark,
-  dipDark: 0.9, // to turn unseen,
-  dipIn: 1.3, // and to fade back
-  dipLead: 2.7, // seconds before a voice enters that the dip towards it begins
+  pan: 8, // degrees per second, on average, during a pan (its peak is half as much again)
+  panMin: 2.5, // seconds a pan lasts at least,
+  panMax: 4.5, // and at most
+  open: 3, // degrees per second of the first pan, as the place appears: slower, an establishing shot
+  ahead: 0.6, // seconds before a voice enters that the pan towards it arrives
+  dipOut: 1, // seconds to fade to dark,
+  dipDark: 0.6, // to turn unseen,
+  dipIn: 1.1, // and to fade back
+  dipLead: 3, // seconds before a voice enters that the dip towards it begins
   dark: 0.96, // how dark the dip gets
   pitchMax: 34, // degrees above or below the horizon the guide looks at most
   establish: 18, // degrees to the side of the first thing that a session opens on
@@ -191,19 +203,23 @@ export class Guide {
     this.home = o.establish ? { yaw: wrap(first.yaw + side * o.establish * DEG), pitch: 0.6 * first.pitch } : { ...first };
     let pose = this.home;
     let free = o.start > 0 ? o.start + o.rest : 0; // the earliest the next move may begin
-    const add = (to, at) => {
+    const add = (to, at, id) => {
       const d = separation(pose, to) / DEG;
       if (d < 0.5) return;
       let move = null;
       if (d <= o.near) {
-        // A slow pan that arrives as the voice enters, if there is time for one.
-        const wanted = clamp(d / o.pan, o.panMin, 40);
-        const t0 = Math.max(free, at - wanted);
-        if (at - t0 >= Math.max(o.panMin, d / (1.05 * o.pan))) move = { kind: 'pan', t0, t1: at, from: pose, to };
+        // A pan that arrives just before the voice enters, if there is time for one. The one
+        // that opens a session is slower: the place has only just appeared.
+        const opening = !this.moves.length && o.establish > 0;
+        const speed = opening ? o.open : o.pan;
+        const wanted = clamp(d / speed, o.panMin, opening ? 3 * o.panMax : o.panMax);
+        const t1 = at - o.ahead;
+        const t0 = Math.max(free, t1 - wanted);
+        if (t1 - t0 >= Math.max(o.panMin, d / (1.2 * speed))) move = { kind: 'pan', t0, t1, from: pose, to, id };
       }
       if (!move) {
         const t0 = Math.max(free, at - o.dipLead);
-        move = { kind: 'dip', t0, t1: t0 + o.dipOut + o.dipDark + o.dipIn, from: pose, to };
+        move = { kind: 'dip', t0, t1: t0 + o.dipOut + o.dipDark + o.dipIn, from: pose, to, id };
       }
       move.held = Math.max(0, move.t0 - (this.moves.length ? this.moves[this.moves.length - 1].t1 : o.start));
       this.moves.push(move);
@@ -211,9 +227,15 @@ export class Guide {
       free = move.t1 + o.rest;
     };
     // A voice that enters within the picture needs no move: its light shows where it is.
-    subjects.forEach((s, i) => { if (i === 0 || !shows(pose, s.id)) add(views[i], s.at); });
+    subjects.forEach((s, i) => { if (i === 0 || !shows(pose, s.id)) add(views[i], s.at, s.id); });
     // The piece comes home: back to the opening view as the settle part begins.
-    if (Number.isFinite(this.tl.settleAt)) add(this.home, Math.max(free, this.tl.settleAt) + o.dipLead);
+    if (Number.isFinite(this.tl.settleAt)) add(this.home, Math.max(free, this.tl.settleAt) + o.dipLead, null);
+  }
+
+  // When the view will move, for the page to show: [{ at, id }], `id` the thing it moves to (null
+  // for the move home at the end).
+  stops() {
+    return this.moves.map((m) => ({ at: m.t0, id: m.id ?? null }));
   }
 
   // The push-in after `held` seconds on a view.
@@ -258,7 +280,7 @@ export class Guide {
     const o = this.o;
     const dip = o.dipOut + o.dipDark + o.dipIn;
     const far = separation(view, this.poseAt(t + dip)) / DEG > o.near;
-    const length = far ? dip : Math.max(o.panMin, separation(view, this.poseAt(t + o.panMin)) / DEG / o.pan);
+    const length = far ? dip : clamp(separation(view, this.poseAt(t + o.panMin)) / DEG / o.pan, o.panMin, o.panMax);
     this.catching = { kind: far ? 'dip' : 'pan', t0: t, t1: t + length, from: { yaw: view.yaw, pitch: view.pitch } };
   }
 
@@ -445,10 +467,15 @@ export class Explorer {
     };
     window.addEventListener('pointerdown', (e) => {
       if (!this.on || !isCanvas(e)) return;
-      this.#hands();
-      if (e.pointerType !== 'touch' && e.button !== 0) return;
+      if (e.pointerType !== 'touch' && e.button !== 0) {
+        this.#hands();
+        return;
+      }
       this.lastPress = { x: e.clientX, y: e.clientY, type: e.pointerType, id: e.pointerId };
       const decided = this.gesture.down(e.clientX, e.clientY, now(), !this.#inVR() && Boolean(this.touchable(e.clientX, e.clientY)));
+      // A press on something to play leaves the view to the guide; one that turns the view (or
+      // may yet) takes it.
+      if (decided === 'drag') this.#hands();
       if (e.pointerType === 'touch') return; // look-controls turns the view on a phone
       canvasOf().setPointerCapture?.(e.pointerId);
       if (decided === 'drag') startDrag(e.clientX, e.clientY, e.pointerId);
@@ -468,7 +495,11 @@ export class Explorer {
         // An undecided press turned out to be a drag: it starts where the press began.
         if (moved === 'drag' && e.pointerType !== 'touch') startDrag(this.gesture.origin.x, this.gesture.origin.y, e.pointerId);
       }
-      if (e.pointerType === 'touch') { this.#hands(); return; }
+      if (e.pointerType === 'touch') {
+        // A finger turns the view (look-controls), unless it is playing something.
+        if (this.gesture.state !== 'waiting' && this.gesture.state !== 'holding') this.#hands();
+        return;
+      }
       if (this.dragging && e.pointerId === this.dragging.id) {
         // Drag right to look right, down to look down (as A-Frame's own drag did).
         this.pending.yaw -= (e.clientX - this.dragging.x) * HANDS.drag;
@@ -543,8 +574,9 @@ export class Explorer {
       this.onTouch('hold', { x: this.lastPress?.x ?? 0, y: this.lastPress?.y ?? 0 });
     }
     if (this.touching) {
-      // The view holds perfectly still under the listener's hand.
-      this.#hands();
+      // The view holds perfectly still under the listener's hand. The guide is not stopped: its
+      // plan goes on, and when the hand lets go it moves on to where it has got to, gently.
+      if (this.guide) this.guide.engaged = false;
       this.pending = { yaw: 0, pitch: 0 };
       this.inertia = { yaw: 0, pitch: 0 };
       this.keyV = { yaw: 0, pitch: 0 };
@@ -577,7 +609,7 @@ export class Explorer {
 
     // Edge glide (turning only).
     const p = this.pointer;
-    const gliding = p && p.overCanvas && !this.dragging && !this.touching && this.gesture.state !== 'waiting' && !this.blocked() && p.y < window.innerHeight - HANDS.footer;
+    const gliding = p && p.overCanvas && !this.guided && !this.dragging && !this.touching && this.gesture.state !== 'waiting' && !this.blocked() && p.y < window.innerHeight - HANDS.footer;
     const edge = gliding ? -edgeSpeed(p.nx) * DEG : 0; // turning right is negative yaw
     this.edgeV += (edge - this.edgeV) * ease(dt, HANDS.edgeSmooth);
     if (edge) this.#hands();

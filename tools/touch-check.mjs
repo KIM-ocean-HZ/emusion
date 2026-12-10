@@ -6,11 +6,11 @@
 // from ear to ear; leaving lets it go, and coming back brings it back at once; a press plays notes
 // and only notes; dry leaves answer each pass with a rustle of their own; a thing with no material
 // never comes close; the pointer over a thing that comes close is not the pointer over one that
-// only plays. Then: the guide brings things close by itself; the sea's classic sound is the sea's
-// own; the Sounds panel can turn it down and off (on a phone too); turning the view on a phone
-// brings a thing close and carries it from ear to ear; what the listener last chose decides, not
-// the link; without its recordings it says so; ?feel=0 leaves it out; without it nothing comes
-// close.
+// only plays. Then: the guide brings things close by itself, and the listener's own hand works
+// while it goes on; the sea's classic sound is the sea's own; the Sounds panel can turn it down
+// and off (on a phone too); turning the view on a phone brings a thing close and carries it from
+// ear to ear; what the listener last chose decides, not the link; without its recordings it says
+// so; ?feel=0 leaves it out; without it nothing comes close.
 //
 //   node serve.mjs --http &              (in this folder)
 //   node tools/touch-check.mjs [folder for screenshots]
@@ -308,6 +308,42 @@ const now = (page) => page.evaluate(() => {
   check(during.every((x) => x.states[first.id] === 'singing'), `${first.id} goes on singing underneath`);
   const end = samples[samples.length - 1];
   check(end.feel === null && end.felt.some((f) => f[1] === first.id && f[4] === 'guide'), `then it lets go, and it is in the log (${JSON.stringify(end.felt)})`);
+  // The listener's own hand works while the guide goes on: moving across a thing brings it close,
+  // a press plays, and the guide is not stopped by either.
+  const guiding = () => page.evaluate(() => window.videoRoom.explorer.guiding());
+  await page.waitForFunction(() => (window.videoRoom.explorer.guideFade || 0) < 0.05, null, { timeout: 15000 });
+  // The thing that comes close nearest the middle of the picture.
+  const id = await page.evaluate(() => {
+    const s = window.videoRoom.state.session;
+    const scene = document.querySelector('a-scene');
+    const THREE = window.AFRAME.THREE;
+    const eye = new THREE.Vector3();
+    scene.camera.getWorldPosition(eye);
+    const placed = s.things.map((th) => ({ th, v: new THREE.Vector3(th.dir.x, th.dir.y, th.dir.z).multiplyScalar(50).add(eye).project(scene.camera) }))
+      .filter(({ th, v }) => ['sea', 'rocks', 'palms-left', 'palms-right'].includes(th.id) && Math.abs(v.x) < 0.85 && Math.abs(v.y) < 0.85 && v.z < 1)
+      .sort((a, b) => Math.hypot(a.v.x, a.v.y) - Math.hypot(b.v.x, b.v.y));
+    return placed[0]?.th.id ?? null;
+  });
+  if (id) {
+    const at = await screenOf(page, id);
+    await page.mouse.move(at.x - 120, at.y, { steps: 3 });
+    await page.mouse.move(at.x, at.y, { steps: 12 });
+    const mine = await waitFor(page, (x) => x.feel?.by === 'hand', 1.5);
+    const kept = await guiding();
+    check(mine.feel?.thing === id && kept, `with the guide on, moving the pointer across ${id} brings it close, and the guide goes on (${JSON.stringify(mine.feel)}, guiding: ${kept})`);
+    const playsBefore = (await now(page)).plays;
+    const at2 = await screenOf(page, id);
+    await page.mouse.move(at2.x, at2.y);
+    await page.mouse.down();
+    await page.waitForTimeout(800);
+    const during = await guiding();
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+    const after = await now(page);
+    check(after.plays > playsBefore && during && (await guiding()), `a press plays it (${after.plays - playsBefore} note), and the guide is not stopped (guiding during the press: ${during})`);
+  } else {
+    check(false, 'a thing in the picture to try the hand on while the guide goes on');
+  }
   check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await page.close();
 }

@@ -158,30 +158,46 @@ the interaction together; the video stays the same. The details are in
 On a screen the view moves in two ways, both smoothed so that the picture glides
 ([`js/explore.js`](js/explore.js)); in a headset the head turns the view and neither runs.
 
-**The guide** is the model performance: it shows the place as a slow film would and plays a
+**The guide** is the model performance: it shows the place as a calm film would and plays a
 written arrangement, the same every time. A view is held still on a thing, with only a very slow
-push-in, and then moves on: to a neighbour by a slow pan (about 2° a second at most), to anything
-further away by a dip to dark during which the view turns unseen. Two things that fit in one
-picture share one view, and a voice that enters within the picture needs no move. The music is
+push-in, and then moves on briefly: to a neighbour by a pan of 2.5 to 4.5 seconds that arrives
+just before the next voice enters (about 13° a second at its quickest), to anything further away
+by a dip to dark during which the view turns unseen. The first pan, as the place appears, is
+slower. Two things that fit in one picture share one view, and a voice that enters within the
+picture needs no move. The music is
 written for each place and level (`arrange` in [`js/score.js`](js/score.js)): one voice opens, a
 second answers, they join, new voices arrive, the fullest section comes about two thirds of the
 way through, and the opening voice closes alone. It plays from a fixed seed, on the arrangement's
 cues, not on how long anything has been looked at. Dragging, swiping or a key takes over at once;
-after nine seconds of resting hands the guide finds its place again. It is on from the start for
-"Very stressed" (the "Looking around" choice under "More settings" follows the level until the
-listener picks one), and the Guide button switches it during a session.
+after nine seconds of resting hands the guide finds its place again. Playing does not take over: a
+press on a thing plays it while the view holds still under the hand, and the guide carries on,
+moving gently to where it has got to, as soon as the hand lets go; moving the pointer across
+things (Up close) does not stop it either. It is on from the start for "Very stressed" (the
+"Looking around" choice under "More settings" follows the level until the listener picks one),
+and the Guide button switches it during a session.
+
+**The guide's line.** With the guide on, a faint line along the foot of the picture shows the
+session (on a walk, the stay at this spot) from left to right, filling as it goes, with a tick
+wherever the view will move. A few seconds before a move its tick brightens and a word above it
+says where to ("Next: The sea", "Next: Walk on, towards the falls"); once the view is there the
+word goes. A move comes when the music of what is shown has run its course, so a tick says both
+when the view will move and when that music ends.
 
 The first guide, which the user test found too fast and tiring, turned without rest. Simulated
 over all ten places for four minutes, it moved the view for 86–90% of the session and turned over
-500° in all; the present one keeps the picture still for 84–87% of the session and turns about
-40° in view in all, with one to four dips.
+500° in all. The second panned very slowly (2° a second at most) and began each pan long before
+the voice it went to, so the view drifted for much of each section; the owner found that tiring
+too (10 December): he could not tell when it would move, or when a section's music would end, and
+found it slow. The present one keeps the picture still for 93–97% of the session (simulated over
+all ten places and three levels for four minutes), moves for a few seconds at a time, at most
+about 13° a second, and says beforehand when it will move.
 
 **Hand controls**, all eased, never jumping:
 
 | Control | What it does |
 | --- | --- |
 | Drag | Look around; the view glides briefly after letting go |
-| Pointer near the left or right edge | Turn slowly that way (up to 22° a second, faster nearer the edge). The middle 60% of the screen and the bottom strip with the buttons do nothing, so the pointer can go anywhere and the buttons can be clicked |
+| Pointer near the left or right edge | Turn slowly that way (up to 22° a second, faster nearer the edge). The middle 60% of the screen and the bottom strip with the buttons do nothing, so the pointer can go anywhere and the buttons can be clicked. Not with the guide on: there the pointer is free to play and to move across things without turning the view |
 | Two-finger swipe, wheel | Turn and tilt (the picture follows the fingers) |
 | Arrow keys, W A S D | Turn and tilt |
 
@@ -785,7 +801,7 @@ guide walked there (things are then named with their spot, as in `mouth/falls`).
 ## Checks
 
 ```sh
-npm test                                   # 313 unit tests: geometry, theory, score, guide, touch, sounds, layers, walks, feel, marks, live, shared site
+npm test                                   # 314 unit tests: geometry, theory, score, guide, touch, sounds, layers, walks, feel, marks, live, shared site
 node serve.mjs --http &                    # the browser checks need the server, the videos and Google Chrome
 node tools/browser-check.mjs 0 /tmp/shot.png      # one place end to end (0–9 chooses it)
 node tools/first-minute-check.mjs /tmp            # the first-minute guide and the start screen
@@ -817,8 +833,11 @@ The browser checks open the page in Chrome through Playwright (install it in thi
   shows under the pointer; the self-running layers step back; moving away lets it go, its light
   fading to a trace; a press that stays put plays, moving plays other notes, and the view holds
   still; once played, the marks that say so are not shown again; dragging still turns.
-- **guide-check:** the picture rests for most of the time and never turns fast while it can be
-  seen; a far move dips to dark; each voice sings on its cue; a drag takes over at once.
+- **guide-check:** the picture rests for nearly all of the time and moves briefly, never fast,
+  while it can be seen; the line at the foot of the picture is there throughout with a tick for
+  each move, and a few seconds before each move its tick brightens and says where to, and then
+  says nothing once the view is there; a far move dips to dark; each voice sings on its cue; a
+  press on a thing plays it without stopping the guide; a drag takes over at once.
 - **layers-check:** the same video frame is drawn with and without the colour layer (muted where
   nothing has sung, its own colour around a thing that sings); a singing thing's notes become
   motes; the most stressed level gets a fainter layer and no motes; `?layers=0` leaves the video
@@ -826,7 +845,8 @@ The browser checks open the page in Chrome through Playwright (install it in thi
 - **walk-check:** the walk is listed; the veil hides what is under the camera; a light shows where
   the path leads and says so; a click walks (the video, things, voices, sounds, panel, veil and
   log all follow), in about two seconds at 2K and at 5.7K (`QUALITY=uhd`); walking back works; the
-  guide plays the trail's own sections, walks on when its stay ends and plans the rest.
+  guide plays the trail's own sections, says a few seconds before that it will walk on, walks on
+  when its stay ends and plans the rest.
 - **controls-check:** on a laptop-sized window and as a phone (390 × 844), End, Guide and Sounds are
   all on the screen during a session and none runs into another; a first press on End only asks
   again, and the question goes away by itself; a second press ends the session with the music
@@ -843,7 +863,8 @@ The browser checks open the page in Chrome through Playwright (install it in thi
   the palms come close as dry leaves with no steady sound, the first pass, each pass after it and
   the slow hand's crossings setting off rustles never piled on one another; the sun never comes
   close, its pointer is the one that plays, and a press on it plays notes; the guide brings things
-  close when it planned to; the classic set plays the sea's own classic sound,
+  close when it planned to, and with the guide on the listener's pointer brings a thing close and
+  a press plays it without stopping the guide; the classic set plays the sea's own classic sound,
   not the tea cups; the Sounds panel turns it down, off (nothing comes close, the pointer is the
   one that plays, the music unchanged) and on again, each change logged; on a phone, turning the
   view across the sea brings it close and the dot in the middle shows it, holding still keeps it
@@ -886,7 +907,7 @@ first (a video encode running alongside makes everything stutter, and can fail t
 | `js/layers.js` | The picture shows the music: the colour layer (and the veil), the motes |
 | `js/waymarks.js` | The lights on the path |
 | `js/feel.js` | Up close: the materials, the two sets of recordings, what each thing is made of, when the hand brings a thing close and how the slow hand keeps it, how it sounds, how loud and where between the ears, sways and rustles, the guide's touches, loading the recordings |
-| `js/explore.js` | Looking around on a screen: the guide's views and the smoothed hand controls |
+| `js/explore.js` | Looking around on a screen: the guide's views and moves (and when they come, for its line) and the smoothed hand controls |
 | `js/analysis.js`, `js/detect.js` | Reading the picture and the sound; finding waves and bird calls |
 | `js/log.js` | Sessions saved on the device |
 | `serve.mjs` | Local HTTPS server with video ranges; `--site` serves only the shared site, for the tunnel |

@@ -140,9 +140,11 @@
       <button id="coachSkip" type="button">Skip</button>
     </div>
     <!-- During a session: ending it, alone in the top corner; the guide and the sounds side by side in the bottom one. -->
+    <!-- With the guide on: when the view will move next, and to what (app.js). -->
+    <div id="guideLine" hidden aria-hidden="true"><i class="track"></i><i class="done"></i><span class="next"></span></div>
     <button id="endBtn" type="button" hidden title="End the session: the music fades out">End</button>
     <div id="controls">
-      <button id="guideBtn" type="button" hidden aria-pressed="false" title="Let the view drift slowly from thing to thing">Guide</button>
+      <button id="guideBtn" type="button" hidden aria-pressed="false" title="Let the view move from thing to thing by itself">Guide</button>
       <button id="soundsBtn" type="button" hidden aria-label="Nature sounds">Sounds</button>
     </div>
     <div id="mixerFloat" class="panel floating" hidden></div>

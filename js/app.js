@@ -508,7 +508,7 @@ function thingsOf(scene, level, tl) {
 // A short note on how to look around, which fades after a few seconds.
 function showLookHint(guided) {
   hint(guided
-    ? 'The view drifts slowly on its own. Drag, swipe or use the arrow keys to look yourself.'
+    ? 'The guide moves the view for you; the line below shows when. Drag, swipe or use the arrow keys to look yourself.'
     : (isPhoneOrTablet() ? 'Move the phone around you, or drag.' : 'Drag, swipe with two fingers, use the arrow keys, or rest the pointer near the left or right edge.'));
 }
 
@@ -596,6 +596,7 @@ function frame(dt) {
     music.attend(Object.fromEntries(s.things.map((th) => [th.id, th.att])), { touching: Boolean(s.touch) });
   }
   showGuide(s, cam);
+  showGuideLine(s, t);
   if (s.tutorial) coach(s, t);
   if (s.feelOn) feelFrame(s, t, dt, cam, p);
   s.halos?.update(s.things, { dwell: s.level.interaction.dwell, t, beacon: s.tutorial?.beacon ? s.things[0].id : null, touched: s.feel?.th.id ?? null }, dt);
@@ -655,6 +656,7 @@ function finish(early) {
   explorer.end();
   stopAskingToEnd();
   $('endBtn').hidden = true; // at once: the fading picture and music say that it was heard
+  $('guideLine').hidden = true;
   const lens = sceneEl.camera;
   if (lens?.isPerspectiveCamera && lens.zoom !== 1) {
     lens.zoom = 1;
@@ -1455,6 +1457,70 @@ async function offerFeel() {
   $('feel').addEventListener('change', show);
   $('feelSet').addEventListener('change', show);
   show();
+}
+
+// ---------- the guide's line ----------
+
+// With the guide on, a faint line at the foot of the picture shows the session (on a walk, the
+// stay at this spot) from left to right, with a tick wherever the view will move. The next tick
+// brightens a few seconds before, and says what the view will move to. The owner found the guide
+// tiring without it (10 December): he could not tell when the view would move, or when the music
+// of what he was looking at would end; a tick is both.
+const LINE = { soon: 4 }; // seconds before a move that its tick brightens and says where to
+const line = { guide: null, from: 0, to: 1, stops: [], ticks: [], soon: -1, label: '' };
+
+function showGuideLine(s, t) {
+  const el = $('guideLine');
+  const show = explorer.guided && explorer.guide && !sceneEl.is('vr-mode') && !state.ending && !s.walking;
+  if (el.hidden === show) el.hidden = !show;
+  if (!show) return;
+  if (line.guide !== explorer.guide) buildGuideLine(s, el);
+  const span = Math.max(1, line.to - line.from);
+  el.querySelector('.done').style.width = `${(100 * Math.max(0, Math.min(1, (t - line.from) / span))).toFixed(2)}%`;
+  el.classList.toggle('resting', !explorer.guiding());
+  const i = line.stops.findIndex((x) => x.at > t);
+  const soon = i >= 0 && line.stops[i].at - t <= LINE.soon ? i : -1;
+  if (soon !== line.soon) {
+    line.ticks.forEach((tick, k) => tick.classList.toggle('soon', k === soon));
+    line.soon = soon;
+  }
+  const label = soon >= 0 && $('lookHint').hidden ? line.stops[soon].label : '';
+  const next = el.querySelector('.next');
+  if (label !== line.label) {
+    line.label = label;
+    if (label) {
+      next.textContent = `Next: ${label}`;
+      const x = ((line.stops[soon].at - line.from) / span) * el.clientWidth;
+      next.style.left = `${Math.max(70, Math.min(el.clientWidth - 230, x)).toFixed(0)}px`;
+    }
+    next.classList.toggle('on', Boolean(label));
+  }
+}
+
+// The line for the guide's present plan: its moves, and on a walk the walk on to the next spot.
+function buildGuideLine(s, el) {
+  line.guide = explorer.guide;
+  const walkOn = s.walk && s.stay?.next;
+  line.from = s.walk ? s.stay.from : 0;
+  line.to = walkOn ? s.stay.to : s.tl.total;
+  const nameOf = (id) => (id ? s.things.find((th) => th.id === id)?.def.label : null) || 'back to where it began';
+  line.stops = explorer.guide.stops()
+    .filter((x) => x.at > line.from && x.at < line.to)
+    .map((x) => ({ at: x.at, label: nameOf(x.id) }));
+  if (walkOn) {
+    const link = s.scene.links.find((l) => l.to === s.stay.next);
+    line.stops.push({ at: s.stay.to - WALKING.out - WALKING.dark / 2, label: link?.label || 'walking on' });
+  }
+  for (const tick of line.ticks) tick.remove();
+  line.ticks = line.stops.map((x) => {
+    const tick = document.createElement('b');
+    tick.className = 'stop';
+    tick.style.left = `${((100 * (x.at - line.from)) / Math.max(1, line.to - line.from)).toFixed(2)}%`;
+    el.appendChild(tick);
+    return tick;
+  });
+  line.soon = -1;
+  line.label = '';
 }
 
 // ---------- the guide's picture ----------

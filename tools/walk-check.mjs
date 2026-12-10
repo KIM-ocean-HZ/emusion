@@ -295,8 +295,10 @@ async function underfoot(page) {
       const { state, music, explorer } = window.videoRoom;
       const s = state.session;
       const lc = document.getElementById('camera').components['look-controls'];
+      const next = document.querySelector('#guideLine .next');
       return {
         t: music.sessionTime(), node: s.scene.node, walking: Boolean(s.walking), by: s.walking?.by,
+        next: next.classList.contains('on') && next.checkVisibility() ? next.textContent : '',
         dark: document.getElementById('fader').getObject3D('mesh').material.opacity,
         yaw: lc.yawObject.rotation.y, pitch: lc.pitchObject.rotation.x,
         singing: s.things.filter((th) => th.state === 'singing').map((th) => th.id),
@@ -315,6 +317,8 @@ async function underfoot(page) {
   const reached = samples.find((x) => x.node === 'mouth');
   check(set && set.by === 'guide' && Math.abs(set.t - (plan.stay.to - 1.6)) < 1.2, `when the stay is over the guide walks on by itself (at ${set ? set.t.toFixed(1) : '–'} s; the stay ends at ${plan.stay.to.toFixed(1)})`);
   check(reached && Math.abs(reached.t - plan.stay.to) < 2.5, `and arrives at the mouth of the cavern on time (${reached ? reached.t.toFixed(1) : '–'} s)`);
+  const told = set ? samples.filter((x) => x.t >= set.t - 3.5 && x.t < set.t - 0.3) : [];
+  check(told.length && told.every((x) => /^Next: Walk on/.test(x.next)), `a few seconds before, the line at the foot of the picture says it will walk on (“${told[told.length - 1]?.next}”)`);
   const after = await page.evaluate(() => {
     const { state, explorer } = window.videoRoom;
     const s = state.session;
@@ -325,7 +329,8 @@ async function underfoot(page) {
   const firstCue = after.cues[0];
   const sangThere = samples.find((x) => x.node === 'mouth' && x.t >= firstCue.from && x.singing.includes(firstCue.id));
   check(sangThere && sangThere.t - firstCue.from < 3.5, `and its first voice enters a few seconds after arriving (${firstCue.id} at ${firstCue.from.toFixed(0)} s: ${sangThere ? `after ${(sangThere.t - firstCue.from).toFixed(1)} s` : 'never'})`);
-  // While it can be seen, the picture never turns fast: the walk happens in the dark.
+  // While it can be seen, the picture never turns fast (its moves are brief and gentle: the owner's
+  // choice of 10 December): the walk happens in the dark.
   let fastest = 0;
   for (let i = 1; i < samples.length; i++) {
     const [p, q] = [samples[i - 1], samples[i]];
@@ -333,7 +338,7 @@ async function underfoot(page) {
     if (dt <= 0 || q.t < 4 || q.dark > 0.5 || p.dark > 0.5) continue;
     fastest = Math.max(fastest, (Math.hypot(wrap(q.yaw - p.yaw), q.pitch - p.pitch) * DEG) / dt);
   }
-  check(fastest < 2.6, `the view never turns fast while it can be seen (at most ${fastest.toFixed(1)}°/s)`);
+  check(fastest < 15, `the view never turns fast while it can be seen (at most ${fastest.toFixed(1)}°/s)`);
   await shot(page, 'walk-guided');
   check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await page.close();

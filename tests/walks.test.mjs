@@ -229,8 +229,9 @@ test('the guide walks the whole trail calmly at every level: long stays, a pictu
         assert.ok(s.to - s.from >= WALK.stay, `${where}: ${(s.to - s.from).toFixed(0)} s at ${s.node}`);
         assert.ok(s.cues.length >= 2, `${where}: ${s.node} has an arrangement`);
       }
-      assert.ok(r.still / r.seen >= 0.8, `${where}: still for ${(100 * r.still / r.seen).toFixed(0)}% of what is seen`);
-      assert.ok(r.fastest <= 2.1, `${where}: turns at most ${r.fastest.toFixed(2)}°/s in view`);
+      assert.ok(r.still / r.seen >= 0.88, `${where}: still for ${(100 * r.still / r.seen).toFixed(0)}% of what is seen`);
+      // Brief, gentle moves (the owner's choice of 10 December), never fast.
+      assert.ok(r.fastest <= 14, `${where}: turns at most ${r.fastest.toFixed(2)}°/s in view`);
       // The two walks are dark moments too: with them, no more than one dark moment a minute or so.
       assert.ok(r.dips <= 3, `${where}: ${r.dips} dips besides the walks themselves`);
       for (const e of r.entries) {

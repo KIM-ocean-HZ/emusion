@@ -81,16 +81,21 @@ function simulate(scene, levelId, seconds = 240, { handsFrom = Infinity, handsTo
     if (Math.abs(t - (handsTo + 1)) < dt / 2) out.afterHands = { ...view };
   }
   out.seconds = seconds;
+  out.guide = guide;
   return out;
 }
 
-test('the guide rests: the picture is still for most of a session, and never turns fast while it can be seen', () => {
+// The owner, 10 December: the slow pans that filled most of the time were tiring (when would it
+// move?) and slow. The guide now rests, then moves briefly and gently.
+test('the guide rests: the picture is still for nearly all of a session, and moves briefly, never fast', () => {
   for (const scene of SCENES) {
     for (const levelId of ['high', 'medium', 'low']) {
       const r = simulate(scene, levelId);
       const where = `${scene.id}/${levelId}`;
-      assert.ok(r.still / r.seconds >= 0.65, `${where}: still for ${(100 * r.still / r.seconds).toFixed(0)}% of the session`);
-      assert.ok(r.maxSeen <= 2.1, `${where}: turns at most ${r.maxSeen.toFixed(2)}°/s in view`);
+      assert.ok(r.still / r.seconds >= 0.88, `${where}: still for ${(100 * r.still / r.seconds).toFixed(0)}% of the session`);
+      assert.ok(r.maxSeen <= 14, `${where}: turns at most ${r.maxSeen.toFixed(2)}°/s in view`);
+      const pans = r.guide.moves.slice(1).filter((m) => m.kind === 'pan');
+      for (const m of pans) assert.ok(m.t1 - m.t0 <= GUIDE.panMax + 1e-9, `${where}: a pan of ${(m.t1 - m.t0).toFixed(1)} s`);
       assert.ok(r.dark / r.seconds <= 0.12, `${where}: dark for ${(100 * r.dark / r.seconds).toFixed(0)}% of the session`);
       assert.ok(r.minZoom >= 1 && r.maxZoom <= 1.06, `${where}: the push-in stays slight (${r.minZoom.toFixed(3)}–${r.maxZoom.toFixed(3)})`);
     }
@@ -126,7 +131,7 @@ test('a guided session opens beside its first view, with the first thing in the 
   }
 });
 
-test('the opening is a slow pan, not a dip, wherever the first thing is', () => {
+test('the opening is a slower pan, not a dip, wherever the first thing is: the place has only just appeared', () => {
   for (const scene of SCENES) {
     for (const levelId of ['high', 'medium', 'low']) {
       const level = LEVELS[levelId];
@@ -134,7 +139,7 @@ test('the opening is a slow pan, not a dip, wherever the first thing is', () => 
       const things = scene.things.slice(0, level.interaction.things).map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
       const guide = new Guide(things, { cues: arrange(things, tl, { maxSinging: level.interaction.maxSinging }), tl });
       assert.equal(guide.moves[0].kind, 'pan', `${scene.id}/${levelId}`);
-      assert.ok(guide.moves[0].t1 - guide.moves[0].t0 >= 10, `${scene.id}/${levelId}: it takes ${(guide.moves[0].t1 - guide.moves[0].t0).toFixed(0)} s`);
+      assert.ok(guide.moves[0].t1 - guide.moves[0].t0 >= 5, `${scene.id}/${levelId}: it takes ${(guide.moves[0].t1 - guide.moves[0].t0).toFixed(0)} s`);
     }
   }
 });
@@ -197,4 +202,17 @@ test('a picture that has only just appeared rests: no move for a few seconds aft
     const dips = guide.moves.filter((m) => m.kind === 'dip' && m.t0 < cues[0].from + 2);
     assert.equal(dips.length, 0, tell(dips));
   }
+});
+
+test('the guide can say when it will move next, and to what', () => {
+  const scene = SCENES[0];
+  const level = LEVELS.medium;
+  const tl = timeline(240, { arrive: level.interaction.arrive, settle: 35, gap: level.interaction.gap });
+  const things = scene.things.slice(0, level.interaction.things).map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
+  const guide = new Guide(things, { cues: arrange(things, tl, { maxSinging: level.interaction.maxSinging }), tl });
+  const stops = guide.stops();
+  assert.equal(stops.length, guide.moves.length);
+  assert.deepEqual(stops.map((x) => x.at), guide.moves.map((m) => m.t0), 'each is the moment a move begins');
+  for (const x of stops.slice(0, -1)) assert.ok(things.some((th) => th.id === x.id), `${x.id} is a thing of the place`);
+  assert.equal(stops[stops.length - 1].id, null, 'the last goes home');
 });

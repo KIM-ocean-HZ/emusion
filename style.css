@@ -174,6 +174,25 @@ h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
 }
 #controls button, #endBtn { opacity: 0.75; }
 #controls button:hover, #controls button:focus-visible, #endBtn:hover, #endBtn:focus-visible { opacity: 1; }
+/* The guide's line (app.js): the session, or the stay at a spot of a walk, from left to right;
+   a tick where the view will move; the next tick brightens, and says to what, a few seconds before.
+   Faint, at the very edge, under everything else. */
+#guideLine {
+  position: fixed; z-index: 5; pointer-events: none; height: 3px; opacity: 0.55; transition: opacity 0.6s ease;
+  left: calc(12px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right)); bottom: calc(4px + env(safe-area-inset-bottom));
+}
+#guideLine.resting { opacity: 0.25; }
+/* (a dark edge under the light, so that it shows on sand and snow as on shade) */
+#guideLine .track, #guideLine .done { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 2px; }
+#guideLine .track { right: 0; background: rgba(255, 255, 255, 0.2); box-shadow: 0 0 0 1px rgba(10, 14, 20, 0.28); }
+#guideLine .done { background: rgba(255, 255, 255, 0.62); }
+#guideLine .stop { position: absolute; top: -2px; width: 2px; height: 7px; margin-left: -1px; border-radius: 1px; background: rgba(255, 255, 255, 0.6); box-shadow: 0 0 0 1px rgba(10, 14, 20, 0.3); transition: background 0.4s ease, box-shadow 0.4s ease; }
+#guideLine .stop.soon { background: #fff; box-shadow: 0 0 0 1px rgba(10, 14, 20, 0.3), 0 0 7px 2px rgba(255, 255, 255, 0.8); }
+#guideLine .next {
+  position: absolute; bottom: 10px; transform: translateX(-50%); white-space: nowrap; font-size: 12px; color: #f2f5f8;
+  padding: 2px 9px; border-radius: 10px; background: rgba(16, 20, 26, 0.5); opacity: 0; transition: opacity 0.5s ease;
+}
+#guideLine .next.on { opacity: 0.95; }
 .panel.floating { top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); left: auto; right: 12px; transform: none; width: min(420px, calc(100vw - 24px)); }
 /* However short the screen, the panel's first row stays on it: the panel scrolls instead. */
 .panel.floating { max-height: calc(100vh - 88px); max-height: calc(100dvh - 88px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
