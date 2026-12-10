@@ -78,6 +78,45 @@ test('a hand that slides off the thing lets its sound go, softly, and brings it 
   assert.equal(music.touch.gain.gain.value, full, 'a hand is on the thing unless said otherwise');
 });
 
+test('dry leaves have no steady sound: each pass sets off a rustle of its own, from anywhere in the recording', () => {
+  const { music, ctx } = session();
+  const made = ctx.gains.length;
+  const others = () => ctx.gains.slice(0, made).map((g) => g.gain.value);
+  const levels = others();
+  const before = (ctx.sources || []).length;
+  assert.equal(music.touchStart(recording, { mode: 'stroke', pan: 0.1, rustle: true }), true);
+  assert.equal((ctx.sources || []).length, before, 'nothing sounds until a pass');
+  music.touchMove({ speed: 30, pan: -0.2 });
+  assert.equal(music.touch.pan.pan.value, -0.2, 'it is still placed where the thing is');
+  assert.equal(music.touchRustle({ speed: 20 }), true);
+  const src = ctx.sources[ctx.sources.length - 1];
+  const gain = ctx.gains[ctx.gains.length - 1].gain;
+  assert.equal(src.buffer, recording);
+  assert.equal(src.loop, undefined, 'a rustle is played once, not round and round');
+  assert.ok(src.offset >= 0 && src.offset < recording.duration, 'from somewhere in the recording');
+  assert.equal(gain.history[0], 0, 'it swells in from nothing');
+  assert.equal(Math.max(...gain.history), strokeGain(20, 'stroke'), 'as loud as a stroke of that speed, no louder');
+  assert.equal(gain.value, 0, 'and dies away');
+  assert.ok(src.stoppedAt > ctx.currentTime && src.stoppedAt < ctx.currentTime + 2);
+  assert.equal(music.touchRustle({ speed: 20 }), false, 'two are never piled on each other');
+  ctx.currentTime += TOUCH.gap;
+  assert.equal(music.touchRustle({ speed: 20, on: 0.5 }), true);
+  assert.equal(Math.max(...ctx.gains[ctx.gains.length - 1].gain.history), 0.5 * strokeGain(20, 'stroke'), 'softer as the eyes leave the thing');
+  ctx.currentTime += TOUCH.gap;
+  assert.equal(music.touchRustle({ speed: 0.1 }), false, 'a pass too slow to hear is not answered');
+  assert.deepEqual(others(), levels, 'the music and the place are as they were');
+  music.touchEnd();
+  assert.equal(music.touch, null);
+});
+
+test('only a thing that answers with rustles sets them off', () => {
+  const { music } = session();
+  music.touchStart(recording, { mode: 'stroke' });
+  assert.equal(music.touchRustle({ speed: 20 }), false);
+  music.touchEnd();
+  assert.equal(music.touchRustle({ speed: 20 }), false, 'nor does anything when nothing is close');
+});
+
 test('while a thing is touched nothing else is turned down: every level stays where it was', () => {
   const { music, ctx } = session();
   const levels = () => ctx.gains.slice(0, made).map((g) => g.gain.value);

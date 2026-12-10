@@ -1,12 +1,15 @@
-// Touching things: the owner's experiment in spatial ASMR (on its own branch, off by default).
+// Up close: spatial ASMR, an add-on layer of the room (off unless switched on).
 //
-// With "Touch things" switched on, a press that stays put on a thing does not play its notes: it
-// touches it. Moving the hand then strokes its surface, and the thing's own close-up sound is
-// heard, as loud and as bright as the hand is quick, placed where the hand is on it, close and
-// dry. The music is not turned down for it: at first it stepped right back (background music
-// weakens the effect for many listeners: Barratt, Spence and Davis 2017), but the owner decided
-// that the music may not be weakened, so the touch is made loud enough to stand above it. With
-// the guide on, the guide touches each thing once for the listener.
+// It began as the owner's experiment (branch asmr-experiment, where a press that stays put on
+// a thing touches it and the hand strokes it). On 10 December the owner chose to add it to the
+// room, and to have it come to the listener instead: pressing and holding was work, and he wanted
+// to feel served. So here nothing is pressed. A thing the listener rests their eyes on (on a
+// computer, their pointer) comes close after a moment: its own close-up sound, near the ears,
+// crossing slowly from one to the other as a hand would, swelling in and dying away. A sway of
+// the view (or of the pointer) across it is answered: louder and brighter as it quickens, moving
+// between the ears with it; and dry leaves answer each pass with a rustle of their own. With the
+// guide on, the guide brings each thing close once. The music is never turned down for any of it
+// (the owner's rule of 8 December): the close sound is made loud enough to stand above it.
 //
 // A thing is given a material by what it is (FEEL). Some materials are recordings of the thing
 // itself; others are classic ASMR sounds that stand in for it by what they sound like: a hand
@@ -18,8 +21,8 @@
 // classic ones are downloaded from their maker's own upload (Creative Commons), the natural ones
 // come from the Sonniss GDC bundles, which each person downloads from Sonniss.
 //
-// This file says what is touched and how a stroke sounds (no audio in it, so it can be tested);
-// js/engine.js plays it and js/app.js reads the hand.
+// This file says what comes close and how it sounds (no audio in it, so it can be tested);
+// js/engine.js plays it and js/app.js reads where the listener looks.
 
 const SONNISS = 'Sonniss GDC Game Audio Bundle licence: free to use in projects, no credit needed; the files themselves may not be passed on';
 
@@ -27,6 +30,8 @@ const SONNISS = 'Sonniss GDC Game Audio Bundle licence: free to use in projects,
 //           in for it (`standsFor` says for what, and why)
 // mode      'stroke': silent while the hand rests; 'hold': heard softly even then (water runs
 //           over a still hand)
+// answer    'rustle': each pass is answered by a rustle of its own, set off by the pass, instead
+//           of one steady sound that the pass makes louder
 // gaps      the recording is a performance with pauses: they are taken out, leaving the texture
 // source    where it comes from: `file` (and `library`) to be found in a folder the listener
 //           brings, or `url` with the stretch (`start`–`end`, seconds) to fetch
@@ -42,7 +47,7 @@ export const MATERIALS = {
     source: { file: 'RUSTLE Studio performed green leaves twigs brush moves.LR.wav', library: 'Articulated Sounds – Rustle Tones', by: 'Articulated Sounds', title: 'Studio performed green leaves twigs brush moves', licence: SONNISS },
   },
   'dry-leaves': {
-    label: 'Dry leaves', kind: 'natural', mode: 'stroke', gaps: true,
+    label: 'Dry leaves', kind: 'natural', mode: 'stroke', gaps: true, answer: 'rustle',
     what: 'a bundle of large dry bamboo leaves, shaken',
     source: { file: 'SON_The_Rustle_018 - Bundle Of Large Dry Bamboo Leaves Shaken.wav', library: 'Sonocaine – The Rustle', by: 'Sonocaine', title: 'Bundle Of Large Dry Bamboo Leaves Shaken', licence: SONNISS },
   },
@@ -229,11 +234,16 @@ export const TOUCH = {
   // measured afterwards).
   level: 5.6,
   ceiling: -12, // dB: what a recording still has above this is pressed flat at once (engine.js)
-  land: 0.8, // seconds a hand takes to land on a surface: a breath of its sound, in and out,
-  landing: 7, // as loud at its middle as a stroke of this many degrees a second
-  guide: 7, // seconds the guide touches a thing for
-  rest: 4, // seconds at least between two of the guide's touches
-  into: 0.3, // how far into a thing's first section the guide touches it (a share of the section)
+  guide: 7, // seconds a thing stays close: brought by the guide, or come by itself
+  rest: 4, // seconds at least between two things coming close
+  into: 0.3, // how far into a thing's first section the guide brings it close (a share of the section)
+  turn: 3.2, // seconds the slow hand takes to cross a thing and come back
+  settle: 2.5, // seconds the eyes rest on a thing before it comes close by itself
+  again: 30, // seconds before the same thing comes close again
+  pass: 2.5, // degrees a sway must go one way before dry leaves answer it,
+  further: 12, // and every this many degrees more while it goes on that way
+  gap: 0.25, // seconds at least between two rustles
+  rustle: { rise: 0.09, hold: 0.12, fall: 0.14 }, // a rustle: swells in (s), stays, dies away (time constant)
 };
 
 // How loud a stroke is (0–1) for a hand moving at `speed` degrees a second. Never more than 1
@@ -267,20 +277,34 @@ export function onSurface(offset, radius) {
   return 1 - x * x * (3 - 2 * x);
 }
 
-// A hand lands on a surface: how quick a stroke it is heard as, `x` seconds after the hold began.
-// A still hand on a surface is silent, so without this nothing would say that the touch has
-// begun; with it the surface answers the press with a soft breath of its sound, in over 0.4 s
-// and out again, and is then silent until the hand moves.
-export function landing(x) {
-  if (!(x > 0) || x >= TOUCH.land) return 0;
-  return TOUCH.landing * Math.sin((Math.PI * x) / TOUCH.land) ** 2;
+// ---------- coming close by itself ----------
+
+// Whether a thing the eyes rest on comes close now: they have rested on it for a moment, it has
+// not come close for a while, and nothing else has just been close (seconds each).
+export function comesClose({ restedFor, sinceThis = Infinity, sinceAny = Infinity }) {
+  return restedFor >= TOUCH.settle && sinceThis >= TOUCH.again && sinceAny >= TOUCH.rest;
 }
 
-// What the things are asked for while the listener's hand is on one: whatever is singing and
-// still attended to goes on (the music is not thinned for the touch), one that was already being
-// let go keeps fading, and nothing new is asked to sing. { id: attention }.
-export function attentionWhileTouching(things) {
-  return Object.fromEntries(things.map((th) => [th.id, th.state === 'singing' ? (th.att >= 0.5 ? 1 : th.att) : 0]));
+// A sway of the eyes across a thing, followed frame by frame: `dyaw` is how far they moved to the
+// side since the last frame (degrees, signed). A pass is a movement one way; turning back begins
+// the next. Returns { state, rustle }: rustle is true when the pass has gone far enough to be
+// answered (TOUCH.pass), and again every TOUCH.further degrees while it goes on that way. Small
+// trembles back and forth never add up to a pass.
+export const STILL = { dir: 0, travel: 0, next: TOUCH.pass };
+export function swayStep(state, dyaw) {
+  if (!(Math.abs(dyaw) > 1e-6)) return { state, rustle: false };
+  const dir = Math.sign(dyaw);
+  let { travel, next } = dir === state.dir ? state : { travel: 0, next: TOUCH.pass };
+  travel += Math.abs(dyaw);
+  const rustle = travel >= next;
+  if (rustle) next += TOUCH.further;
+  return { state: { dir, travel, next }, rustle };
+}
+
+// The slow hand crosses the thing once every half turn: whether a crossing began between `from`
+// and `to` seconds into a touch (dry leaves answer each crossing with a rustle).
+export function crossed(from, to) {
+  return to > from && Math.floor(to / (TOUCH.turn / 2)) > Math.floor(from / (TOUCH.turn / 2));
 }
 
 // ---------- the guide touches for the listener ----------
@@ -314,7 +338,7 @@ export function guideTouches(cues, things, feelOf) {
 export function guideStroke(x) {
   const k = Math.max(0, Math.min(1, x / TOUCH.guide));
   const swell = Math.sin(Math.PI * k) ** 2;
-  const turn = (2 * Math.PI * x) / 3.2;
+  const turn = (2 * Math.PI * x) / TOUCH.turn;
   return { speed: 18 * swell * (0.55 + 0.45 * Math.abs(Math.cos(turn))), offset: 0.6 * Math.sin(turn) };
 }
 

@@ -19,9 +19,10 @@ was held; its findings open iteration 7 of the design record. What was built in 
 the picture's two layers and the place to walk through) has **not yet been tried by participants,
 on a phone or in a headset.**
 
-This branch, `asmr-experiment`, adds one thing to the room's branch (`main`): the
-owner's experiment in spatial ASMR, described under
-[Touching things](#touching-things-the-owners-experiment).
+Since 10 December the room has an add-on layer, off unless switched on: things that come close to
+the listener's ears when looked at ([Up close](#up-close-an-add-on-layer)). It grew out of the
+owner's experiment in spatial ASMR, which goes on, as it was, on its own branch
+(`asmr-experiment`).
 
 ## The experience in one minute
 
@@ -126,7 +127,7 @@ a phone (motion sensors work, because the link is HTTPS) or a headset. Nobody ne
 | `?debug=1` | Rings around the things (grey asleep, white stirring, gold singing, blue remembered) and live values (H hides them) |
 | `?tutorial=1` / `?tutorial=0` | Always or never teach the first minute (by default it is taught once on each device; "More settings" has a switch) |
 | `?layers=0` | The plain picture: no colour layer and no motes of light (the veil under the camera on the walk stays) |
-| `?feel=1` / `?feel=0` | Start with "Touch things" switched on, or do not offer it at all (the owner's ASMR experiment on this branch; off by default). A link only sets where the switch starts: the listener can still change it under "More settings", and what they last chose is what a session plays and logs |
+| `?feel=1` / `?feel=0` | Start with Up close switched on, or do not offer it at all (off by default). A link only sets where the switch starts: the listener can still change it on the start screen, and what they last chose is what a session plays and logs |
 | `?feel=classic` / `?feel=natural` | Start with it on and that set of recordings chosen: classic ASMR sounds for everything, or the things themselves (again only where the choice starts) |
 | `?touch=1.5` | Make the touch louder (or `0.7`, softer) than it is set |
 | `?marks=0` | Hide the mark on each thing that says what it answers to |
@@ -333,43 +334,50 @@ on. To add a walk, write its spots in `js/walks.js` (each is a score like those 
 `js/scenes.js`, plus `nadir`, `face`, `links` and `arrangement`) and its clips in
 `tools/prepare-videos.mjs`.
 
-## Touching things (the owner's experiment)
+## Up close (an add-on layer)
 
-This branch (`asmr-experiment`) adds spatial ASMR to the room. It is the owner's own
-experiment: it is kept off the room's branch, and in the page it is off
-unless switched on ("Touch things to hear them up close" under "More settings", or `?feel=1`).
-Only some people respond to such sounds at all (Poerio et al. 2018), which is one reason it is an
-option and not the experience.
+Things in the place can come close to the listener: each one's own close-up sound, near the
+ears. It began as the owner's spatial ASMR experiment, on its own branch (`asmr-experiment`),
+where a press that stays put on a thing touches it and the hand strokes it; that branch goes on
+as it is. On 10 December the owner chose to add it to the room as an add-on layer, and to have
+it come to the listener instead: pressing and holding was
+work, and he wanted to feel served, not to serve himself. It is off unless switched on (on the
+start screen, "Up close: things come close to your ears (ASMR)", or `?feel=1`). Only some people
+respond to such sounds at all (Poerio et al. 2018), which is one reason it is a layer and not the
+experience.
 
 What the listener last chose is what a session plays and what its log says: a link (`?feel=1`,
 `?feel=classic`) only sets where the switch and the choice of set start. Where the recordings have
-not been prepared, the switch is shown off, cannot be switched on, and says so ("Not on this
+not been prepared, the switch is shown off, cannot be switched on, and says so ("not on this
 device"), so that a facilitator who expected it sees that it is missing; `?feel=0` leaves it out.
 
-With it on, a press that stays put on a thing touches it instead of playing its notes
-([`js/feel.js`](js/feel.js)):
+With it on, nothing is pressed for it ([`js/feel.js`](js/feel.js)):
 
 | The listener | What is heard |
 | --- | --- |
-| Presses and holds on a thing (0.3 s without moving) | A ring closes round the pointer in that time. Then the thing's own close-up recording, from somewhere in it, round and round. Water is heard softly at once. A surface answers the hand landing on it with a soft breath of its sound (0.8 s, about a third as loud as a full stroke) and is then silent until the hand moves; the ring and the words beside the pointer ask for the stroke meanwhile. A light rests on the thing under the hand. |
-| Moves the hand across it | Louder and brighter as the hand quickens, and no louder than full however quick it is. The sound sits on the side the hand is on, and never goes hard over to one ear. The touch stays on the thing: a hand that slides off it (more than 3° past its edge) lets its sound go over the next 5°, softly, and brings it back on returning. Dragging away is not a way of making it louder. |
-| Meanwhile | Nothing else is turned down. The music and the place's sound stay as they are, what was singing goes on, and nothing new is asked to sing. The touch is loud enough to stand above them (see "How loud a touch is"). |
-| Lets go | The sound fades, and the thing, woken by the touch and still pointed at, sings. |
-| Presses on something that cannot be touched (the sun, the mist, a far valley) | Its notes, as without the option. 50 of the 59 things can be touched. |
+| Rests the eyes on a thing (on a computer, the pointer) for 2.5 s | It comes close by itself: its own close-up recording, from somewhere in it, near the ears, crossing slowly from one ear to the other and back as a hand would, swelling in and dying away over seven seconds. Water is heard softly from the start, a surface as the slow hand crosses it. A light rests on the thing meanwhile. |
+| Sways the view (or moves the pointer) across it | Louder and brighter as the sway quickens, and no louder than full however quick it is. On a phone or in a headset the sound stays where the thing is around the listener, so a sway of the view carries it from ear to ear; on a computer it sits under the pointer, never hard over to one side. Dry leaves have no steady sound: each crossing of the slow hand, and each pass of a sway (2.5° one way, and every 12° more), is answered by a rustle of their own, never two within a quarter of a second. |
+| Looks away | The sound goes, softly (from 3° past the thing's edge, gone 5° further), and comes back if the eyes return; after 1.5 s away it ends. |
+| Goes on resting on it | It does not come straight back: the same thing comes close at most every 30 s, and two things at least 4 s apart. |
+| Meanwhile | Nothing else is turned down. The music and the place's sound stay as they are, and the thing, looked at, sings as it always does. The close sound is loud enough to stand above them (see "How loud a touch is"). |
+| Presses on a thing | Its notes, as without Up close. Things with no sound of their own (the sun, the mist, a far valley) never come close; 50 of the 59 things have one. |
 
-**Turning it down or off.** During a session that touches things, the Sounds panel begins with
-the touch ("Up close"): a switch and a slider, found with two taps on a phone. The slider makes
-the touch softer, or louder up to half as loud again, moving there smoothly; the touch's ceiling
-still holds. Switched off (or turned right down), touching stops: a touch in progress fades, a
-press plays notes again, the guide touches nothing more, and the marks say so. The music and the
-place's sounds are not changed. Switched on again, it carries on. The session's log keeps each
-change in its actions (`touch off`, `touch on`, `touch level 50`), the touches, the set and the
-level the session was set to with `?touch=` (`touchLevel`).
+When it is on, a note at the foot of the picture says so once, after the note on looking around:
+"Up close: rest the view on something and it comes close to your ears. Sway gently and it
+answers." (with a mouse: "rest the pointer on something … Move across it and it answers").
 
-With "Guide me" the guide touches for the listener: each thing once, a little into the first
-section it sings in, for seven seconds, with a hand that moves like a slow breath across it. The
-thing goes on singing underneath, softly. The same recording is not played twice running: after
-the falls, the pool beside them is left to the listener.
+**Turning it down or off.** During a session with Up close on, the Sounds panel begins with it: a
+switch and a slider, found with two taps on a phone. The slider makes it softer, or louder up to
+half as loud again, moving there smoothly; its ceiling still holds. Switched off (or turned right
+down), nothing comes close: a close sound fades, and the guide brings nothing more. The music and
+the place's sounds are not changed. Switched on again, it carries on. The session's log keeps each
+change in its actions (`touch off`, `touch on`, `touch level 50`), what came close (by `look` or
+`guide`), the set, and the level the session was set to with `?touch=` (`touchLevel`).
+
+With "Guide me" the guide brings things close for the listener: each thing once, a little into
+the first section it sings in, for seven seconds, with a hand that moves like a slow breath
+across it. The thing goes on singing underneath, softly. The same recording is not played twice
+running: after the falls, the pool beside them is left to the listener.
 
 ### Seeing what can be touched
 
@@ -558,11 +566,15 @@ bundles should be downloaded from Sonniss and the tool run again, so that their 
 - The marks, the pointers and the ring were looked at in screenshots and checked in desktop
   Chrome. Whether the marks are too many on a calm picture is a question of taste that has not
   been put to anyone.
-- A performed recording keeps its own rhythm (the strokes of the sandpaper, the steps in the
-  snow): the hand makes it louder and brighter but does not set its pace.
-- Checked in desktop Chrome with a mouse (`tools/touch-check.mjs`). Not tried on a phone, where
-  the ring and the words are drawn larger and above the finger. In a headset there is no
-  touching: a press needs a pointer.
+- Except for dry leaves, which answer each pass with a rustle of their own, a performed recording
+  keeps its own rhythm (the strokes of the sandpaper, the steps in the snow): a sway makes it
+  louder and brighter but does not set its pace. Whether a rustle per pass sounds like leaves
+  answering, or like a sound being switched on and off, has not been heard.
+- When a thing comes close (after 2.5 s), how long it stays (7 s), how often it may come back
+  (30 s) and how a sway is counted were set by reasoning, not tried on anyone.
+- Checked in desktop Chrome with a mouse and with an emulated phone (`tools/touch-check.mjs`),
+  not on a real phone or in a headset, where looking at a thing should bring it close in the same
+  way.
 - Whether touching belongs in an experience meant for rest is the question the experiment is
   for. It has not been put to participants.
 
@@ -739,7 +751,7 @@ node tools/hand-check.mjs /tmp/hand.png           # pointing and playing by hand
 node tools/guide-check.mjs /tmp                   # 76 s of the guide's performance
 node tools/layers-check.mjs /tmp                  # the colour layer and the motes
 node tools/walk-check.mjs /tmp                    # the walk, by hand and with the guide
-node tools/touch-check.mjs /tmp                   # "Touch things" (needs node tools/prepare-touch.mjs first)
+node tools/touch-check.mjs /tmp                   # Up close (needs node tools/prepare-touch.mjs first)
 node tools/controls-check.mjs /tmp                # ending early and the other controls, on a laptop and a phone
 node tools/live-check.mjs --frames /tmp/live.png  # are the six cameras live, and do they look it?
 node tools/live-browser-check.mjs /tmp/live       # the live page in Chrome
@@ -776,20 +788,19 @@ The browser checks open the page in Chrome through Playwright (install it in thi
   fading, not cut; the log says it was ended early, and whether the level was chosen or left as
   preselected.
 
-- **touch-check:** the option is offered and credited; a press that stays put touches (water is
-  heard at once, a surface only when the hand moves); the touch's own sound is measured coming
-  out, louder and brighter with the hand's speed and on the side the hand is on; a hand that
-  slides off the sea into the sky (to about 37° from its middle) is no longer heard, and is heard
-  again on returning; nothing else is
-  turned down meanwhile; the thing wakes and sings afterwards; a thing that cannot be touched
-  plays notes; the guide touches when it planned to; the classic set plays its own recordings;
-  the Sounds panel begins with the touch, whose slider makes it softer and whose switch turns
-  touching off (a press then plays notes, the music and the place unchanged) and on again, each
-  change logged, and on a phone two taps turn it off while the music goes on; what the listener
-  last chose decides, not the link (a link to the classic set, changed to the
-  other set, plays and logs that set; switched off, it touches nothing and logs nothing); without
-  its recordings the option is shown off, cannot be switched on and says why; `?feel=0` leaves it
-  out; without the option a press plays notes as before.
+- **touch-check:** Up close is offered on the start screen and credited; the sea, rested on with
+  the pointer, comes close after 2.5 s and not before, heard softly at once with nothing else
+  turned down and nothing pressed; a sway across it makes it louder and is heard on the side the
+  pointer is on; it goes by itself and does not come straight back; the rocks come close and the
+  slow hand on them is heard; looking away lets it go and soon ends it; the palms come close as
+  dry leaves with no steady sound, the slow hand and each pass of a sway setting off rustles never
+  piled on one another; the sun never comes close, and a press plays notes; the guide brings
+  things close when it planned to; the classic set plays its own recordings; the Sounds panel
+  turns it down, off (nothing comes close, the music unchanged) and on again, each change logged;
+  on a phone the view resting on the sea brings it close, a sway of the view carries it from ear
+  to ear and makes it louder, and two taps turn it off while the music goes on; what the listener
+  last chose decides, not the link; without its recordings it says so; `?feel=0` leaves it out;
+  without it nothing comes close.
 
 The live browser check opens `live.html` against the real streams and weather and checks that at
 least four of the six streams play, the weather arrives for all six, the music follows the world
@@ -825,7 +836,7 @@ first (a video encode running alongside makes everything stutter, and can fail t
 | `js/sounds.js` | The catalogue of place sounds, and each place's panel |
 | `js/layers.js` | The picture shows the music: the colour layer (and the veil), the motes |
 | `js/waymarks.js` | The lights on the path |
-| `js/feel.js` | "Touch things" (the owner's experiment): the materials, the two sets of recordings, what each thing is made of, how a stroke sounds and how loud, the hand landing, the guide's touches, loading the recordings |
+| `js/feel.js` | Up close: the materials, the two sets of recordings, what each thing is made of, when a thing comes close, how it sounds and how loud, sways and rustles, the guide's touches, loading the recordings |
 | `js/explore.js` | Looking around on a screen: the guide's views and the smoothed hand controls |
 | `js/analysis.js`, `js/detect.js` | Reading the picture and the sound; finding waves and bird calls |
 | `js/log.js` | Sessions saved on the device |
@@ -836,7 +847,7 @@ first (a video encode running alongside makes everything stutter, and can fail t
 | `tools/prepare-videos.mjs` | Downloads and encodes the clips (macOS hardware encoder, or x264/x265 elsewhere) |
 | `tools/prepare-ambience.mjs` | Downloads the places' sounds, makes them loop, evens them out and reports on them (BBC, RemArc licence; not committed) |
 | `tools/prepare-samples.mjs` | Downloads and encodes the instrument samples, writes their manifest |
-| `tools/prepare-touch.mjs` | Makes the close-up recordings for "Touch things": finds each one's steadiest stretch, softens and levels it, measures it, leaves out what jumps (not committed) |
+| `tools/prepare-touch.mjs` | Makes the close-up recordings for Up close: finds each one's steadiest stretch, softens and levels it, measures it, leaves out what jumps (not committed) |
 | `assets/samples/` | The instrument samples (CC0) and `manifest.json` |
 | `tools/browser-check.mjs`, `first-minute-check.mjs`, `hand-check.mjs`, `guide-check.mjs`, `layers-check.mjs`, `walk-check.mjs`, `touch-check.mjs`, `controls-check.mjs` | Automated checks in Chrome (see "Checks") |
 | `tools/perf-check.mjs` | Several minutes in Chrome, measuring what could make it stutter |

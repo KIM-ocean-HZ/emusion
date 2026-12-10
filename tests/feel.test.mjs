@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MATERIALS, SOUNDS, SETS, DEFAULT_SET, soundOf, soundsOf, FEEL, TOUCH, materialOf, materialsOf, strokeGain, strokeTone, strokePan, onSurface, guideTouches, guideStroke, landing, attentionWhileTouching } from '../js/feel.js';
+import { MATERIALS, SOUNDS, SETS, DEFAULT_SET, soundOf, soundsOf, FEEL, TOUCH, materialOf, materialsOf, strokeGain, strokeTone, strokePan, onSurface, guideTouches, guideStroke, comesClose, swayStep, STILL, crossed } from '../js/feel.js';
 import { SCENES } from '../js/scenes.js';
 import { WALKS, nodeScene } from '../js/walks.js';
 
@@ -160,32 +160,54 @@ test('the guide does not play the same recording twice running: a second thing o
 
 // ---- the hand lands, and the music goes on ----
 
-test('a hand landing on a surface is heard: a soft breath of its sound, in and out, so that the touch is known to have begun', () => {
-  assert.equal(landing(0), 0, 'from nothing');
-  assert.equal(landing(TOUCH.land), 0, 'to nothing: after it a still hand is silent again');
-  assert.equal(landing(TOUCH.land + 3), 0);
-  assert.equal(landing(-1), 0);
-  let peak = 0;
-  let last = 0;
-  for (let x = 0.01; x < TOUCH.land; x += 0.01) {
-    const v = landing(x);
-    peak = Math.max(peak, v);
-    assert.ok(Math.abs(v - last) < 0.8, 'it comes and goes smoothly');
-    last = v;
-  }
-  const loudest = strokeGain(peak, 'stroke');
-  assert.ok(loudest > 0.25 && loudest < 0.5, `clearly there, and well under a real stroke (${loudest.toFixed(2)} of full)`);
-  assert.ok(TOUCH.land >= 0.5 && TOUCH.land <= 1.2);
+// ---- coming close by itself ----
+
+test('a thing comes close once the eyes have rested on it a moment, not again for a while, and not right after another', () => {
+  const settled = TOUCH.settle;
+  assert.ok(settled >= 1.5 && settled <= 4, 'a moment: longer than a glance, shorter than a wait');
+  assert.equal(comesClose({ restedFor: settled - 0.1 }), false, 'a glance passing over it is not enough');
+  assert.equal(comesClose({ restedFor: settled }), true);
+  assert.equal(comesClose({ restedFor: 60, sinceThis: TOUCH.again - 1 }), false, 'the same thing does not come close over and over');
+  assert.equal(comesClose({ restedFor: 60, sinceThis: TOUCH.again }), true);
+  assert.equal(comesClose({ restedFor: 60, sinceAny: TOUCH.rest - 0.5 }), false, 'a breath between two things coming close');
+  assert.ok(TOUCH.again >= 15 && TOUCH.again <= 60 && TOUCH.rest >= 2);
 });
 
-test('while the listener touches a thing, what was singing goes on singing and nothing new is asked to', () => {
-  const now = attentionWhileTouching([
-    { id: 'a', state: 'singing', att: 0.9 },
-    { id: 'b', state: 'stirring', att: 0.8 },
-    { id: 'c', state: 'asleep', att: 0.3 },
-    { id: 'd', state: 'singing', att: 0.1 },
-  ]);
-  assert.deepEqual(now, { a: 1, b: 0, c: 0, d: 0.1 });
+test('a sway is followed pass by pass: a pass far enough one way is answered, and again further on', () => {
+  let state = STILL;
+  const run = (steps) => steps.map((d) => { const r = swayStep(state, d); state = r.state; return r.rustle; });
+  // One way, half a degree a frame: answered once it has gone TOUCH.pass degrees.
+  const first = run(Array(Math.ceil(TOUCH.pass / 0.5) + 2).fill(0.5));
+  assert.equal(first.filter(Boolean).length, 1);
+  assert.equal(first.indexOf(true), Math.ceil(TOUCH.pass / 0.5) - 1);
+  // Going on the same way: answered again every TOUCH.further degrees, not at every step.
+  const on = run(Array(Math.round(TOUCH.further / 0.5)).fill(0.5));
+  assert.equal(on.filter(Boolean).length, 1);
+  // Turning back begins a new pass, answered in its turn.
+  const back = run(Array(Math.ceil(TOUCH.pass / 0.5) + 1).fill(-0.5));
+  assert.equal(back.filter(Boolean).length, 1, 'each way of a sway is answered');
+  // Small trembles back and forth never add up to a pass.
+  state = STILL;
+  const tremble = run(Array(200).fill(0).map((_, i) => (i % 2 ? 0.4 : -0.4)));
+  assert.equal(tremble.filter(Boolean).length, 0);
+  // Standing still changes nothing.
+  const before = state;
+  assert.deepEqual(swayStep(before, 0), { state: before, rustle: false });
+});
+
+test('the slow hand crosses the thing twice a turn, and dry leaves are the material that answers each crossing', () => {
+  const half = TOUCH.turn / 2;
+  assert.equal(crossed(half - 0.05, half + 0.05), true);
+  assert.equal(crossed(half + 0.05, half + 0.1), false);
+  assert.equal(crossed(0.2, 0.3), false);
+  let n = 0;
+  for (let x = 0; x < TOUCH.guide; x += 0.02) if (crossed(x, x + 0.02)) n++;
+  assert.equal(n, Math.floor(TOUCH.guide / half), 'a few crossings while a thing is close');
+  assert.equal(MATERIALS['dry-leaves'].answer, 'rustle');
+  assert.deepEqual(Object.keys(MATERIALS).filter((m) => MATERIALS[m].answer), ['dry-leaves'], 'the others keep one steady sound that the movement makes louder');
+  const { rise, hold, fall } = TOUCH.rustle;
+  assert.ok(rise >= 0.06 && hold <= 0.3 && fall >= 0.08 && fall <= 0.3, 'a rustle swells in, never jumps, and dies away soon');
+  assert.ok(TOUCH.gap >= 0.2, 'and two are never close enough together to pile up');
 });
 
 // ---- two sets of recordings ----

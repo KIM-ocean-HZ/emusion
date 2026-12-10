@@ -713,15 +713,24 @@ export class MusicEngine {
 
   // ---------- touching (the owner's experiment: js/feel.js) ----------
 
-  // A touch begins. `buffer` is the thing's own close-up recording, made to loop: it plays from
+  // A thing comes close. `buffer` is its own close-up recording, made to loop: it plays from
   // somewhere in it, silent until the hand moves (heard softly at once for something held, like
-  // water). The music and the place's sound stay as they are. Returns false if there is nothing
-  // to play.
-  touchStart(buffer, { mode = 'stroke', pan = 0 } = {}) {
+  // water). For a material that answers each pass with a rustle of its own (`rustle`: dry leaves)
+  // there is no steady sound: only the rustles that touchRustle sets off. The music and the
+  // place's sound stay as they are. Returns false if there is nothing to play.
+  touchStart(buffer, { mode = 'stroke', pan = 0, rustle = false } = {}) {
     if (!this.ctx || !this.touchBus || !buffer) return false;
     if (this.touch) this.#release(this.touch, 0.08);
     const c = this.ctx;
     const now = c.currentTime;
+    // Where it is, between the ears: the recording keeps its own width.
+    const where = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
+    if (where.pan) where.pan.value = pan;
+    where.connect(this.touchBus);
+    if (rustle) {
+      this.touch = { src: null, tone: null, gain: null, pan: where, mode, rustle: true, buffer, lastRustle: -Infinity };
+      return true;
+    }
     const src = c.createBufferSource();
     src.buffer = buffer;
     src.loop = true;
@@ -732,10 +741,7 @@ export class MusicEngine {
     const gain = c.createGain();
     gain.gain.value = 0;
     gain.gain.setTargetAtTime(strokeGain(0, mode), now, 0.15);
-    // Where the hand is on the thing, between the ears: the recording keeps its own width.
-    const where = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
-    if (where.pan) where.pan.value = pan;
-    src.connect(tone).connect(gain).connect(where).connect(this.touchBus);
+    src.connect(tone).connect(gain).connect(where);
     src.start(now, Math.random() * (buffer.duration || 0));
     this.touch = { src, tone, gain, pan: where, mode };
     return true;
@@ -748,9 +754,40 @@ export class MusicEngine {
     const t = this.touch;
     if (!t) return;
     const now = this.ctx.currentTime;
+    t.pan.pan?.setTargetAtTime(pan, now, 0.1);
+    if (!t.gain) return; // (a rustle takes its level when it is set off)
     t.gain.gain.setTargetAtTime(on * strokeGain(speed, t.mode), now, on < 1 ? 0.12 : 0.06);
     t.tone.frequency.setTargetAtTime(strokeTone(speed), now, 0.08);
-    t.pan.pan?.setTargetAtTime(pan, now, 0.1);
+  }
+
+  // A rustle of its own, for a thing that answers each pass (dry leaves): a short stretch of its
+  // recording, from anywhere in it, that swells in, stays a moment and dies away, as loud and as
+  // bright as the pass is quick (`speed`), never louder than a stroke can be, and less as the eyes
+  // leave the thing (`on`). Two are never closer than TOUCH.gap, so nothing piles up into a
+  // sudden loud sound. Returns whether one was set off.
+  touchRustle({ speed = 0, on = 1 } = {}) {
+    const t = this.touch;
+    if (!t?.rustle) return false;
+    const c = this.ctx;
+    const now = c.currentTime;
+    const peak = on * strokeGain(speed, 'stroke');
+    if (peak < 0.03 || now - t.lastRustle < TOUCH.gap) return false;
+    t.lastRustle = now;
+    const { rise, hold, fall } = TOUCH.rustle;
+    const src = c.createBufferSource();
+    src.buffer = t.buffer;
+    const tone = c.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.Q.value = 0.5;
+    tone.frequency.value = strokeTone(speed);
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(peak, now + rise);
+    gain.gain.setTargetAtTime(0, now + rise + hold, fall);
+    src.connect(tone).connect(gain).connect(t.pan);
+    src.start(now, Math.random() * Math.max(0, (t.buffer.duration || 0) - 2));
+    src.stop(now + rise + hold + 8 * fall);
+    return true;
   }
 
   // The listener's share of the touch's level (the Sounds panel): 1 as it is set, 0 silent, more
@@ -770,6 +807,11 @@ export class MusicEngine {
 
   #release(touch, fade) {
     const now = this.ctx.currentTime;
+    if (!touch.src) {
+      // Rustles already set off die away by themselves (in about 1.3 s); then the way out goes.
+      setTimeout(() => touch.pan.disconnect(), 1500);
+      return;
+    }
     touch.gain.gain.setTargetAtTime(0, now, fade);
     try { touch.src.stop(now + 8 * fade); } catch { /* already stopped */ }
     touch.src.onended = () => touch.pan.disconnect();

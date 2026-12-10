@@ -2,10 +2,10 @@
 // last value given to every parameter and records every oscillator started (the synthesised
 // instruments are made of oscillators, so these are the notes).
 export class Param {
-  constructor(v = 0) { this.value = v; }
-  setValueAtTime(v) { this.value = v; return this; }
-  linearRampToValueAtTime(v) { this.value = v; return this; }
-  setTargetAtTime(v, at, timeConstant) { this.value = v; this.timeConstant = timeConstant; return this; } // (how quickly it moves there, kept)
+  constructor(v = 0) { this.value = v; this.history = []; } // (every value it was asked for, kept)
+  setValueAtTime(v) { this.value = v; this.history.push(v); return this; }
+  linearRampToValueAtTime(v) { this.value = v; this.history.push(v); return this; }
+  setTargetAtTime(v, at, timeConstant) { this.value = v; this.history.push(v); this.timeConstant = timeConstant; return this; } // (how quickly it moves there, kept)
   cancelScheduledValues() { return this; }
 }
 class Node {
