@@ -684,3 +684,93 @@ thing now does by itself, as the guide's touches already did.
 answering or like a sound switched on and off, and whether 2.5 s, 7 s and 30 s feel right, are for
 the owner's ear and the next test. Whether the quieter picture still lets a first-time listener
 find what pointing does has not been tried with anyone; nor on a real phone or in a headset.
+
+## The two hands kept apart, and a guide that says when it moves (10 December, later)
+
+**Owner's choices, 10 December 2026**, after trying what was
+built that morning:
+
+1. On the beach, the classic sound given to the sea (tea cups being filled) has a loud water sound
+   in it, and is noisy: it is to be replaced.
+2. Up close and playing got in each other's way. The pointer was the same for both, so he could
+   not tell where Up close was, and tried it on things that only play. Up close had a time limit,
+   so a thing went just as he had found it. A long press sometimes brought a thing close and
+   sometimes played it, with no rule he could see. If the two are to live together their gestures
+   must differ: Up close set off by the view turning and the pointer passing over things, playing
+   by pressing and holding. He wants playing to be done by hand, and Up close to be more intuitive
+   and lively. The left and right of the close sound may be further apart.
+3. With the guide on, the listener must be able to set off sounds by hand without stopping the
+   guide. And the guide was tiring: he could not tell when the view would move or when the music
+   of each part would end, and it moved very slowly; it kept him from relaxing into it.
+
+### Options considered: how Up close begins, and how long it stays
+
+| | What sets it off | For | Against |
+| --- | --- | --- | --- |
+| A. Resting (built that morning) | the eyes or the pointer resting on a thing for 2.5 s | nothing to do | a press is also a rest, so pressing set it off: the confusion the owner met; a wait before anything answers |
+| **B. Moving across** (chosen) | the pointer, or the view turned by the listener, moving across a thing (2.5° a second or more) | answers at once, as a hand brushing something would; it is what he asked for; it can never be a press | a hand moving across the picture for another reason brings things close too |
+| C. A mode | a key held, or a button that switches the pointer between playing and Up close | nothing set off by accident | a mode to remember and a hand busy holding a key: work again |
+
+Once begun it stays for as long as the hand stays on the thing, with a slow hand carrying it from
+ear to ear and settling over 20 s, and goes 0.6 s after the hand has left; there is no time limit
+and no waiting before a thing can come back. Letting it fade after a long rest was considered and
+left out: that would be a time limit again, and moving away, or the switch in Sounds, ends it. A
+press plays, and only plays: what was close goes, and nothing comes close again until the hand
+moves on.
+
+### Options considered: telling the two apart
+
+- *One pointer, with words beside it*, as before: lost; it is what the owner could not read.
+- *A colour of light for each kind on the things*: lost; a code to learn, and back on the scenery.
+- *Chosen:* two pointers. Over a thing that comes close, a point with sound going out to both
+  sides, and no ring, since nothing is pressed for it; over a thing that only plays, a point
+  under a ring, with a note. On a phone the dot in the middle of the view grows the same two
+  arcs. The mark shown where the listener looks, until learned, is the same sign; once Up close
+  has been found, a thing that comes close teaches the press.
+
+### Options considered: a guide that can be trusted
+
+- *Pace*: the slow drift (2° a second at most, pans begun long before their voice) was what tired
+  him; a quicker drift would still be moving most of the time. *Chosen:* rest, then a brief move,
+  a pan of 2.5 to 4.5 s arriving just before the next voice, or a dip to dark for a far one.
+- *Saying when*: a countdown in numbers would invite watching the clock; the next thing glowing
+  before the move would often be outside the picture. *Chosen:* a faint line along the foot of the
+  picture, filling as the piece goes, with a tick for each move; a few seconds before one, its tick
+  brightens and a word says where to ("Next: The sea"). A move comes when the music of what is
+  shown has run its course, so one tick says both.
+- *Playing with the guide on*: a press used to hand the view to the listener for nine seconds.
+  Now the view holds still under the pressing hand and the guide carries on as soon as it lets go;
+  moving the pointer across things does not stop it; the pointer resting at the edge of the screen
+  no longer turns the view while the guide is on. Turning the view by hand still takes over.
+
+### Built and checked (10 December, later)
+
+- **The sea** has a material of its own: among the things themselves it plays the stream, as
+  before; in the classic set, dry beans running on without a knock (*ASMR Kidney Beans*, 7:26 to
+  7:48), dulled above 5.5 kHz and made to swell and ebb twice in each 11-second loop, by 7 dB: the
+  classic ASMR sea is an ocean drum, grains rolled across a drum head. The tea cups had nearly all
+  of their sound under 400 Hz (0.5 dB below the whole) and moments 6 dB above their level; the
+  beans have 14 dB less under 400 Hz than in all, rise and fall by about 6.5 dB in waves, and pass
+  the rule against sudden loudness (jump 6.8 dB, attack 7.0 dB). The coast's surf and foam are the
+  sea too; the other water keeps the tea cups. Chosen by measurement, not heard.
+- **Up close by the moving hand**, as above. In desktop Chrome: moving across the sea brought it
+  close in 0.26 s; it stayed for the 12 s and more it was watched, the slow hand carrying it from
+  -0.74 to 0.75; leaving let it go; coming back brought it back at once; a press played a note
+  and the close sound went, and it came back only when the pointer moved again. In an emulated
+  phone, turning the view across the sea brought it close and the middle dot showed the arcs.
+- **Between the ears**: 0.9 of the way to one side at most (0.55 before); the ear away from it
+  hears it up to 0.45 ms later and dulled to about 2.5 kHz. The pointer 110 px to the left of the
+  sea's middle put it at -0.55, to the right at 0.53 (before: within ±0.3 on a phone).
+- **The guide**, simulated on all ten places at three levels for four minutes: the picture still
+  for 93 to 97% of the session (84 to 87% before), the quickest move about 13° a second, dark for
+  3% at most. In Chrome on the beach: still for 91% of 76 s, at most 4.9° a second; each move
+  announced by its tick and its word a few seconds before; a press played a thing while the guide
+  went on. On the walk, the line said "Next: Walk on, towards the falls" before the guide walked.
+- Unit tests: 314. Browser checks: touch, guide, hand, controls, browser, first minute, layers and
+  walk all pass, in desktop Chrome and an emulated phone.
+
+**Not checked.** Nobody has listened to the new sea, or to the wider ears. Whether moving across
+things brings them close too readily when the hand only means to look, whether a sound that stays
+as long as the listener does is restful or too much, whether the two pointers are told apart at a
+glance, and whether the guide's line makes the guide restful or draws the eye, are for the owner
+and the next test; nothing here has been tried on a real phone or in a headset.
