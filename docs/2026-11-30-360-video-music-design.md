@@ -774,3 +774,58 @@ things brings them close too readily when the hand only means to look, whether a
 as long as the listener does is restful or too much, whether the two pointers are told apart at a
 glance, and whether the guide's line makes the guide restful or draws the eye, are for the owner
 and the next test; nothing here has been tried on a real phone or in a headset.
+
+## Turns instead of dips, no push-in, no water, and the keys while playing (10 December, evening)
+
+**Owner's choices, 10 December 2026**, after trying the
+afternoon's version:
+
+1. The sea's new sound is good. But the guide does not turn the view slowly to explore: it goes
+   dark to change places each time. The view should move instead. And under the guide the picture
+   is pushed in, so that it keeps growing and shrinking.
+2. The close-up sounds with water in them are still there in the other places: all of them are to
+   be replaced.
+3. While a press is held to play a thing's notes, holding W A S D should let the sound go on.
+
+### Options considered
+
+- *How the guide reaches something far away.* A dip to dark (as built): what he did not want. A
+  cut, the view jumping at once: the same break, without even the dark to soften it. *Chosen:* a
+  turn the listener sees, as long as the distance asks: three seconds for a neighbour, about
+  twelve for something behind (10° a second on average, about 20° at the quickest). A short turn
+  arrives just before the voice it goes to; a long one is under way as that voice begins, so that
+  the voice is heard first and the view comes round to it.
+- *The push-in.* A slighter one was considered and left out: what he noticed was the picture
+  changing size at all. The guide no longer pushes in. A walk still pushes in a little as it goes
+  dark, as a step forward (that is a change of place, from one filmed spot to the next).
+- *The other water, in the classic set.* The sea's sound everywhere, with its waves: a stream
+  does not surge. Another stretch of the beans: not heard by anyone, where the sea's had been.
+  *Chosen:* the sea's grains, which he found good, without the waves: dulled a little more,
+  breathing once by 3 dB in each turn of the loop, and evened out as firmly as the sea. No sound
+  of the classic set has water in it now. The first set (the things themselves) keeps the stream
+  recorded close, which he chose by ear on 7 December; that is said to him, not changed.
+- *The keys while a press plays.* Ignored, as before: the view would not move. Turning and
+  letting go of the thing: the sound would stop. *Chosen:* the keys turn and tilt the view as
+  always, the press goes on playing the same thing, which goes on singing, and tilting moves the
+  hand up or down it, to other notes. On letting go the room's usual rule holds: a thing nobody
+  looks at goes back into memory.
+
+### Built and checked (10 December, evening)
+
+- **The guide** has no dips and no push-in. Simulated on all ten places at three levels for four
+  minutes, the picture is still for 77 to 97% of the session, never dark, never pushed in, and
+  turns at most about 20° a second; on the guided walk, still for 86 to 88% of what is seen, at
+  most 15° a second, dark only for the walks. In Chrome on the beach: five turns, still for 82% of
+  76 s, at most 18.8° a second, never darker than 0, the picture's size never changing.
+- **The water** of the classic set is the beans (*ASMR Kidney Beans*, 7:26 to 7:48), dulled above
+  4.5 kHz, breathing by 3 dB once in each loop: within about 3 dB over the loop, 13 dB less under
+  400 Hz than in all, jump 6.5 dB, attack 7.1 dB. The page now asks for the list of recordings
+  afresh and fetches one made again under a new address, so that a browser does not play the tea
+  cups it kept.
+- **The keys while playing**: in Chrome, holding a press on the rocks, D turned the view 24° and S
+  tilted it 17°, the press went on playing the rocks, and tilting played four more notes.
+- Unit tests: 315. Browser checks: guide, touch and hand pass; the others are listed in the commit.
+
+**Not checked.** Whether 10° a second on average feels like exploring or like being swung round,
+and whether a long turn under way as a voice begins feels right, are for the owner; so is the new
+water, which nobody has heard. Not tried on a real phone or in a headset.
