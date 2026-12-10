@@ -203,13 +203,17 @@ function guidedWalk(walk, levelId, seconds = 240) {
       }
       if (g.fade >= 0.9 && !wasDark) out.dips++;
       wasDark = g.fade >= 0.9;
+      // Once a thing first sings at this node: how soon is it in the picture?
       for (const th of things) {
         const mine = cues.filter((c) => c.id === th.id);
         if (!mine.length) continue;
         const at = Math.min(...mine.map((c) => c.from));
-        if (x < at + 1 || x - dt >= at + 1) continue;
+        const lag = GUIDE.panMax / 2 + 2;
+        if (x < at || x > at + lag || out.entries.some((e) => e.node === nodeId && e.id === th.id)) continue;
         const d = yawPitchOf(th.dir);
-        out.entries.push({ node: nodeId, id: th.id, yaw: Math.abs(wrap(d.yaw - view.yaw)) / DEG, pitch: Math.abs(d.pitch - view.pitch) / DEG, fade: g.fade });
+        const yaw = Math.abs(wrap(d.yaw - view.yaw)) / DEG;
+        const pitch = Math.abs(d.pitch - view.pitch) / DEG;
+        if ((yaw <= 36 && pitch <= 36) || x + dt > at + lag) out.entries.push({ node: nodeId, id: th.id, yaw, pitch, fade: g.fade, after: x - at });
       }
     }
     out.stays.push({ node: nodeId, ...stay, cues });
@@ -219,7 +223,7 @@ function guidedWalk(walk, levelId, seconds = 240) {
   return out;
 }
 
-test('the guide walks the whole trail calmly at every level: long stays, a picture that rests, few dips', () => {
+test('the guide walks the whole trail calmly at every level: long stays, a picture that rests, no dips', () => {
   for (const walk of WALKS) {
     for (const levelId of ['high', 'medium', 'low']) {
       const r = guidedWalk(walk, levelId);
@@ -229,13 +233,13 @@ test('the guide walks the whole trail calmly at every level: long stays, a pictu
         assert.ok(s.to - s.from >= WALK.stay, `${where}: ${(s.to - s.from).toFixed(0)} s at ${s.node}`);
         assert.ok(s.cues.length >= 2, `${where}: ${s.node} has an arrangement`);
       }
-      assert.ok(r.still / r.seen >= 0.88, `${where}: still for ${(100 * r.still / r.seen).toFixed(0)}% of what is seen`);
-      // Brief, gentle moves (the owner's choice of 10 December), never fast.
-      assert.ok(r.fastest <= 14, `${where}: turns at most ${r.fastest.toFixed(2)}°/s in view`);
-      // The two walks are dark moments too: with them, no more than one dark moment a minute or so.
-      assert.ok(r.dips <= 3, `${where}: ${r.dips} dips besides the walks themselves`);
+      assert.ok(r.still / r.seen >= 0.72, `${where}: still for ${(100 * r.still / r.seen).toFixed(0)}% of what is seen`);
+      // Turns that can be seen (the owner's choice of 10 December), never fast.
+      assert.ok(r.fastest <= 1.5 * GUIDE.panFast + 0.5, `${where}: turns at most ${r.fastest.toFixed(2)}°/s in view`);
+      // The walks themselves are the only dark moments.
+      assert.equal(r.dips, 0, `${where}: ${r.dips} dips besides the walks themselves`);
       for (const e of r.entries) {
-        assert.ok(e.yaw <= 36 && e.pitch <= 36 && e.fade < 0.5, `${where}: ${e.node}/${e.id} enters ${e.yaw.toFixed(0)}° to the side, ${e.pitch.toFixed(0)}° above or below, fade ${e.fade.toFixed(2)}`);
+        assert.ok(e.yaw <= 36 && e.pitch <= 36 && e.fade < 0.5, `${where}: ${e.node}/${e.id} is still ${e.yaw.toFixed(0)}° to the side, ${e.pitch.toFixed(0)}° above or below ${e.after.toFixed(1)} s after it enters`);
       }
     }
   }

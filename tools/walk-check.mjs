@@ -329,8 +329,8 @@ async function underfoot(page) {
   const firstCue = after.cues[0];
   const sangThere = samples.find((x) => x.node === 'mouth' && x.t >= firstCue.from && x.singing.includes(firstCue.id));
   check(sangThere && sangThere.t - firstCue.from < 3.5, `and its first voice enters a few seconds after arriving (${firstCue.id} at ${firstCue.from.toFixed(0)} s: ${sangThere ? `after ${(sangThere.t - firstCue.from).toFixed(1)} s` : 'never'})`);
-  // While it can be seen, the picture never turns fast (its moves are brief and gentle: the owner's
-  // choice of 10 December): the walk happens in the dark.
+  // While it can be seen, the picture never turns fast (it turns where it can be seen, and only
+  // the walk itself goes dark: the owner's choices of 10 December).
   let fastest = 0;
   for (let i = 1; i < samples.length; i++) {
     const [p, q] = [samples[i - 1], samples[i]];
@@ -338,7 +338,7 @@ async function underfoot(page) {
     if (dt <= 0 || q.t < 4 || q.dark > 0.5 || p.dark > 0.5) continue;
     fastest = Math.max(fastest, (Math.hypot(wrap(q.yaw - p.yaw), q.pitch - p.pitch) * DEG) / dt);
   }
-  check(fastest < 15, `the view never turns fast while it can be seen (at most ${fastest.toFixed(1)}°/s)`);
+  check(fastest < 21, `the view never turns fast while it can be seen (at most ${fastest.toFixed(1)}°/s)`);
   await shot(page, 'walk-guided');
   check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await page.close();

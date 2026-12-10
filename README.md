@@ -159,20 +159,23 @@ On a screen the view moves in two ways, both smoothed so that the picture glides
 ([`js/explore.js`](js/explore.js)); in a headset the head turns the view and neither runs.
 
 **The guide** is the model performance: it shows the place as a calm film would and plays a
-written arrangement, the same every time. A view is held still on a thing, with only a very slow
-push-in, and then moves on briefly: to a neighbour by a pan of 2.5 to 4.5 seconds that arrives
-just before the next voice enters (about 13° a second at its quickest), to anything further away
-by a dip to dark during which the view turns unseen. The first pan, as the place appears, is
-slower. Two things that fit in one picture share one view, and a voice that enters within the
-picture needs no move. The music is
+written arrangement, the same every time. A view is held still on a thing, and then the view
+turns to the next, where the listener can see it turn: three seconds for a neighbour, longer for
+something further round (10° a second on average, so a turn to something behind takes about
+twelve seconds, and none goes faster than about 20° a second at its quickest). A short turn
+arrives just before the next voice enters; a long one is under way as that voice begins. The
+picture never goes dark and is never pushed in. The first turn, as the place appears, is slower.
+Two things that fit in one picture share one view, and a voice that enters within the picture
+needs no move. The music is
 written for each place and level (`arrange` in [`js/score.js`](js/score.js)): one voice opens, a
 second answers, they join, new voices arrive, the fullest section comes about two thirds of the
 way through, and the opening voice closes alone. It plays from a fixed seed, on the arrangement's
 cues, not on how long anything has been looked at. Dragging, swiping or a key takes over at once;
 after nine seconds of resting hands the guide finds its place again. Playing does not take over: a
 press on a thing plays it while the view holds still under the hand, and the guide carries on,
-moving gently to where it has got to, as soon as the hand lets go; moving the pointer across
-things (Up close) does not stop it either. It is on from the start for "Very stressed" (the
+turning gently to where it has got to, as soon as the hand lets go; moving the pointer across
+things (Up close) does not stop it either. The keys still turn the view while a press plays (and
+so take it from the guide, as keys do). It is on from the start for "Very stressed" (the
 "Looking around" choice under "More settings" follows the level until the listener picks one),
 and the Guide button switches it during a session.
 
@@ -188,9 +191,12 @@ over all ten places for four minutes, it moved the view for 86–90% of the sess
 500° in all. The second panned very slowly (2° a second at most) and began each pan long before
 the voice it went to, so the view drifted for much of each section; the owner found that tiring
 too (10 December): he could not tell when it would move, or when a section's music would end, and
-found it slow. The present one keeps the picture still for 93–97% of the session (simulated over
-all ten places and three levels for four minutes), moves for a few seconds at a time, at most
-about 13° a second, and says beforehand when it will move.
+found it slow. The third rested and moved briefly, but dipped to dark for anything far away and
+pushed the picture in slowly while it rested; the owner (later the same day) did not want the
+dips, wanting to see the view turn, nor the push-in, which made the picture keep growing and
+shrinking. The present one keeps the picture still for 77–97% of the session (simulated over all
+ten places and three levels for four minutes), never goes dark, never pushes in, turns at most
+about 20° a second, and says beforehand when it will move.
 
 **Hand controls**, all eased, never jumping:
 
@@ -219,7 +225,7 @@ acts, and doing nothing still leaves the composed music running, so the restful 
 | --- | --- |
 | Points at a thing | At once, not on the next beat: a soft note from the thing, and a light that gathers on it in the time it takes to make it sing. A thing that has not woken yet answers too, faintly. |
 | Keeps pointing | It sings, close and clear. Meanwhile the layers that play by themselves (the loops and fragments) drop to half, so that what the listener caused can be told apart. |
-| Presses and holds on a thing (0.3 s without moving) | Plays it: the note under the pointer at once, on the thing's own five-note scale, so nothing sounds wrong; higher above its middle and lower below, a new note at each step. The view holds still meanwhile. On letting go, the thing wakes if it slept and carries on with those notes in its own rhythm. |
+| Presses and holds on a thing (0.3 s without moving) | Plays it: the note under the pointer at once, on the thing's own five-note scale, so nothing sounds wrong; higher above its middle and lower below, a new note at each step. The pointer does not turn the view meanwhile, but the keys do (W A S D or the arrows): the press goes on playing the same thing, which goes on singing, and tilting the view moves the hand up or down it, to other notes. On letting go, the thing wakes if it slept and carries on with those notes in its own rhythm, for as long as it is looked at. |
 | Moves away, or rests | The thing drifts back; the music is on its composed course. |
 
 On a computer, attention is what the mouse pointer rests on ([`js/attention.js`](js/attention.js)).
@@ -341,8 +347,8 @@ filmed from three, joined as street-level maps join their photographs
   guide walks on; no stay is shorter than 45 seconds, so a three-minute session goes two spots
   and four or five minutes go all three. If the listener walks, forwards or back, the guide
   shares what is left along what remains. Measured for four minutes at all three levels: the
-  picture is still for 94% of what is seen and turns 19° in view in all, with two walks and two
-  or three dips.
+  picture is still for 86–88% of what is seen, turns 257–293° in view in all, at most 15° a
+  second, and goes dark only for the two walks themselves.
 - **The veil.** The person who filmed stands under the camera in all three stretches. A soft dark
   patch covers the lowest part of the frame (`nadir`, 17–22% of its height), like a shadow under
   the viewer; the picture below that height is not drawn at all.
@@ -837,12 +843,15 @@ The browser checks open the page in Chrome through Playwright (install it in thi
   once and sings, a clear light gathers on it and, until playing has been done once, its mark
   shows under the pointer; the self-running layers step back; moving away lets it go, its light
   fading to a trace; a press that stays put plays, moving plays other notes, and the view holds
-  still; once played, the marks that say so are not shown again; dragging still turns.
-- **guide-check:** the picture rests for nearly all of the time and moves briefly, never fast,
-  while it can be seen; the line at the foot of the picture is there throughout with a tick for
-  each move, and a few seconds before each move its tick brightens and says where to, and then
-  says nothing once the view is there; a far move dips to dark; each voice sings on its cue; a
-  press on a thing plays it without stopping the guide; a drag takes over at once.
+  still; once played, the marks that say so are not shown again; while a press plays, D turns the
+  view and S tilts it, and the press goes on playing the thing, tilting playing other notes;
+  dragging still turns.
+- **guide-check:** the picture rests for most of the time and turns where it can be seen, never
+  fast; every move is a turn, the picture never goes dark and is never pushed in; the line at the
+  foot of the picture is there throughout with a tick for each move, and a few seconds before
+  each move its tick brightens and says where to, and then says nothing once the view is there;
+  each voice sings on its cue; a press on a thing plays it without stopping the guide; a drag
+  takes over at once.
 - **layers-check:** the same video frame is drawn with and without the colour layer (muted where
   nothing has sung, its own colour around a thing that sings); a singing thing's notes become
   motes; the most stressed level gets a fainter layer and no motes; `?layers=0` leaves the video

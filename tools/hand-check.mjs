@@ -159,6 +159,30 @@ await page.mouse.move(where.x + 2, where.y + 2, { steps: 2 });
 await wait(600);
 check((await drawn()).every((x) => x.mark === 0), 'once a thing has been played, the marks that say so are not shown again');
 
+// --- the keys still turn the view while a press plays, and the playing goes on (the owner, 10
+// December: holding a thing's notes while looking round with W A S D) ---
+await page.mouse.move(where.x, where.y, { steps: 2 });
+await page.mouse.down();
+await wait(450);
+const pitchOf = () => page.evaluate(() => document.getElementById('camera').components['look-controls'].pitchObject.rotation.x);
+const beforeKeys = { yaw: await yaw(), pitch: await pitchOf(), plays: (await thing(last)).actions.filter((a) => a[2] === 'play').length };
+await page.keyboard.down('d');
+await wait(700);
+await page.keyboard.up('d');
+await page.keyboard.down('s');
+await wait(900);
+await page.keyboard.up('s');
+await wait(200);
+const withKeys = await thing(last);
+const turned = Math.abs((await yaw()) - beforeKeys.yaw) * 57.3;
+const tilted = Math.abs((await pitchOf()) - beforeKeys.pitch) * 57.3;
+const morePlays = withKeys.actions.filter((a) => a[2] === 'play').length - beforeKeys.plays;
+const stillHeld = await page.evaluate(() => window.videoRoom.state.session.touch?.th.id ?? null);
+check(turned > 8 && tilted > 8, `while it plays, D turns the view and S tilts it (${turned.toFixed(0)}°, ${tilted.toFixed(0)}°)`);
+check(stillHeld === last && morePlays >= 1, `and the press goes on playing ${last}: tilting moves the hand over it, and plays other notes (${morePlays} more)`);
+await page.mouse.up();
+await wait(300);
+
 // --- dragging still turns the view ---
 await page.mouse.move(640, 80, { steps: 3 });
 await wait(300);

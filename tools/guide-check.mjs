@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Opens the page in Google Chrome with "Guide me" and watches the first minute and a quarter of
-// the model performance: the view rests, moves briefly and gently or dips to dark, each thing sings
-// when the written arrangement says so, the line at the foot of the picture says when the view
-// will move and to what, a press plays without stopping the guide, and a drag takes over at once.
+// the model performance: the view rests, then turns where it can be seen (never dark, never pushed
+// in), each thing sings when the written arrangement says so, the line at the foot of the picture
+// says when the view will move and to what, a press plays without stopping the guide, and a drag
+// takes over at once.
 //
 //   node serve.mjs --http &              (in this folder)
 //   node tools/guide-check.mjs [folder for screenshots]
@@ -101,8 +102,8 @@ for (let i = 1; i < samples.length; i++) {
     fastest = Math.max(fastest, speed);
   }
 }
-check(still / seen > 0.85, `the picture rests for nearly all of the time (${(100 * still / seen).toFixed(0)}% of what was watched)`);
-check(fastest < 15, `and moves briefly, never fast, while it can be seen (at most ${fastest.toFixed(1)}°/s)`);
+check(still / seen > 0.7, `the picture rests for most of the time (${(100 * still / seen).toFixed(0)}% of what was watched)`);
+check(fastest < 21, `and turns where it can be seen, never fast (at most ${fastest.toFixed(1)}°/s)`);
 // The owner, 10 December: it was tiring not to know when the view would move. The line says.
 const lined = samples.filter((x) => x.t > 4);
 check(lined.every((x) => x.line), 'the line at the foot of the picture is there throughout');
@@ -113,10 +114,11 @@ for (const m of plan.moves.filter((q) => q.t0 > 8 && q.t0 < WATCH - 1)) {
   const quiet = samples.filter((x) => x.t > m.t1 + 0.5 && x.t < m.t1 + 3);
   if (quiet.length) check(quiet.every((x) => !x.line?.next), 'and says nothing once the view has got there');
 }
-const dips = plan.moves.filter((m) => m.kind === 'dip' && m.t1 < WATCH);
+// The owner, 10 December: no dips to dark, and no push-in (the picture kept growing and shrinking).
 const darkest = Math.max(...samples.filter((x) => x.t > 5).map((x) => x.dark));
-if (dips.length) check(darkest > 0.8, `a move to something far away dips to dark (${darkest.toFixed(2)}) instead of sweeping round`);
-check(Math.max(...samples.map((x) => x.zoom)) <= 1.06 && Math.min(...samples.map((x) => x.zoom)) >= 0.999, 'the push-in stays slight');
+check(plan.moves.every((m) => m.kind === 'pan') && darkest < 0.02, `every move is a turn that can be seen: the picture never goes dark (${darkest.toFixed(2)} at the darkest)`);
+const zooms = samples.map((x) => x.zoom);
+check(Math.max(...zooms) === 1 && Math.min(...zooms) === 1, 'and it is never pushed in: it does not grow and shrink'); 
 
 // Each voice the arrangement has brought in so far did sing, soon after its cue.
 for (const c of plan.cues.filter((q) => q.from + 4 < WATCH)) {

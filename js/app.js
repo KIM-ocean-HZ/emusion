@@ -546,6 +546,9 @@ function frame(dt) {
   s.lastForward = (s.lastForward || new THREE.Vector3()).copy(forward);
   explorer.frame(dt, t, forward, phase);
   if (explorer.guiding()) s.guideSeconds += dt;
+  // A press that plays goes on while the keys turn the view: the hand passes over the thing as
+  // the view turns, and its notes follow (higher up, a higher note).
+  if (s.touch && explorer.keys.size && explorer.lastPress) playUnder(s, explorer.lastPress, t);
   cam.getWorldQuaternion(quat);
   up.set(0, 1, 0).applyQuaternion(quat);
   music.setListener(forward, up);
@@ -1525,8 +1528,8 @@ function buildGuideLine(s, el) {
 
 // ---------- the guide's picture ----------
 
-// The guide dips the picture to dark while it turns to something far away, and pushes in very
-// slowly while a view is held (explore.js works both out; here they are applied).
+// A walk to the next spot dips the picture to dark and pushes it in a little, as a step forward
+// (walks.js); the guide does neither any more (explore.js). Both are applied here.
 function showGuide(s, cam) {
   const dark = Math.max(explorer.guideFade || 0, s.walkFade || 0);
   if (dark > 0.002 || s.dipped) {

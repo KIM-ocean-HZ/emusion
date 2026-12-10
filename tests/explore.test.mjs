@@ -7,6 +7,7 @@ import { LEVELS } from '../js/levels.js';
 import { SCENES } from '../js/scenes.js';
 
 const DEG = Math.PI / 180;
+const LAG = GUIDE.panMax / 2 + 2; // seconds after a voice enters by which the view has reached it
 const forwardOf = ({ yaw, pitch }) => ({ x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) });
 
 test('yaw grows to the left and wraps into (-π, π]', () => {
@@ -55,12 +56,15 @@ function simulate(scene, levelId, seconds = 240, { handsFrom = Infinity, handsTo
     wasDark = g.fade >= 0.9;
     out.maxZoom = Math.max(out.maxZoom, g.zoom);
     out.minZoom = Math.min(out.minZoom, g.zoom);
-    // A second after a thing first sings: is it in the picture?
+    // Once a thing first sings: how soon is it in the picture? (A short turn arrives before the
+    // voice; a long one is under way as it begins.)
     for (const th of things) {
       const at = Math.min(...cues.filter((c) => c.id === th.id).map((c) => c.from));
-      if (t < at + 1 || t - dt >= at + 1) continue;
+      if (t < at || t > at + LAG || out.onEntry.some((e) => e.id === th.id)) continue;
       const d = yawPitchOf(th.dir);
-      out.onEntry.push({ id: th.id, at, yaw: Math.abs(wrap(d.yaw - view.yaw)) / DEG, pitch: Math.abs(d.pitch - view.pitch) / DEG, fade: g.fade });
+      const yaw = Math.abs(wrap(d.yaw - view.yaw)) / DEG;
+      const pitch = Math.abs(d.pitch - view.pitch) / DEG;
+      if ((yaw <= 36 && pitch <= 36 && g.fade < 0.5) || t + dt > at + LAG) out.onEntry.push({ id: th.id, at, after: t - at, yaw, pitch, fade: g.fade });
     }
     // While something has been singing for a few seconds and the view is at rest: is a singing
     // thing in the picture? (The guide must not park on a silent thing while the music is elsewhere.)
@@ -86,18 +90,23 @@ function simulate(scene, levelId, seconds = 240, { handsFrom = Infinity, handsTo
 }
 
 // The owner, 10 December: the slow pans that filled most of the time were tiring (when would it
-// move?) and slow. The guide now rests, then moves briefly and gently.
-test('the guide rests: the picture is still for nearly all of a session, and moves briefly, never fast', () => {
+// move?) and slow; then, the dips to dark and the push-in were not wanted either: the view should
+// be seen to turn, and the picture should not grow and shrink.
+test('the guide rests, then turns the view where it can be seen: never dark, never pushed in, never fast', () => {
   for (const scene of SCENES) {
     for (const levelId of ['high', 'medium', 'low']) {
       const r = simulate(scene, levelId);
       const where = `${scene.id}/${levelId}`;
-      assert.ok(r.still / r.seconds >= 0.88, `${where}: still for ${(100 * r.still / r.seconds).toFixed(0)}% of the session`);
-      assert.ok(r.maxSeen <= 14, `${where}: turns at most ${r.maxSeen.toFixed(2)}°/s in view`);
-      const pans = r.guide.moves.slice(1).filter((m) => m.kind === 'pan');
-      for (const m of pans) assert.ok(m.t1 - m.t0 <= GUIDE.panMax + 1e-9, `${where}: a pan of ${(m.t1 - m.t0).toFixed(1)} s`);
-      assert.ok(r.dark / r.seconds <= 0.12, `${where}: dark for ${(100 * r.dark / r.seconds).toFixed(0)}% of the session`);
-      assert.ok(r.minZoom >= 1 && r.maxZoom <= 1.06, `${where}: the push-in stays slight (${r.minZoom.toFixed(3)}–${r.maxZoom.toFixed(3)})`);
+      assert.ok(r.still / r.seconds >= 0.72, `${where}: still for ${(100 * r.still / r.seconds).toFixed(0)}% of the session`);
+      assert.ok(r.maxSeen <= 1.5 * GUIDE.panFast + 0.5, `${where}: turns at most ${r.maxSeen.toFixed(2)}°/s`);
+      assert.ok(r.guide.moves.every((m) => m.kind === 'pan'), `${where}: every move is a turn that can be seen`);
+      for (const m of r.guide.moves.slice(1)) {
+        // (a turn right round, and as far up or down as the guide goes, at its quickest)
+        const longest = Math.max(GUIDE.panMax, Math.hypot(180, 2 * GUIDE.pitchMax) / GUIDE.panFast);
+        assert.ok(m.t1 - m.t0 >= GUIDE.panMin - 1e-9 && m.t1 - m.t0 <= longest + 1e-9, `${where}: a turn of ${(m.t1 - m.t0).toFixed(1)} s`);
+      }
+      assert.equal(r.dark, 0, `${where}: the picture never goes dark`);
+      assert.ok(r.minZoom === 1 && r.maxZoom === 1, `${where}: and is never pushed in (${r.minZoom}–${r.maxZoom})`);
     }
   }
 });
@@ -111,11 +120,10 @@ test('the guide shows the arrangement: each thing is in the picture when it firs
       assert.equal(r.onEntry.length, r.things.length, `${where}: ${r.onEntry.length} first entries`);
       for (const e of r.onEntry) {
         // On a wide screen the picture reaches 56° to either side and 40° up and down.
-        assert.ok(e.yaw <= 36 && e.pitch <= 36, `${where}: ${e.id}, first singing at ${e.at.toFixed(0)} s, is ${e.yaw.toFixed(0)}° to the side and ${e.pitch.toFixed(0)}° above or below the middle of the view`);
-        assert.ok(e.fade < 0.5, `${where}: the picture is back by the time ${e.id} is heard`);
+        assert.ok(e.yaw <= 36 && e.pitch <= 36, `${where}: ${e.id}, first singing at ${e.at.toFixed(0)} s, is still ${e.yaw.toFixed(0)}° to the side and ${e.pitch.toFixed(0)}° above or below the middle of the view ${e.after.toFixed(1)} s later`);
       }
       assert.ok(r.unseen / r.sung <= 0.03, `${where}: for ${(100 * r.unseen / r.sung).toFixed(0)}% of the singing, the view rests where nothing sings`);
-      assert.ok(r.dips <= 6, `${where}: ${r.dips} dips to dark in four minutes`);
+      assert.equal(r.dips, 0, `${where}: ${r.dips} dips to dark`);
     }
   }
 });
@@ -183,14 +191,14 @@ test('a guide that begins part-way opens on its first thing and makes no move be
   assert.ok(guide.moves.every((m) => m.t0 >= 100), `no move begins before the arrival (${guide.moves.map((m) => m.t0.toFixed(0))})`);
   const at = guide.poseAt(100);
   assert.ok(Math.abs(wrap(at.yaw - open.yaw)) < 1e-9 && Math.abs(at.pitch - open.pitch) < 1e-9 && at.fade === 0, 'on arriving, the view is the opening view');
-  assert.equal(at.zoom, 1, 'and the slow push-in begins from there');
-  assert.ok(guide.poseAt(100.5).zoom < 1.001);
+  assert.equal(at.zoom, 1, 'and the picture is not pushed in');
+  assert.equal(guide.poseAt(130).zoom, 1);
   // With no settle part of its own (the walk goes on), it never turns back to where it began.
   const last = guide.moves[guide.moves.length - 1];
-  assert.ok(!last || last.t1 <= 160 + GUIDE.dipLead + 4, 'no move home after the stay');
+  assert.ok(!last || last.t1 <= 160 + GUIDE.panMax + 4, 'no move home after the stay');
 });
 
-test('a picture that has only just appeared rests: no move for a few seconds after an arrival, and no dip before the first voice', () => {
+test('a picture that has only just appeared rests: no move for a few seconds after an arrival, and no dip at all', () => {
   for (const scene of SCENES) {
     const tl = timeline(240, { arrive: 30, settle: 35, gap: 16 });
     const things = scene.things.slice(0, 4).map((def, i) => ({ ...createThing(def, i, tl), dir: uvToDirection(def.u, def.v) }));
@@ -199,7 +207,7 @@ test('a picture that has only just appeared rests: no move for a few seconds aft
     const tell = (moves) => `${scene.id}: ${moves.map((m) => `${m.kind} at ${m.t0.toFixed(1)}`)}`;
     const early = guide.moves.filter((m) => m.t0 < 100 + GUIDE.rest - 1e-9);
     assert.equal(early.length, 0, tell(early));
-    const dips = guide.moves.filter((m) => m.kind === 'dip' && m.t0 < cues[0].from + 2);
+    const dips = guide.moves.filter((m) => m.kind !== 'pan');
     assert.equal(dips.length, 0, tell(dips));
   }
 });
