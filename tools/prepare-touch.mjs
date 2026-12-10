@@ -282,7 +282,8 @@ function make(id, material, src, { work, out }) {
   const file = join(out, `${id}.flac`);
   const gain = TARGET - loudnessOf(soft);
   let result = null;
-  for (const [ratio, threshold] of [[4, TARGET + 4], [8, TARGET + 1]]) {
+  // (a recording that is to be as even as the others can be, `firm`, is evened firmly at once)
+  for (const [ratio, threshold] of material.firm ? [[8, TARGET + 1]] : [[4, TARGET + 4], [8, TARGET + 1]]) {
     const tame = `volume=${gain.toFixed(2)}dB,acompressor=threshold=${threshold}dB:ratio=${ratio}:attack=4:release=120:knee=6`;
     const tamed = join(work, `${id}-tamed.wav`);
     ff(['-i', soft, '-af', tame, ...PCM, tamed]);
@@ -304,6 +305,7 @@ function make(id, material, src, { work, out }) {
     id, label: material.label, kind: material.kind, mode: material.mode, ...(material.for ? { for: material.for } : {}), file: `${id}.flac`,
     seconds: result.seconds, lufs: result.lufs, jump: round(result.jump), attack: round(result.attack), dip: round(result.dip),
     evened: `${result.ratio}:1`, packed: Boolean(material.gaps), stretch: [round(best.start), round(best.start + best.seconds)],
+    made: new Date().toISOString(), // (the page fetches it under this, so a browser never keeps an older one)
     own: src.kind === 'file' && basename(src.path, extname(src.path)).toLowerCase() === id,
     from: { by: s.by, title: s.title, licence: s.licence, page: s.page },
   };

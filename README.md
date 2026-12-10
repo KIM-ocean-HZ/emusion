@@ -506,7 +506,7 @@ change. Bark, stones and sand were classic already and keep theirs.
 | Material | Classic sound standing in | Recording (all freetousesounds.com, Marcel Gnauk, CC BY-SA 3.0) |
 | --- | --- | --- |
 | The sea | dry beans running on without a knock, dulled above 5.5 kHz and made to swell and ebb twice in each turn of the loop, by 7 dB: the classic ASMR sea is an ocean drum, small grains rolled across a drum head in waves | [*ASMR Kidney Beans*](https://archive.org/details/ASMRKidneyBeansWAVE), 7:26–7:48 |
-| Water | water being poured into tea cups: a soft, steady stretch of it | [*Japanese and Chinese Tea Cup ASMR*](https://archive.org/details/TeaCupSecond10Minutes), 10:58–11:20 |
+| Water | the sea's beans, without its waves: dulled above 4.5 kHz, breathing once, by 3 dB, in each turn of the loop, and evened out as firmly as the sea: the classic ASMR sound of running water is a rain stick, small grains running through a tube | *ASMR Kidney Beans*, 7:26–7:48 |
 | Green leaves | a cardboard box handled softly: the dullest steady stretch of the recording | [*ASMR, Foley Cardboard box*](https://archive.org/details/Karton5Bis10WAVE), "0 bis 5", 1:48–2:10 |
 | Dry leaves | the pages of books, magazines and a newspaper being handled (its pauses taken out, the rumble under 80 Hz removed) | [*The Sound Of Books, Magazines and Newspaper*](https://archive.org/details/BuchSoundWAVE), 1:16–1:38 |
 | Grass and moss | the cardboard box rubbed and scratched: a brighter stretch than bark's | *ASMR, Foley Cardboard box*, "5 bis 10", 3:42–4:04 |
@@ -514,22 +514,27 @@ change. Bark, stones and sand were classic already and keep theirs.
 | Snow | the beans running softly through the fingers (sand's recording) | *ASMR Kidney Beans* |
 | Bark, stones, sand | as in the first set | |
 
-**The sea, changed on 10 December.** The sea had the tea cups at first, as all water does. The
-owner found a loud water sound in it, and noisy. Measured, that recording has nearly all of its
+**The water, changed on 10 December.** All water had the tea cups at first. The owner found a
+loud water sound in them on the sea, and noisy. Measured, that recording has nearly all of its
 sound under 400 Hz (the cups and the pouring: 0.5 dB below its whole level, against 17 dB for what
 is above 4 kHz) and moments 6 dB above its level, which raised to stand above the music comes out
 heavy. The beans were looked through again, the whole 18 minutes in 12-second steps, for a stretch
 that runs on without knocks, with its sound in the middle and the highs rather than in a rumble,
-and well above the recording's noise floor; 7:26–7:48 was taken, dulled, and given waves. It has
-14 dB less under 400 Hz than above it, and its level rises and falls by about 6.5 dB twice in each
-11-second turn. Like the others, it was chosen by measurement and has not been heard. The other
-water (streams, falls, pools, lakes) keeps the tea cups.
+and well above the recording's noise floor; 7:26–7:48 was taken, dulled, and given waves for the
+sea. Under 400 Hz it has 14 dB less than in all, and its level rises and falls by about 6.5 dB
+twice in each 11-second turn. The owner found the sea good and asked for the water sound to go
+from every other place too, so all other water (streams, falls, pools, lakes, the koi pond) now
+has the same grains without the waves: its level stays within about 3 dB over the loop, and under
+400 Hz it has 13 dB less than in all. No sound of the classic set has water in it any more. The
+first set, the things themselves, still has the stream recorded close for all water, which the
+owner chose by ear on 7 December.
 
 **How these were chosen, and what that is worth.** Only recordings that can be fetched from their
 maker's own upload under an open licence, and that have no voice in them, were considered. On
 archive.org that left four recordings by one recordist (the tea cups, the books, the cardboard
-box, the beans); Wikimedia Commons has ASMR videos under open licences, but nearly all are
-whispered, and what is in a given minute of them cannot be told without listening. Each of the
+box, the beans; the tea cups are no longer used); Wikimedia Commons has ASMR videos under open
+licences, but nearly all are whispered, and what is in a given minute of them cannot be told
+without listening. Each of the
 four was looked through in 22-second stretches for those steady enough to pass the rule below,
 and among those one was taken for each material by how its sound is shared between low and high
 and how often it knocks. So half of this set is one cardboard box, snow shares sand's beans, and
@@ -566,7 +571,7 @@ turns that into a rule that every recording must pass. The level is read in 50 m
 | Stones | 6.1 dB | 8.2 dB | no |
 | Sand and earth | 4.4 dB | 5.1 dB | no |
 | The sea (classic set) | 6.8 dB | 7.0 dB | no |
-| Water (classic set) | 6.2 dB | 5.8 dB | no |
+| Water (classic set) | 6.5 dB | 7.1 dB | no |
 | Green leaves (classic set) | 4.7 dB | 8.8 dB | no |
 | Dry leaves (classic set) | 8.4 dB | 8.3 dB | yes |
 | Grass and moss (classic set) | 5.1 dB | 7.6 dB | no |
@@ -801,7 +806,7 @@ guide walked there (things are then named with their spot, as in `mouth/falls`).
 ## Checks
 
 ```sh
-npm test                                   # 314 unit tests: geometry, theory, score, guide, touch, sounds, layers, walks, feel, marks, live, shared site
+npm test                                   # 315 unit tests: geometry, theory, score, guide, touch, sounds, layers, walks, feel, marks, live, shared site
 node serve.mjs --http &                    # the browser checks need the server, the videos and Google Chrome
 node tools/browser-check.mjs 0 /tmp/shot.png      # one place end to end (0–9 chooses it)
 node tools/first-minute-check.mjs /tmp            # the first-minute guide and the start screen
@@ -865,8 +870,10 @@ The browser checks open the page in Chrome through Playwright (install it in thi
   close, its pointer is the one that plays, and a press on it plays notes; the guide brings things
   close when it planned to, and with the guide on the listener's pointer brings a thing close and
   a press plays it without stopping the guide; the classic set plays the sea's own classic sound,
-  not the tea cups; the Sounds panel turns it down, off (nothing comes close, the pointer is the
-  one that plays, the music unchanged) and on again, each change logged; on a phone, turning the
+  not the tea cups, no classic recording has water in it, and the winter stream comes close as the
+  grains that stand for all water, fetched under the address of its latest making; the Sounds
+  panel turns it down, off (nothing comes close, the pointer is the one that plays, the music
+  unchanged) and on again, each change logged; on a phone, turning the
   view across the sea brings it close and the dot in the middle shows it, holding still keeps it
   while it is carried from ear to ear, a sway of the view carries it and makes it louder, and two
   taps turn it off while the music goes on; what the listener last chose decides, not the link;

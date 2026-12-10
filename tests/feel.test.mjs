@@ -308,10 +308,28 @@ test('the sea has a classic sound of its own, not the tea cups (the owner, 10 De
     assert.equal(materialOf(scene, id), 'sea', `${scene.id}/${id}`);
   }
   assert.equal(soundOf('sea', 'classic'), 'sea-classic');
-  assert.notEqual(SOUNDS['sea-classic'].source.url, SOUNDS['water-classic'].source.url);
+  assert.doesNotMatch(SOUNDS['sea-classic'].source.title, /tea cup/i);
   assert.equal(SOUNDS['sea-classic'].mode, 'hold', 'heard at once, as water is');
   const { lowpass, swell } = CLASSIC.sea;
   assert.ok(lowpass >= 3000 && lowpass <= 8000, 'its highs dulled');
   assert.ok(swell.waves >= 1 && Number.isInteger(swell.waves) && swell.depth > 0 && swell.depth <= 9, 'waves that rise and fall a few dB, a whole number of times in the loop, so that it joins');
-  assert.equal(soundOf('water', 'classic'), 'water-classic', 'the other water keeps its own');
+  assert.equal(soundOf('water', 'classic'), 'water-classic', 'the other water has one of its own');
+});
+
+test('no classic sound has water in it: all water is the sea\'s grains (the owner, 10 December)', () => {
+  for (const [id, sound] of Object.entries(SOUNDS)) {
+    if (sound.kind !== 'classic') continue;
+    assert.doesNotMatch(sound.source.title, /tea cup/i, `${id}: ${sound.source.title}`);
+    assert.doesNotMatch(sound.what, /\bwater\b/i, `${id}: ${sound.what}`);
+  }
+  assert.equal(SOUNDS['water-classic'].source.url, SOUNDS['sea-classic'].source.url, 'the same grains as the sea, which the owner found good');
+  const { water, sea } = CLASSIC;
+  assert.ok(water.swell.depth < sea.swell.depth && water.swell.waves <= sea.swell.waves, 'but without its waves: running water breathes, it does not surge');
+  assert.ok(water.lowpass <= sea.lowpass, 'and no brighter');
+  assert.equal(water.firm, true, 'evened out as firmly as the sea came out');
+  for (const scene of everyScene) {
+    for (const [thing, material] of Object.entries(FEEL[scene.id] || {})) {
+      if (material === 'water' || material === 'sea') assert.ok(['water-classic', 'sea-classic'].includes(soundOf(material, 'classic')), `${scene.id}/${thing}`);
+    }
+  }
 });

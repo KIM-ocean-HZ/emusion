@@ -126,7 +126,7 @@ export const SETS = {
   },
   classic: {
     label: 'Classic ASMR sounds',
-    hint: 'Every thing has a classic ASMR sound standing in for it: beans rolled like an ocean drum for the sea, tea cups being filled for other water, a cardboard box, pages, beans.',
+    hint: 'Every thing has a classic ASMR sound standing in for it, with no water in any of them: beans for all water (rolled like an ocean drum for the sea, running on like a rain stick for streams, falls and pools), a cardboard box, pages, beans.',
   },
 };
 export const DEFAULT_SET = 'natural';
@@ -144,16 +144,18 @@ const BOX = { ...GNAUK, title: 'ASMR, Foley Cardboard box', page: 'https://archi
 // recording that is not a pause, and among those by how its sound is shared between low and high
 // and how often it knocks. What each is said to be below is read from those measurements and
 // from the recording's title, not heard. `highpass` (Hz) takes out a rumble under a recording,
-// `lowpass` (Hz) dulls its highs, and `swell` makes it rise and fall `waves` times in each turn of
-// its loop, by `depth` dB.
+// `lowpass` (Hz) dulls its highs, `swell` makes it rise and fall `waves` times in each turn of its
+// loop, by `depth` dB, and `firm` evens it out as firmly as the tool can (as the sea came out).
 const BEANS = { ...GNAUK, title: 'ASMR Kidney Beans', page: 'https://archive.org/details/ASMRKidneyBeansWAVE' };
 const BEANS_URL = 'https://archive.org/download/ASMRKidneyBeansWAVE/ASMR%20Kidney%20Beans%20WAVE.wav';
 
 export const CLASSIC = {
   // The owner, 10 December: the tea cups on the sea had a loud water sound in them, and were
   // noisy. Measured, that recording has most of its sound under 400 Hz (the cups and the pouring)
-  // and moments 6 dB above its level. The sea is given the classic ASMR sea instead: an ocean
-  // drum is grains rolled across a drum head, and this is grains too.
+  // and moments 6 dB above its level. The sea was given the classic ASMR sea instead: an ocean
+  // drum is grains rolled across a drum head, and this is grains too. He found it good, and
+  // asked for the water sound to go from every other place as well: all water is now the same
+  // grains, running on as a rain stick does, with no water sound left in the set.
   sea: {
     what: 'dry beans: a stretch where they run on without a knock, dulled, and made to swell and ebb twice in each turn of the loop',
     standsFor: 'the sea: the classic ASMR sea is an ocean drum, small grains rolled across a drum head, in waves',
@@ -163,12 +165,13 @@ export const CLASSIC = {
     source: { url: BEANS_URL, start: 446, end: 468, ...BEANS },
   },
   water: {
-    what: 'water being poured into tea cups: a soft, steady stretch of it',
-    standsFor: 'water: it is water, poured into a cup and not running over stones',
-    source: {
-      url: 'https://archive.org/download/TeaCupSecond10Minutes/Tea%20Cup%20WAVE%20First%2010%20Minutes.WAV', start: 658, end: 680,
-      page: 'https://archive.org/details/TeaCupSecond10Minutes', title: 'Japanese and Chinese Tea Cup ASMR', ...GNAUK,
-    },
+    what: 'the sea\'s dry beans, running on without a knock, dulled a little more, and breathing once, slowly, in each turn of the loop',
+    standsFor: 'running and still water: the classic ASMR sound of water is a rain stick, small grains running through a tube, and these are the sea\'s grains without its waves',
+    highpass: 120,
+    lowpass: 4500,
+    swell: { waves: 1, depth: 3 },
+    firm: true,
+    source: { url: BEANS_URL, start: 446, end: 468, ...BEANS },
   },
   leaves: {
     what: 'a cardboard box handled softly: the dullest steady stretch of the recording',
@@ -435,11 +438,13 @@ export class FeelBank {
     this.pending = new Map();
   }
 
-  // The materials this copy of the project has: [{ id, file, … }] ([] if none were prepared).
+  // The materials this copy of the project has: [{ id, file, … }] ([] if none were prepared). The
+  // list is always asked for afresh, and a recording made again is fetched under a new address
+  // (its `made`), so that a browser never plays one it kept from before it was replaced.
   async available() {
     if (!this.list) {
       try {
-        const res = await fetch(`${this.base}manifest.json`);
+        const res = await fetch(`${this.base}manifest.json`, { cache: 'no-cache' });
         this.list = res.ok ? (await res.json()).materials || [] : [];
       } catch {
         this.list = [];
@@ -460,7 +465,7 @@ export class FeelBank {
       const entry = list.find((m) => m.id === id);
       if (!entry || this.buffers.has(id)) return null;
       if (!this.pending.has(id)) {
-        this.pending.set(id, fetch(this.base + entry.file)
+        this.pending.set(id, fetch(this.base + entry.file + (entry.made ? `?v=${encodeURIComponent(entry.made)}` : ''))
           .then((r) => { if (!r.ok) throw new Error(`${entry.file}: ${r.status}`); return r.arrayBuffer(); })
           .then((data) => new Promise((resolve, reject) => ctx.decodeAudioData(data, resolve, reject)))
           .then((buf) => { this.buffers.set(id, buf); })

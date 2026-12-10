@@ -7,10 +7,11 @@
 // and only notes; dry leaves answer each pass with a rustle of their own; a thing with no material
 // never comes close; the pointer over a thing that comes close is not the pointer over one that
 // only plays. Then: the guide brings things close by itself, and the listener's own hand works
-// while it goes on; the sea's classic sound is the sea's own; the Sounds panel can turn it down
-// and off (on a phone too); turning the view on a phone brings a thing close and carries it from
-// ear to ear; what the listener last chose decides, not the link; without its recordings it says
-// so; ?feel=0 leaves it out; without it nothing comes close.
+// while it goes on; the sea's classic sound is the sea's own, and no classic sound anywhere has
+// water in it; the Sounds panel can turn it down and off (on a phone too); turning the view on a
+// phone brings a thing close and carries it from ear to ear; what the listener last chose decides,
+// not the link; without its recordings it says so; ?feel=0 leaves it out; without it nothing
+// comes close.
 //
 //   node serve.mjs --http &              (in this folder)
 //   node tools/touch-check.mjs [folder for screenshots]
@@ -36,14 +37,14 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
 
-async function open(query, { look = 'free', level = 'low', before = null, device = null } = {}) {
+async function open(query, { look = 'free', level = 'low', before = null, device = null, scene = 0 } = {}) {
   const page = device ? await (await browser.newContext(device)).newPage() : await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
   if (before) await before(page);
   await page.goto(`${base}?q=sd&arrive=${ARRIVE}&gap=5&tutorial=0&min=3${query}`);
-  await page.locator('.card').nth(0).click();
+  await page.locator('.card').nth(scene).click();
   await page.evaluate(() => { document.getElementById('more').open = true; });
   await page.locator(`input[name="level"][value="${level}"]`).check({ force: true });
   await page.locator(`input[name="look"][value="${look}"]`).check({ force: true });
@@ -371,6 +372,27 @@ const now = (page) => page.evaluate(() => {
   check(close.feel?.material === 'sea' && heard.sound === 'sea-classic' && heard.rms > 0.002, `the sea is heard as a classic sea of its own, not the tea cups (${heard.sound}, sounding at ${heard.rms.toFixed(4)})`);
   check(Math.abs(heard.bus - TOUCH.level * 1.5) < 1e-6, `?touch=1.5 makes it half as loud again (${heard.bus})`);
   check((await page.evaluate(() => window.videoRoom.state.session.feelSet)) === 'classic', 'and the session remembers which set it played, for the log');
+  check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+  await page.close();
+}
+
+// ---------- the classic set: no water sound anywhere (the owner, 10 December) ----------
+{
+  const requests = [];
+  const winter = SCENES.findIndex((x) => x.id === 'winter');
+  const { page, errors } = await open('&feel=classic', { scene: winter, before: (pg) => pg.on('request', (r) => requests.push(r.url())) });
+  const listed = await page.evaluate(async () => (await window.videoRoom.feelBank.available()).filter((m) => m.kind === 'classic').map((m) => `${m.id}: ${m.from?.title}`));
+  check(listed.length >= 9 && listed.every((x) => !/tea cup/i.test(x)), `no classic recording has water in it: the tea cups are gone (${listed.length} recordings)`);
+  await page.waitForFunction(() => window.videoRoom.feelBank.has('water-classic'), null, { timeout: 30000 });
+  await begin(page);
+  await page.mouse.move(330, 90);
+  await waitUntil(page, ARRIVE + 1);
+  await sweepOn(page, 'stream');
+  const close = await waitFor(page, (x) => x.feel, 1.5);
+  await page.waitForTimeout(400);
+  const heard = await now(page);
+  check(close.feel?.material === 'water' && heard.sound === 'water-classic' && heard.rms > 0.002, `the winter stream comes close as the grains that stand for all water (${heard.sound}, sounding at ${heard.rms.toFixed(4)})`);
+  check(requests.some((u) => /water-classic\.flac\?v=/.test(u)), 'fetched under the address of its latest making, so a browser never plays the tea cups it kept');
   check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await page.close();
 }
