@@ -1,9 +1,10 @@
 // What a thing answers to, and how the page says so before anything is tried.
 //
-// Until now nothing in the picture said what could be pressed: a sleeping thing showed nothing,
-// and the pointer became the same hand over a thing that plays notes and over one that can be
-// touched. So each thing now carries a small mark at its middle, and the pointer and a few words
-// beside it say the same:
+// Nothing in the picture said what could be pressed, so a thing carries a small mark at its middle,
+// and the pointer and a few words beside it say the same. But the marks are not laid over the
+// scenery all the time (the owner found, on 10 December, that signs left on things spoil being in
+// the place): a thing shows its mark only while it is pointed at or looked at, and only until the
+// listener has done once what the mark says; a thing being held keeps its own. The kinds:
 //
 //   touch-hold     press and hold: its own close-up sound, heard at once (water)
 //   touch-stroke   press and hold, then stroke: its own close-up sound, heard as the hand moves
@@ -34,23 +35,16 @@ export function kindOf({ material = null, mode = 'stroke', play = false, follows
   return follows ? 'sing' : null;
 }
 
-export const MARK = {
-  asleep: 0.72, // a thing that can be pressed before it has woken
-  awake: 0.9,
-  sing: 0.7, // one that only sings: quieter, the ring round it already says so
-};
-
-// How clearly a thing's mark shows (0–1). What can be pressed is marked from the start, since a
-// press reaches it asleep; what only sings is marked once it has woken, since looking at a
-// sleeping thing does not make it sing. While the first minute is being taught, only what has
-// woken is marked: one thing at a time.
-export function markLevel(th, kind, { hovered = false, held = false, teaching = false } = {}) {
+// How clearly a thing's mark shows (0 or 1). Only while it is pointed or looked at, and only
+// until what it says has been done once (`learned`: the kinds done since the page was opened). A
+// thing being held always shows its own. What only sings is not marked asleep, since looking at a
+// sleeping thing does not make it sing; while the first minute is being taught, the teaching
+// speaks and nothing is marked.
+export function markLevel(th, kind, { hovered = false, held = false, teaching = false, learned = new Set() } = {}) {
   if (!kind) return 0;
-  const asleep = th.state === 'asleep';
-  if (asleep && (kind === 'sing' || teaching)) return 0;
-  if (hovered || held) return 1;
-  if (kind === 'sing') return MARK.sing;
-  return asleep ? MARK.asleep : MARK.awake;
+  if (held) return 1;
+  if (!hovered || teaching || learned.has(kind)) return 0;
+  return kind === 'sing' && th.state === 'asleep' ? 0 : 1;
 }
 
 // ---------- the pointer ----------
@@ -146,18 +140,6 @@ export function wordsFor({ over = null, awake = true, gesture = 'idle', held = n
   return { text: HOVER[over] };
 }
 
-const KEY = {
-  'touch-hold': 'hold to hear it close',
-  'touch-stroke': 'hold, then stroke',
-  play: 'hold to play',
-  sing: 'look and it sings',
-};
-
-// The key to the marks a place has: [{ kind, text }], what can be pressed first.
-export function legendFor(kinds) {
-  return KINDS.filter((k) => kinds.includes(k)).map((kind) => ({ kind, text: KEY[kind] }));
-}
-
 // ---------- in the page ----------
 
 export const svgOf = (kind, size = 18) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${glyph(kind)}</svg>`;
@@ -181,10 +163,11 @@ export class Marks {
   // Call every frame.
   //   kindOf(th)     the thing's kind now (it changes when its recording has loaded)
   //   project(dir)   where a direction is in the window, { x, y }, or null if behind the viewer
-  //   hovered, held  the ids of the thing under the pointer and of the one being held
+  //   hovered, held  the ids of the thing under the pointer (or the view) and of the one held
   //   teaching       the first-minute guide is running
+  //   learned        the kinds the listener has done: their marks are no longer shown
   //   hidden         show none (the picture is dark, or a headset is on)
-  update(things, { kindOf, project, hovered = null, held = null, teaching = false, hidden = false }) {
+  update(things, { kindOf, project, hovered = null, held = null, teaching = false, learned = new Set(), hidden = false }) {
     for (const th of things) {
       const item = this.items.get(th.id);
       if (!item) continue;
@@ -196,7 +179,7 @@ export class Marks {
         item.on = false;
       }
       const at = hidden || !kind ? null : project(th.dir);
-      const level = at ? markLevel(th, kind, { hovered: hovered === th.id, held: held === th.id, teaching }) : 0;
+      const level = at ? markLevel(th, kind, { hovered: hovered === th.id, held: held === th.id, teaching, learned }) : 0;
       if (at) item.el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
       if (level !== item.level) {
         item.level = level;

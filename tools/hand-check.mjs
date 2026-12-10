@@ -84,6 +84,15 @@ const idle = await page.evaluate(() => ({ source: window.videoRoom.state.session
 check(idle.source === 'pointer', `with a mouse, the pointer shows attention (${idle.source})`);
 const quiet = await thing(first);
 check(quiet.state === 'stirring', `the first thing is awake but nobody points at it, though it is in the middle of the view (${quiet.state}; ${JSON.stringify(quiet.actions)})`);
+// The picture carries nothing on things nobody looks at: no light, no ring, no mark.
+const drawn = () => page.evaluate(() => {
+  const s = window.videoRoom.state.session;
+  const marks = [...document.querySelectorAll('#marks .mark')];
+  return s.things.map((th, i) => ({ id: th.id, glow: s.halos.items.get(th.id).mesh.material.uniforms.uGlow.value, mark: Number(marks[i]?.style.opacity || 0), uniforms: Object.keys(s.halos.items.get(th.id).mesh.material.uniforms) }));
+});
+const bare = await drawn();
+check(bare.every((x) => x.glow < 0.03 && x.mark === 0), `nothing is drawn on things nobody looks at (${bare.map((x) => `${x.id} ${x.glow.toFixed(2)}/${x.mark}`).join(', ')})`);
+check(bare.every((x) => x.uniforms.join() === 'uGlow'), 'and a thing\'s light has no ring to fill');
 
 const at = await screenOf(first);
 const pointedAt = await sessionTime();
@@ -97,9 +106,11 @@ check(sing && sing[0] - pointedAt < 1.9, `and sings while the pointer rests on i
 const lit = await page.evaluate((id) => {
   const s = window.videoRoom.state.session;
   const u = s.halos.items.get(id).mesh.material.uniforms;
-  return { glow: u.uGlow.value, ring: u.uRing.value, auto: window.videoRoom.music.auto.gain.value };
+  return { glow: u.uGlow.value, auto: window.videoRoom.music.auto.gain.value };
 }, first);
-check(lit.glow > 0.45 && lit.ring > 0.9, `its light is clear and its ring full (glow ${lit.glow.toFixed(2)}, ring ${lit.ring.toFixed(2)})`);
+check(lit.glow > 0.4, `a clear light has gathered on it (glow ${lit.glow.toFixed(2)})`);
+const shown = (await drawn()).find((x) => x.id === first);
+check(shown.mark === 1, 'and the thing under the pointer shows its mark, since nothing has been played yet');
 check(lit.auto < 0.8 && idle.auto > 0.95, `the self-running layers step back while it sings (${idle.auto.toFixed(2)} → ${lit.auto.toFixed(2)})`);
 if (shot) {
   // As the listener sees it: without the debug rings and values.
@@ -112,6 +123,8 @@ if (shot) {
 await page.mouse.move(330, 90, { steps: 4 });
 await wait(2400);
 check((await thing(first)).state === 'remembered', 'moving the pointer away lets it go');
+const left = (await drawn()).find((x) => x.id === first);
+check(left.glow < 0.12 && left.mark === 0, `and its light fades to a trace, its mark gone (glow ${left.glow.toFixed(2)})`);
 
 // --- a sleeping thing ---
 const asleep = await thing(last);
@@ -141,6 +154,10 @@ await page.mouse.up();
 await wait(2200);
 const after = await thing(last);
 check(after.actions.some((a) => a[2] === 'wake' && a[0] >= pressedAt) && after.state === 'singing', `on release it wakes and carries on (${after.state})`);
+// Now that playing has been done once, its mark is not shown again, even under the pointer.
+await page.mouse.move(where.x + 2, where.y + 2, { steps: 2 });
+await wait(600);
+check((await drawn()).every((x) => x.mark === 0), 'once a thing has been played, the marks that say so are not shown again');
 
 // --- dragging still turns the view ---
 await page.mouse.move(640, 80, { steps: 3 });

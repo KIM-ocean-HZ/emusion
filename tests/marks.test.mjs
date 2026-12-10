@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KINDS, kindOf, markLevel, cursorFor, CURSORS, wordsFor, legendFor, glyph } from '../js/marks.js';
+import { KINDS, kindOf, markLevel, cursorFor, CURSORS, wordsFor, glyph } from '../js/marks.js';
 
 const thing = (over) => ({ state: 'stirring', att: 0, ...over });
 
@@ -28,30 +28,27 @@ test('where the music does not follow the listener, a thing that cannot be press
 
 // ---- how clearly its mark shows ----
 
-test('what can be pressed is marked before it wakes; what only sings is marked once it has woken', () => {
-  for (const kind of ['touch-hold', 'touch-stroke', 'play']) {
-    const asleep = markLevel(thing({ state: 'asleep' }), kind);
-    const awake = markLevel(thing(), kind);
-    assert.ok(asleep >= 0.5, `${kind}, asleep: ${asleep}`);
-    assert.ok(awake > asleep && awake < 1, `${kind}: ${asleep} < ${awake}`);
+test('nothing is marked that is not looked at: the scenery carries no signs', () => {
+  for (const kind of KINDS) {
+    assert.equal(markLevel(thing(), kind), 0, kind);
+    assert.equal(markLevel(thing({ state: 'singing' }), kind), 0, kind);
   }
-  assert.equal(markLevel(thing({ state: 'asleep' }), 'sing'), 0, 'looking at a sleeping thing does not make it sing');
-  assert.ok(markLevel(thing(), 'sing') >= 0.5);
-  assert.ok(markLevel(thing({ state: 'singing' }), 'sing') >= 0.5);
 });
 
-test('the mark under the pointer, or under the hand, stands out', () => {
+test('the thing pointed or looked at shows its mark, until what it says has been done once', () => {
   for (const kind of KINDS) {
     assert.equal(markLevel(thing(), kind, { hovered: true }), 1, kind);
-    assert.equal(markLevel(thing({ state: 'asleep' }), 'touch-hold', { held: true }), 1);
+    assert.equal(markLevel(thing(), kind, { hovered: true, learned: new Set([kind]) }), 0, `${kind}, once learned`);
   }
-  assert.equal(markLevel(thing({ state: 'asleep' }), 'sing', { hovered: true }), 0, 'nothing to show on what cannot answer yet');
+  assert.equal(markLevel(thing(), 'play', { hovered: true, learned: new Set(['sing']) }), 1, 'only what was learned goes');
+  assert.equal(markLevel(thing({ state: 'asleep' }), 'play', { hovered: true }), 1, 'a press reaches a sleeping thing');
+  assert.equal(markLevel(thing({ state: 'asleep' }), 'sing', { hovered: true }), 0, 'looking at a sleeping thing does not make it sing');
 });
 
-test('a thing with no mark shows none, and during the first-minute guide only what has woken is marked', () => {
-  assert.equal(markLevel(thing(), null), 0);
-  assert.equal(markLevel(thing({ state: 'asleep' }), 'touch-stroke', { teaching: true }), 0);
-  assert.ok(markLevel(thing(), 'touch-stroke', { teaching: true }) > 0);
+test('a thing being held keeps its mark; one with no mark shows none; the first-minute guide speaks for itself', () => {
+  assert.equal(markLevel(thing({ state: 'asleep' }), 'play', { held: true, learned: new Set(['play']) }), 1);
+  assert.equal(markLevel(thing(), null, { hovered: true }), 0);
+  assert.equal(markLevel(thing(), 'play', { hovered: true, teaching: true }), 0);
 });
 
 // ---- the pointer ----
@@ -126,16 +123,6 @@ test('nothing is said while the view is being turned, and a finger gets no hover
   assert.equal(wordsFor({ over: 'touch-hold', awake: true, gesture: 'dragging', learned: fresh() }), null);
   assert.equal(wordsFor({ over: 'touch-hold', awake: true, learned: fresh(), input: 'touch' }), null);
   assert.ok(wordsFor({ gesture: 'holding', held: 'touch-stroke', learned: fresh(), moved: false, input: 'touch' }));
-});
-
-// ---- the key ----
-
-test('the key lists the marks a place has, the pressable ones first, each with its words', () => {
-  const key = legendFor(['sing', 'touch-stroke', 'touch-hold', 'touch-stroke', null, 'play']);
-  assert.deepEqual(key.map((k) => k.kind), ['touch-hold', 'touch-stroke', 'play', 'sing']);
-  for (const k of key) assert.ok(k.text.length > 4 && k.text.length < 40, k.text);
-  assert.deepEqual(legendFor(['sing', 'sing']).map((k) => k.kind), ['sing']);
-  assert.deepEqual(legendFor([]), []);
 });
 
 test('every kind has its own drawing, used for its mark and its pointer alike', () => {

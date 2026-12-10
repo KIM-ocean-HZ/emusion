@@ -33,9 +33,9 @@ and hear it drift back ("There is nothing you have to do").
 From the first second the sounds that come from something visible stay where it is: turn right
 and the surf moves to your left ear, while the rest of the place's sound keeps surrounding you. A
 slow pad breathes with you (one chord per 10-second breath). Things in the scene wake one at a
-time, each with a faint ring. Point at one (the mouse pointer on a computer; the middle of the
-view on a phone or in a headset) and it answers at once with a soft note, a light gathers on it
-and its ring fills; keep pointing for about a second and it sings its phrase, close and clear,
+time; nothing is drawn on them. Point at one (the mouse pointer on a computer; the middle of the
+view on a phone or in a headset) and it answers at once with a soft note and a light gathers on
+it; keep pointing for about a second and it sings its phrase, close and clear,
 while the music that runs by itself steps back; move away and it drifts back, still echoing.
 Press and hold on a thing to play it yourself: higher above its middle, lower below; when you let
 go it carries on with your notes. The picture shows the music: it opens slightly muted, colour
@@ -131,7 +131,7 @@ a phone (motion sensors work, because the link is HTTPS) or a headset. Nobody ne
 | `?feel=classic` / `?feel=natural` | Start with it on and that set of recordings chosen: classic ASMR sounds for everything, or the things themselves (again only where the choice starts) |
 | `?touch=1.5` | Make the touch louder (or `0.7`, softer) than it is set |
 | `?marks=0` | Hide the mark on each thing that says what it answers to |
-| `?glow=0` | Hide the light and ring on each thing |
+| `?glow=0` | Hide the light on each thing |
 | `?arrive=10&gap=6` | Shorter arrive part (20–45 s by stress level) and waking gap (11–24 s), for a quick demonstration |
 | `?min=3` | Session length in minutes (default 4; "More settings" also offers 3–5) |
 | `?music=0.8`, `?amb=1.3` | Turn the music or the place's own sound down or up |
@@ -200,7 +200,7 @@ acts, and doing nothing still leaves the composed music running, so the restful 
 
 | The listener | What answers |
 | --- | --- |
-| Points at a thing | At once, not on the next beat: a soft note from the thing, a light on it, and a thin ring that fills in the time it takes to make it sing. A thing that has not woken yet answers too, faintly. |
+| Points at a thing | At once, not on the next beat: a soft note from the thing, and a light that gathers on it in the time it takes to make it sing. A thing that has not woken yet answers too, faintly. |
 | Keeps pointing | It sings, close and clear. Meanwhile the layers that play by themselves (the loops and fragments) drop to half, so that what the listener caused can be told apart. |
 | Presses and holds on a thing (0.3 s without moving) | Plays it: the note under the pointer at once, on the thing's own five-note scale, so nothing sounds wrong; higher above its middle and lower below, a new note at each step. The view holds still meanwhile. On letting go, the thing wakes if it slept and carries on with those notes in its own rhythm. |
 | Moves away, or rests | The thing drifts back; the music is on its composed course. |
@@ -309,8 +309,10 @@ filmed from three, joined as street-level maps join their photographs
   leads on ([`js/waymarks.js`](js/waymarks.js)). They show once the place has been taken in (a few
   seconds after the first thing wakes, or after arriving), not while the first minute is being
   taught and not while the piece settles. Pointing at one says where it leads; a click or tap
-  walks there. In a headset, looking at it for two and a half seconds fills its ring and walks. A
-  press that drags still turns the view.
+  walks there. In a headset, looking at it for two and a half seconds walks. A press that drags
+  still turns the view. With the guide on, a note says once that the guide will walk on; without
+  it the lights are simply there to be found, and the listener is not told to walk (the owner's
+  choice, 10 December).
 - **A walk** is a step into the dark and out of it: the picture pushes in and fades, the next
   spot's video takes its place, and the new place appears facing the way the path arrives, in
   about two seconds. The music does not stop: its clock, tempo, bed and background layers go on,
@@ -379,40 +381,34 @@ the first section it sings in, for seven seconds, with a hand that moves like a 
 across it. The thing goes on singing underneath, softly. The same recording is not played twice
 running: after the falls, the pool beside them is left to the listener.
 
-### Seeing what can be touched
+### What the picture shows, and what it does not
 
-The owner's first try showed that nothing in the picture said what could be pressed: a sleeping
-thing showed nothing, the pointer became the same hand over a thing that plays notes and over one
-that can be touched, and a surface that was held made no sound at all until the hand happened to
-move. So, wherever things show a light (and wherever touching is switched on), each thing now
-carries a small round mark at its middle ([`js/marks.js`](js/marks.js)), and the pointer and a few
-words beside it say the same:
+The owner's first try (8 December) showed that nothing in the picture said what could be
+pressed, so marks were added on every thing, with a key to them. On 10 December he found that
+signs laid over the scenery all the time, and rings closing and opening on things that sing,
+spoiled being in the place, and asked for something more intuitive. So the picture now answers
+in its own terms, and a sign appears only where it is needed, once:
 
-| Mark | The thing | Pointer over it | Words beside the pointer |
-| --- | --- | --- | --- |
-| A point in two rings (blue) | can be touched, and is heard as soon as it is held (water) | the same drawing | "Press and hold to hear it close" |
-| A point with an arrow to each side (blue) | can be touched, and is heard as the hand moves across it (every surface) | a ringed point with the two arrows | "Press and hold, then stroke it" |
-| A note (gold) | plays its notes under a press (what cannot be touched; everything, without "Touch things") | a ringed point with a small note | "Press and hold to play it" |
-| An eye (white, smaller) | cannot be pressed: it sings when looked at, as every woken thing does | the hand that turns the view | "Rest here and it sings" |
-
-- What can be pressed is marked from the start, since a press reaches a thing before it has
-  woken; what only sings is marked once it has woken. While the first minute is being taught,
-  only what has woken is marked. The mark under the pointer stands out.
-- The pointer changes by itself: an open hand over the picture (press and drag turns the view), a
-  closed one while dragging, a pointing finger on a light of the path (a click walks there), and
-  one of the three drawn pointers over a thing that is pressed and held. The drawn ones share a
-  point under a ring ("press here") and shrink while the press lasts.
-- A press that is becoming a touch shows it: a ring closes round the pointer in the 0.3 s it
-  takes, and stays under the hand. When a surface is held, an arrow on each side of the ring
-  moves to and fro and the words say "Now stroke it, to and fro", every time, until the hand
-  moves: a still hand on a surface is silent, and nothing else would say that the touch has begun.
-- The other words are said only until the listener has done what they say once (a touch of
-  0.8 s, two notes, a thing made to sing), counted since the page was opened. Under a finger
-  nothing hovers, so only the words of a hold are shown, above the finger.
-- A key to the marks the place has is shown once, at the foot of the picture, after the note on
-  looking around (or after the first-minute guide).
-- The marks belong to the page, not to the scene: they stay the same size and upright, and
-  there are none in a headset, where nothing can be pressed. `?marks=0` hides them.
+- **Light, not rings.** A thing that is looked at gathers a soft light as it comes to sing
+  ([`js/halo.js`](js/halo.js)); while it sings it glows and breathes with the beat, clearly while
+  it is looked at and faintly when not; afterwards it fades. A thing nobody looks at shows
+  nothing. A thing that has come close (Up close) shows a clear, steady light. The picture's
+  colour coming back and the motes of light that rise with each note
+  ([`js/layers.js`](js/layers.js)) say the rest.
+- **A mark only where the listener looks, and only until it is learned.** A thing shows its small
+  mark ([`js/marks.js`](js/marks.js)) only while it is under the pointer (or, on a phone, in the
+  middle of the view), and only until the listener has done once what it says: a note (gold)
+  for a thing that a press plays, an eye (white) for one that sings when looked at. The words
+  beside the pointer ("Press and hold to play it", "Rest here and it sings") go the same way. A
+  thing being played keeps its mark while the press lasts. Nothing is marked while the first
+  minute is being taught (the teaching speaks), and there is no key to the marks any more.
+- The pointer still changes over the picture: an open hand (press and drag turns the view), a
+  closed one while dragging, a pointing finger on a light of the path, and the drawn note over a
+  thing a press plays, shrinking while the press lasts. A press that is becoming a hold shows it:
+  a ring closes round the pointer in the 0.3 s it takes, and stays under the hand while it plays.
+  These belong to the hand, not to the scenery, and go with it.
+- There are none of these in a headset, where nothing can be pressed. `?marks=0` hides the marks,
+  `?glow=0` the light.
 
 ### How loud a touch is
 
@@ -769,9 +765,12 @@ The browser checks open the page in Chrome through Playwright (install it in thi
   on during a session plays; the picture and sound are analysed and sound comes out.
 - **first-minute-check:** Start is in view without scrolling; each step of the guide appears and is
   completed by doing it; it is not shown a second time.
-- **hand-check:** with a mouse, the pointer and not the middle of the view shows attention; a thing
-  answers at once and sings; its light and ring show; the self-running layers step back; a press
-  that stays put plays, moving plays other notes, and the view holds still; dragging still turns.
+- **hand-check:** with a mouse, the pointer and not the middle of the view shows attention; nothing
+  is drawn on things nobody looks at, and a thing's light has no ring to fill; a thing answers at
+  once and sings, a clear light gathers on it and, until playing has been done once, its mark
+  shows under the pointer; the self-running layers step back; moving away lets it go, its light
+  fading to a trace; a press that stays put plays, moving plays other notes, and the view holds
+  still; once played, the marks that say so are not shown again; dragging still turns.
 - **guide-check:** the picture rests for most of the time and never turns fast while it can be
   seen; a far move dips to dark; each voice sings on its cue; a drag takes over at once.
 - **layers-check:** the same video frame is drawn with and without the colour layer (muted where

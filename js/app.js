@@ -19,7 +19,7 @@ import { Colour, Motes } from './layers.js';
 import { WALKS, WALKING, nodeScene, walkAsPlace, linkAt, stayAt, stayCues, walkPicture } from './walks.js';
 import { Waymarks } from './waymarks.js';
 import { MATERIALS, SOUNDS, SETS, DEFAULT_SET, TOUCH, FeelBank, materialOf, soundOf, soundsOf, strokePan, onSurface, guideTouches, guideStroke, comesClose, swayStep, STILL, crossed } from './feel.js';
-import { Marks, kindOf, cursorFor, CURSORS, wordsFor, legendFor, svgOf } from './marks.js';
+import { Marks, kindOf, cursorFor, CURSORS, wordsFor } from './marks.js';
 import { yawPitchOf } from './explore.js';
 
 const params = new URLSearchParams(location.search);
@@ -498,7 +498,7 @@ async function start(mode) {
   if (tutorial) $('coach').hidden = false;
   else if (!sceneEl.is('vr-mode')) {
     showLookHint(guided);
-    setTimeout(() => (session.feelOn ? showCloseHint(session) : showKey(session)), 9500); // once the note on looking around has gone
+    setTimeout(() => showCloseHint(session), 9500); // once the note on looking around has gone
   }
   if (!REMOTE && !isPhoneOrTablet()) setTimeout(prefetchAll, 8000); // after the video has a head start
 }
@@ -787,22 +787,6 @@ function windowSpot(dir, cam, rect) {
   return { x: rect.left + ((spot.x + 1) / 2) * rect.width, y: rect.top + ((1 - spot.y) / 2) * rect.height };
 }
 
-// The key to the marks this place has, shown for a few seconds.
-function showKey(s) {
-  if (state.session !== s || state.ending || !s.marks || sceneEl.is('vr-mode')) return;
-  const key = legendFor(s.things.map((th) => kindOfThing(s, th)));
-  if (!key.length) return;
-  const row = document.createDocumentFragment();
-  for (const { kind, text } of key) {
-    const item = document.createElement('span');
-    item.className = `key ${kind}`;
-    item.innerHTML = svgOf(kind, 15);
-    item.append(text);
-    row.append(item);
-  }
-  hint(row);
-}
-
 const hand = { cursor: null, ring: null, words: '' };
 
 // Every frame: the pointer's shape, the ring that closes while a press is becoming a touch, the
@@ -879,6 +863,7 @@ function showHand(s, p, cam) {
       hovered: looked?.id ?? null,
       held: s.touch?.th.id ?? null,
       teaching: Boolean(s.tutorial),
+      learned,
       hidden: vr || !free || dark,
     });
   }
@@ -979,11 +964,11 @@ function walkFrame(s, t, phase, aim, cam, dt) {
   // The lights show once the place has been taken in, not while the first minute is being
   // taught, and not while the piece settles: by then it is coming home.
   const on = !s.tutorial && phase === 'awaken' && t >= s.lightsFrom && !s.walking;
-  if (on && !s.lightsSeen && !sceneEl.is('vr-mode')) {
+  // With the guide on, the guide walks on by itself, and says so once. Without it the lights are
+  // simply there to be found: the listener is not told to walk (the owner's choice, 10 December).
+  if (on && !s.lightsSeen && explorer.guided && !sceneEl.is('vr-mode')) {
     s.lightsSeen = true;
-    hint(explorer.guided
-      ? 'The guide will walk on along the path. To walk yourself, choose a light on the path.'
-      : `A light on the path leads on: ${isPhoneOrTablet() ? 'tap' : 'click'} it to walk there.`);
+    hint('The guide will walk on along the path.');
   }
   s.lightsOn = on;
   const link = on ? linkAt(s.scene.links, aim) : null;
@@ -1478,7 +1463,7 @@ function coach(s, t) {
     localStorage.setItem(SEEN_KEY, '1');
   } catch { /* private browsing: it is simply shown again next time */ }
   setTimeout(() => { if (!state.session?.tutorial) $('coach').hidden = true; }, 900);
-  setTimeout(() => (s.feelOn ? showCloseHint(s) : showKey(s)), 2500);
+  setTimeout(() => showCloseHint(s), 2500);
 }
 
 let captionShown = '';
