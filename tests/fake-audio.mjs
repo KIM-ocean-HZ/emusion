@@ -5,12 +5,13 @@ export class Param {
   constructor(v = 0) { this.value = v; }
   setValueAtTime(v) { this.value = v; return this; }
   linearRampToValueAtTime(v) { this.value = v; return this; }
-  setTargetAtTime(v) { this.value = v; return this; }
+  setTargetAtTime(v, at, timeConstant) { this.value = v; this.timeConstant = timeConstant; return this; } // (how quickly it moves there, kept)
   cancelScheduledValues() { return this; }
 }
 class Node {
   constructor(ctx) { this.ctx = ctx; }
-  connect(n) { return n; }
+  // (where a node leads is kept, so a test can see what a sound passes through)
+  connect(n) { (this.to ||= []).push(n); return n; }
   disconnect() {}
 }
 export class FakeContext {
@@ -23,7 +24,8 @@ export class FakeContext {
     this.started = [];
   }
   resume() { return Promise.resolve(); }
-  createGain() { const n = new Node(this); n.gain = new Param(1); return n; }
+  // (every gain made is kept, so a test can see that none of them was turned down)
+  createGain() { const n = new Node(this); n.gain = new Param(1); (this.gains ||= []).push(n); return n; }
   createBiquadFilter() { const n = new Node(this); n.frequency = new Param(); n.Q = new Param(); n.gain = new Param(); return n; }
   createDynamicsCompressor() { const n = new Node(this); for (const k of ['threshold', 'knee', 'ratio', 'attack', 'release']) n[k] = new Param(); return n; }
   createConvolver() { return new Node(this); }
@@ -33,7 +35,14 @@ export class FakeContext {
   createPanner() { const n = new Node(this); n.positionX = new Param(); n.positionY = new Param(); n.positionZ = new Param(); return n; }
   createBuffer(ch, len) { return { sampleRate: this.sampleRate, getChannelData: () => new Float32Array(len) }; }
   createMediaElementSource() { return new Node(this); }
-  createBufferSource() { const n = new Node(this); n.start = () => {}; n.stop = () => {}; return n; }
+  createStereoPanner() { const n = new Node(this); n.pan = new Param(0); return n; }
+  createBufferSource() {
+    const n = new Node(this);
+    n.playbackRate = new Param(1);
+    n.start = (t, offset) => { n.startedAt = t; n.offset = offset; (this.sources ||= []).push(n); };
+    n.stop = (t) => { n.stoppedAt = t ?? this.currentTime; };
+    return n;
+  }
   createOscillator() {
     const n = new Node(this);
     n.frequency = new Param();

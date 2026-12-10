@@ -40,6 +40,7 @@ const TYPES = {
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
   '.m4a': 'audio/mp4',
+  '.flac': 'audio/flac',
 };
 
 async function certificate() {

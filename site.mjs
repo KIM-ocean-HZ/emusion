@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const MEDIA = /^assets\/(?:[\w-]+\/)*[\w.-]+\.(?:mp4|m4a|jpg|json)$/;
+const MEDIA = /^assets\/(?:[\w-]+\/)*[\w.-]+\.(?:mp4|m4a|flac|jpg|json)$/;
 const RELATIVE_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"]\.\/([\w-]+\.js)['"]/g;
 
 // The modules reachable from `entry` (a path below `root`, such as 'js/app.js').

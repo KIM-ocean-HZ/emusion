@@ -11,19 +11,27 @@ import { uvToDirection, directionToUv, angleBetween, attentionFor } from './geom
 import { saveLog, wireLogControls } from './log.js';
 import { Explorer } from './explore.js';
 import { attentionSource } from './attention.js';
-import { degreeAt } from './touch.js';
+import { degreeAt, HOLD } from './touch.js';
 import { Halos } from './halo.js';
 import { Tutorial, TUTORIAL } from './tutorial.js';
 import { GROUPS, paletteOf, defaultMix } from './sounds.js';
 import { Colour, Motes } from './layers.js';
 import { WALKS, WALKING, nodeScene, walkAsPlace, linkAt, stayAt, stayCues, walkPicture } from './walks.js';
 import { Waymarks } from './waymarks.js';
+import { MATERIALS, SOUNDS, SETS, DEFAULT_SET, TOUCH, FeelBank, materialOf, soundOf, soundsOf, strokePan, onSurface, guideTouches, guideStroke, landing, attentionWhileTouching } from './feel.js';
+import { Marks, kindOf, cursorFor, CURSORS, wordsFor, legendFor, svgOf } from './marks.js';
 import { yawPitchOf } from './explore.js';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug') && params.get('debug') !== '0';
 const GLOW = params.get('glow') !== '0';
 const LAYERS = params.get('layers') !== '0'; // the picture shows the music (layers.js)
+const MARKS = GLOW && params.get('marks') !== '0'; // each thing shows what it answers to (marks.js)
+const TOUCH_LEVEL = Number(params.get('touch')) || 1; // the touch louder (1.5) or softer (0.7) than it is set
+// Touching things (the owner's experiment, feel.js): where the option starts. '1': on; 'natural'
+// or 'classic': on, with that set of recordings; '0': not offered at all. The listener's own last
+// choice under "More settings" decides what a session plays.
+const FEEL_PARAM = params.get('feel');
 const MUSIC_LEVEL = Number(params.get('music')) || 1;
 const AMBIENCE_LEVEL = Number(params.get('amb')) || 1;
 const Q_PARAM = ['uhd', 'hd', 'sd'].includes(params.get('q')) ? params.get('q') : null;
@@ -76,7 +84,8 @@ explorer.onChange = (on) => {
 explorer.touchable = (x, y) => {
   const s = state.session;
   if (!s || state.ending || s.walking) return false;
-  return Boolean((s.interactive && s.level.interaction.play && thingAt(x, y)) || lightAt(s, x, y));
+  const th = thingAt(x, y);
+  return Boolean((th && ((s.interactive && s.level.interaction.play) || feelOf(s, th))) || lightAt(s, x, y));
 };
 explorer.onTouch = (kind, at) => touch(kind, at);
 
@@ -149,6 +158,7 @@ function choose(i) {
   loadInstruments(scene);
   renderMixer(scene);
   prefetchMix();
+  if (wantsFeel()) feelBank.load(soundsOf(scene, feelSet()));
 }
 
 // ---------- the sounds of the place: the listener's mix ----------
@@ -397,10 +407,10 @@ async function start(mode) {
   if (guided && mode !== 'vr') wakeForArrangement(things, cues, tl);
   if (guided && mode !== 'vr' && walk) wakeTheRest(things, tl.arrive, tl);
   const seed = guided ? [...scene.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) : Date.now();
-  music.start(scene, things, tl, { seed, level, mix, musicLevel: MUSIC_LEVEL, ambienceLevel: AMBIENCE_LEVEL });
+  music.start(scene, things, tl, { seed, level, mix, musicLevel: MUSIC_LEVEL, ambienceLevel: AMBIENCE_LEVEL, touchLevel: TOUCH_LEVEL });
   let tutorial = null;
   if (teach) {
-    tutorial = new Tutorial({ input: mode === 'vr' ? 'vr' : isPhoneOrTablet() ? 'touch' : 'mouse', guided, play: level.interaction.play });
+    tutorial = new Tutorial({ input: mode === 'vr' ? 'vr' : isPhoneOrTablet() ? 'touch' : 'mouse', guided, play: level.interaction.play, feel: wantsFeel() });
     if (!guided) {
       // The first thing wakes once the listener has looked around, the others when the guide
       // is done; meanwhile the self-running layers stay low, so what the listener causes is clear.
@@ -431,6 +441,13 @@ async function start(mode) {
     walking: null, // a walk in progress
     lightsFrom: tl.arrive + 4, // when the lights on the path show
     visited: {}, // what the things of nodes left behind did, for the log
+    feelBegan: wantsFeel(), // the session began touching things (the owner's experiment)
+    feelOn: wantsFeel(), // a press touches a thing instead of playing it; the listener can switch it off
+    feelSet: feelSet(), // with which set of recordings
+    touchShare: 1, // the listener's share of the touch's level (the Sounds panel)
+    feel: null, // the touch in progress
+    felt: [], // the touches so far, for the log
+    touches: null, // when the guide touches what
     touch: null, // the thing being played, while a press lasts
     played: 0, // notes the listener has played
     tutorial,
@@ -449,6 +466,7 @@ async function start(mode) {
   };
   session.listenTimer = setInterval(listen, 50);
   state.session = session;
+  planTouches(session);
 
   $('start').hidden = true;
   $('status').textContent = '';
@@ -460,16 +478,21 @@ async function start(mode) {
   fade(1, 0, 3000);
   if (DEBUG) showMarkers(things);
   if (GLOW && level.interaction.glow) session.halos = new Halos(THREE, sceneEl.object3D, things);
+  session.marks = marksOf(session);
   if (walk) session.waymarks = waymarksOf(scene);
   session.colour = showColour(scene, things, level);
   if (LAYERS && level.effects.motes > 0) session.motes = new Motes(THREE, sceneEl.object3D, { level: level.effects.motes });
   $('soundsBtn').hidden = sceneEl.is('vr-mode');
   $('guideBtn').hidden = sceneEl.is('vr-mode');
   $('endBtn').hidden = sceneEl.is('vr-mode');
+  showTouchMix(session);
   $('mixerFloat').appendChild($('mixer'));
   explorer.begin(things, { guided, cues, tl: guideTimeline(session) });
   if (tutorial) $('coach').hidden = false;
-  else if (!sceneEl.is('vr-mode')) showLookHint(guided);
+  else if (!sceneEl.is('vr-mode')) {
+    showLookHint(guided);
+    setTimeout(() => showKey(session), 9500); // once the note on looking around has gone
+  }
   if (!REMOTE && !isPhoneOrTablet()) setTimeout(prefetchAll, 8000); // after the video has a head start
 }
 
@@ -486,10 +509,10 @@ function showLookHint(guided) {
 }
 
 let hintTimers = [];
-function hint(text) {
+function hint(content) {
   const el = $('lookHint');
   hintTimers.forEach(clearTimeout);
-  el.textContent = text;
+  el.replaceChildren(content);
   el.classList.remove('gone');
   el.hidden = false;
   hintTimers = [setTimeout(() => el.classList.add('gone'), 7000), setTimeout(() => { el.hidden = true; }, 9000)];
@@ -543,7 +566,8 @@ function frame(dt) {
     }
   }
   if (s.touch) attention[s.touch.th.id] = 1; // a thing being played has all the attention
-  showPointing(s, p);
+  // While the listener touches a thing, what was singing goes on and nothing new is asked to.
+  if (s.feel?.by === 'hand') attention = attentionWhileTouching(s.things);
 
   // The most-attended things get the free voices first.
   let singing = s.things.filter((th) => th.state === 'singing').length;
@@ -556,7 +580,10 @@ function frame(dt) {
       stir: s.level.interaction.stir,
     });
     if (!action) continue;
-    if (action === 'sing') singing++;
+    if (action === 'sing') {
+      singing++;
+      if (s.interactive && !explorer.guided) learned.add('sing');
+    }
     if (action === 'rest') singing--;
     music.onAction(th, action);
     s.actions.push([Math.round(t * 10) / 10, th.id, action]);
@@ -568,7 +595,9 @@ function frame(dt) {
   }
   showGuide(s, cam);
   if (s.tutorial) coach(s, t);
-  s.halos?.update(s.things, { dwell: s.level.interaction.dwell, t, beacon: s.tutorial?.beacon ? s.things[0].id : null }, dt);
+  if (s.feelOn) feelFrame(s, t, dt, cam);
+  s.halos?.update(s.things, { dwell: s.level.interaction.dwell, t, beacon: s.tutorial?.beacon ? s.things[0].id : null, touched: s.feel?.th.id ?? null }, dt);
+  showHand(s, p, cam);
   showMusic(s, t, phase, dt);
   // Last of what uses this frame's attention: arriving at another node replaces the things.
   if (s.walk) walkFrame(s, t, phase, aim, cam, dt);
@@ -618,6 +647,7 @@ function listen() {
 function finish(early) {
   const s = state.session;
   if (!s || state.ending) return;
+  if (s.feel) endFeel(s, music.sessionTime());
   state.ending = true;
   clearInterval(s.listenTimer);
   explorer.end();
@@ -645,6 +675,9 @@ function finish(early) {
     guided: s.guided,
     guideSeconds: Math.round(s.guideSeconds),
     arrangement: s.guided ? s.cues.map((c) => [c.id, Math.round(c.from), Math.round(c.to)]) : undefined,
+    feel: s.feelBegan ? s.felt : undefined,
+    feelSet: s.feelBegan ? s.feelSet : undefined,
+    touchLevel: s.feelBegan ? TOUCH_LEVEL : undefined, // ?touch=; the listener's own changes are in the actions
     startedAt: s.startedAt,
     endedAt: new Date().toISOString(),
     endedEarly: early,
@@ -663,6 +696,8 @@ function finish(early) {
     $('hud').hidden = true;
     $('markers').innerHTML = '';
     s.halos?.dispose();
+    s.marks?.dispose();
+    hideHand();
     s.waymarks?.dispose();
     $('waylabel').hidden = true;
     s.motes?.dispose();
@@ -670,6 +705,7 @@ function finish(early) {
     $('soundsBtn').hidden = true;
     $('guideBtn').hidden = true;
     $('mixerFloat').hidden = true;
+    $('touchMix').hidden = true;
     $('coach').hidden = true;
     for (const el of Object.values(natureEls)) el.pause();
     $('end').hidden = false;
@@ -706,9 +742,13 @@ function directionAt(x, y, cam = viewCamera()) {
 
 // The thing at a point in the window (the nearest, if two overlap), or null.
 function thingAt(x, y, margin = 3) {
+  return state.session ? thingToward(directionAt(x, y), margin) : null;
+}
+
+// The thing in a direction from the viewer.
+function thingToward(d, margin = 3) {
   const s = state.session;
   if (!s) return null;
-  const d = directionAt(x, y);
   let best = null;
   for (const th of s.things) {
     const a = angleBetween(d, th.dir);
@@ -717,13 +757,141 @@ function thingAt(x, y, margin = 3) {
   return best?.th || null;
 }
 
-// The centre dot marks where a phone or a parked pointer is "looking"; a mouse needs none, and
-// shows a hand over anything that can be played.
-function showPointing(s, p) {
-  const dot = s.source === 'view' && !sceneEl.is('vr-mode') && !explorer.guiding();
+// ---------- what the pointer and the marks say (js/marks.js) ----------
+
+// The kinds of press the listener has done since the page was opened: each is explained beside
+// the pointer until then.
+const learned = new Set();
+
+// What a thing answers to in this session.
+function kindOfThing(s, th) {
+  const material = feelOf(s, th);
+  return kindOf({
+    material,
+    mode: material ? MATERIALS[material].mode : undefined,
+    play: s.level.interaction.play,
+    follows: s.interactive,
+    press: !sceneEl.is('vr-mode'),
+  });
+}
+
+// Marks are shown wherever things show a light, and wherever touching is switched on.
+function marksOf(s) {
+  return MARKS && (s.level.interaction.glow || s.feelOn) ? new Marks($('marks'), s.things) : null;
+}
+
+// Where a direction is in the window, or null if it is behind the viewer.
+function windowSpot(dir, cam, rect) {
+  cam.getWorldPosition(eye);
+  spot.set(dir.x, dir.y, dir.z).multiplyScalar(40).add(eye).project(cam);
+  if (!(spot.z > -1 && spot.z < 1)) return null;
+  return { x: rect.left + ((spot.x + 1) / 2) * rect.width, y: rect.top + ((1 - spot.y) / 2) * rect.height };
+}
+
+// The key to the marks this place has, shown for a few seconds.
+function showKey(s) {
+  if (state.session !== s || state.ending || !s.marks || sceneEl.is('vr-mode')) return;
+  const key = legendFor(s.things.map((th) => kindOfThing(s, th)));
+  if (!key.length) return;
+  const row = document.createDocumentFragment();
+  for (const { kind, text } of key) {
+    const item = document.createElement('span');
+    item.className = `key ${kind}`;
+    item.innerHTML = svgOf(kind, 15);
+    item.append(text);
+    row.append(item);
+  }
+  hint(row);
+}
+
+const hand = { cursor: null, ring: null, words: '' };
+
+// Every frame: the pointer's shape, the ring that closes while a press is becoming a touch, the
+// words beside it, and the marks on the things. The centre dot marks where a phone or a parked
+// pointer is "looking"; a mouse needs none.
+function showHand(s, p, cam) {
+  const vr = sceneEl.is('vr-mode');
+  const dot = s.source === 'view' && !vr && !explorer.guiding();
   if ($('reticle').hidden === dot) $('reticle').hidden = !dot;
-  const hand = p.has && p.over && !p.steering && explorer.touchable(p.x, p.y) ? 'pointer' : '';
-  if (sceneEl.canvas.style.cursor !== hand) sceneEl.canvas.style.cursor = hand;
+
+  const free = !state.ending && !s.walking;
+  const pointing = p.has && p.over && free && !(p.steering && !explorer.dragging);
+  const under = pointing ? thingAt(p.x, p.y) : null;
+  const light = pointing ? lightAt(s, p.x, p.y) : null;
+  const over = light ? 'light' : under ? kindOfThing(s, under) : null;
+  const byHand = s.feel?.by === 'hand';
+  const held = byHand ? (MATERIALS[s.feel.material].mode === 'hold' ? 'touch-hold' : 'touch-stroke') : s.touch ? 'play' : null;
+  const moved = byHand ? Boolean(s.feel.moved) : Boolean(s.touch && s.touch.played.length > 1);
+  const gesture = explorer.dragging ? 'dragging' : explorer.gesture.state;
+  const press = explorer.lastPress;
+  const finger = press ? press.type === 'touch' : !p.has;
+
+  // The pointer.
+  const cursor = vr ? '' : CURSORS[cursorFor({ over, gesture, held })];
+  if (cursor !== hand.cursor) {
+    hand.cursor = cursor;
+    sceneEl.canvas.style.cursor = cursor;
+  }
+
+  // The ring: it closes in the time a press takes to become a touch, and stays under the hand.
+  const ring = $('pressRing');
+  const want = vr || !press || !free ? null : gesture === 'waiting' ? 'filling' : gesture === 'holding' ? 'held' : null;
+  if (want !== hand.ring) {
+    hand.ring = want;
+    ring.className = '';
+    if (want) {
+      ring.style.setProperty('--hold', `${HOLD.delay}s`);
+      void ring.offsetWidth; // so that the closing starts again with each press
+      ring.className = want;
+    }
+    ring.hidden = !want;
+  }
+  if (want) {
+    ring.style.transform = `translate(${press.x}px, ${press.y}px)`;
+    ring.classList.toggle('finger', finger);
+    ring.classList.toggle('ask', want === 'held' && held === 'touch-stroke' && !moved);
+  }
+
+  // The words: beside a mouse pointer, above a finger. The first-minute guide has its own.
+  const words = vr || !free || (s.tutorial && gesture !== 'holding') ? null
+    : wordsFor({ over, awake: under ? under.state !== 'asleep' : true, gesture, held, moved, learned, input: finger ? 'touch' : 'mouse' });
+  const el = $('handWords');
+  const text = words?.text || '';
+  if (text !== hand.words) {
+    hand.words = text;
+    if (text) el.textContent = text;
+    el.classList.toggle('on', Boolean(text));
+    el.classList.toggle('now', gesture === 'holding');
+  }
+  if (text) {
+    const at = press && gesture === 'holding' ? press : p;
+    el.classList.toggle('finger', finger);
+    el.style.transform = finger
+      ? `translate(${at.x}px, ${at.y - 78}px) translate(-50%, -100%)`
+      : `translate(${Math.min(at.x + 20, window.innerWidth - el.offsetWidth - 8)}px, ${at.y + 26}px)`;
+  }
+
+  // The marks on the things.
+  if (s.marks) {
+    const rect = sceneEl.canvas.getBoundingClientRect();
+    const dark = Math.max(explorer.guideFade || 0, s.walkFade || 0) > 0.3;
+    const looked = s.source === 'pointer' ? under : !explorer.guiding() && free ? thingToward(forward) : null;
+    s.marks.update(s.things, {
+      kindOf: (th) => kindOfThing(s, th),
+      project: (dir) => windowSpot(dir, cam, rect),
+      hovered: looked?.id ?? null,
+      held: s.feel?.th.id ?? s.touch?.th.id ?? null,
+      teaching: Boolean(s.tutorial),
+      hidden: vr || !free || dark,
+    });
+  }
+}
+
+function hideHand() {
+  $('pressRing').hidden = true;
+  $('handWords').classList.remove('on');
+  sceneEl.canvas.style.cursor = '';
+  Object.assign(hand, { cursor: null, ring: null, words: '' });
 }
 
 // A press that stays put on a thing plays it: the note under the pointer at once, higher above
@@ -739,11 +907,22 @@ function touch(kind, at) {
       walkTo(s, link, 'hand');
       return;
     }
-    const th = s.interactive && s.level.interaction.play ? thingAt(at.x, at.y) : null;
+    const under = thingAt(at.x, at.y);
+    const material = under ? feelOf(s, under) : null;
+    if (material) {
+      // With "Touch things" on, a press touches: the thing's own close-up sound (feel.js).
+      beginFeel(s, under, material, t, 'hand', { at, until: kind === 'tap' ? t + 0.7 : null });
+      return;
+    }
+    const th = s.interactive && s.level.interaction.play ? under : null;
     if (!th) return;
     s.touch = { th, last: null, at: 0, played: [] };
     playUnder(s, at, t);
     if (kind === 'tap') endTouch(s, t);
+  } else if (kind === 'stroke' && s.feel) {
+    s.feel.at = at;
+  } else if (kind === 'release' && s.feel?.by === 'hand') {
+    endFeel(s, t);
   } else if (kind === 'stroke' && s.touch) {
     playUnder(s, at, t);
   } else if (kind === 'release' && s.touch) {
@@ -767,6 +946,7 @@ function playUnder(s, at, t) {
 function endTouch(s, t) {
   const { th, played } = s.touch;
   s.touch = null;
+  if (played.length >= 2) learned.add('play');
   th.offered = played.slice(-6);
   wakeNow(th, t);
   th.dwell = s.level.interaction.dwell; // it carries on without waiting to be looked at again
@@ -870,6 +1050,7 @@ function walkTo(s, link, by) {
   const t = music.sessionTime();
   const next = nodeScene(s.walk, link.to);
   if (s.touch) endTouch(s, t);
+  if (s.feel) endFeel(s, t);
   s.walking = { link, by, next, from: s.scene, mix: mixFor(s, next), t0: t, url: null, swapAt: null, playing: false, arrivedAt: null, failed: false };
   s.gaze = 0;
   music.leaving(WALKING.out);
@@ -975,9 +1156,12 @@ function arrive(s, t) {
   s.things = things;
   s.mix = w.mix;
   music.moveTo(next, things, w.mix);
+  planTouches(s);
 
   s.halos?.dispose();
   s.halos = GLOW && s.level.interaction.glow ? new Halos(THREE, sceneEl.object3D, things) : null;
+  s.marks?.dispose();
+  s.marks = marksOf(s);
   s.waymarks?.dispose();
   s.waymarks = waymarksOf(next);
   s.lightsFrom = t + WALKING.lights;
@@ -1029,6 +1213,195 @@ function showMusic(s, t, phase, dt) {
   s.motes.update(t, sceneEl.canvas.height);
 }
 
+// ---------- touching things (the owner's experiment: js/feel.js) ----------
+
+// With "Touch things" switched on, a press that stays put on a thing touches it: its own close-up
+// sound is heard, as loud and bright as the hand is quick, from where the hand is, and only while
+// the hand is on the thing; nothing else is turned down for it. Things that cannot be touched (the
+// sun, the mist) still play notes. With the guide on, the guide touches each thing once for the
+// listener.
+
+const feelBank = new FeelBank();
+let feelAvailable = [];
+let feelOffered = false; // the recordings are here and the option was not taken away (?feel=0)
+
+// Whether a session started now touches things: what the listener last chose. A link (?feel=)
+// only sets where that choice starts, so what is shown is always what is played, and logged.
+function wantsFeel() {
+  return feelOffered && $('feel').checked;
+}
+
+// The sets this copy of the project has recordings for: the first always, the classic one if
+// any of the classic recordings made for it is there.
+function setsAvailable() {
+  return Object.keys(SETS).filter((id) => id === DEFAULT_SET || feelAvailable.some((m) => SOUNDS[m.id]?.for));
+}
+
+// The set of recordings chosen (js/feel.js SETS): again the listener's last choice.
+function feelSet() {
+  const asked = $('feelSet').value;
+  return setsAvailable().includes(asked) ? asked : DEFAULT_SET;
+}
+
+// The material of a thing, if touching is on and its recording has loaded.
+function feelOf(s, th) {
+  if (!s.feelOn) return null;
+  const material = materialOf(s.scene, th.id);
+  return material && feelBank.has(soundOf(material, s.feelSet)) ? material : null;
+}
+
+// When the guide touches what (again on arriving at another spot of a walk). Whether a
+// recording has loaded is asked when its moment comes, not now.
+function planTouches(s) {
+  s.touches = s.feelBegan ? guideTouches(s.cues, s.things, (id) => materialOf(s.scene, id)) : null;
+}
+
+// ---------- the up-close sound during a session (the first row of Sounds) ----------
+
+// In a session that touches things, the Sounds panel begins with the touch: how loud it is, and
+// a switch for it. Switched off (or turned right down), touching stops: a touch in progress fades,
+// a press plays notes again, the guide touches nothing, and the marks say so; the music and the
+// place's sounds are not changed. Switched on again, it carries on. The log keeps each change.
+function showTouchMix(s) {
+  $('touchMix').hidden = !s.feelBegan;
+  $('touchOn').checked = s.feelOn;
+  $('touchVol').value = String(Math.round(100 * s.touchShare));
+}
+
+function applyTouchMix() {
+  const s = state.session;
+  if (!s?.feelBegan || state.ending) return;
+  const share = Number($('touchVol').value) / 100;
+  const on = $('touchOn').checked && share > 0;
+  s.touchShare = share;
+  music.setTouchShare(share);
+  if (on === s.feelOn) return;
+  const t = music.sessionTime();
+  if (!on && s.feel) endFeel(s, t);
+  s.feelOn = on;
+  s.actions.push([Math.round(t * 10) / 10, 'touch', on ? 'on' : 'off']);
+}
+
+$('touchOn').addEventListener('change', () => {
+  if ($('touchOn').checked && Number($('touchVol').value) === 0) $('touchVol').value = '100';
+  applyTouchMix();
+});
+$('touchVol').addEventListener('input', () => {
+  $('touchOn').checked = Number($('touchVol').value) > 0;
+  applyTouchMix();
+});
+$('touchVol').addEventListener('change', () => {
+  const s = state.session;
+  if (s?.feelBegan && !state.ending) s.actions.push([Math.round(music.sessionTime() * 10) / 10, 'touch', 'level', Number($('touchVol').value)]);
+});
+
+// How far to the right of the middle of the view a direction lies, in degrees.
+function rightOfView(dir) {
+  let d = yawPitchOf(forward).yaw - yawPitchOf(dir).yaw;
+  d = ((d + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  return (d * 180) / Math.PI;
+}
+
+// `by`: 'hand' or 'guide'. `at`: where the hand is in the window. `until`: when it ends by itself
+// (the guide's touches, and a short tap).
+function beginFeel(s, th, material, t, by, { at = null, until = null } = {}) {
+  if (s.feel) endFeel(s, t);
+  const dir = at ? directionAt(at.x, at.y).clone() : new THREE.Vector3(th.dir.x, th.dir.y, th.dir.z);
+  if (!music.touchStart(feelBank.buffers.get(soundOf(material, s.feelSet)), { mode: MATERIALS[material].mode, pan: strokePan(rightOfView(dir), 25) })) return;
+  s.feel = { th, material, by, from: t, until, at, dir, speed: 0 };
+  if (by === 'hand') s.played++; // the first-minute guide counts a touch as playing
+  s.actions.push([Math.round(t * 10) / 10, th.id, 'feel', material, by]);
+}
+
+function endFeel(s, t) {
+  const f = s.feel;
+  s.feel = null;
+  music.touchEnd();
+  const held = MATERIALS[f.material].mode === 'hold';
+  if (f.by === 'hand' && t - f.from >= 0.8 && (held || f.moved)) learned.add(held ? 'touch-hold' : 'touch-stroke');
+  s.felt.push([Math.round(f.from), s.walk ? `${s.scene.node}/${f.th.id}` : f.th.id, f.material, Math.round((t - f.from) * 10) / 10, f.by]);
+  // A thing that was touched wakes: with the hand still resting on it, it answers and sings.
+  if (f.by === 'hand' && s.things.includes(f.th)) wakeNow(f.th, t);
+}
+
+function feelFrame(s, t, dt, cam) {
+  // The guide touches the thing it is showing, a little into the first time it sings.
+  if (!s.feel && s.touches && explorer.guiding() && !s.walking) {
+    const due = s.touches.find((x) => !x.done && x.from <= t && t < x.to - 2);
+    const th = due && s.things.find((x) => x.id === due.id);
+    if (th) {
+      due.done = true;
+      if (feelBank.has(soundOf(due.material, s.feelSet))) beginFeel(s, th, due.material, t, 'guide', { until: due.to });
+    }
+  }
+  const f = s.feel;
+  if (!f) return;
+  if ((f.until != null && t >= f.until) || (f.by === 'guide' && !explorer.guiding())) {
+    endFeel(s, t);
+    return;
+  }
+  let speed;
+  let dir;
+  if (f.by === 'guide' || (f.until != null && !explorer.touching)) {
+    // The guide's hand (and a short tap): a slow breath across the thing, to and fro.
+    const g = guideStroke(f.by === 'guide' ? t - f.from : (t - f.from) * (TOUCH.guide / 0.7));
+    speed = g.speed;
+    dir = f.dir;
+    music.touchMove({ speed, pan: strokePan(rightOfView(dir) + g.offset * f.th.def.r, 25) });
+    return;
+  }
+  // The listener's hand: how fast it moves across the picture, and where it is.
+  dir = f.at ? directionAt(f.at.x, f.at.y, cam) : f.dir;
+  const step = angleBetween(dir, f.dir);
+  const raw = dt > 0 ? step / dt : 0;
+  f.speed += (raw - f.speed) * (1 - Math.exp(-dt / TOUCH.smooth));
+  f.travel = (f.travel || 0) + step;
+  if (f.travel > 4) f.moved = true; // degrees: the hand has begun to stroke
+  f.dir = f.dir.copy ? f.dir.copy(dir) : dir;
+  // A surface answers the hand landing on it with a soft breath of its sound (feel.js).
+  speed = MATERIALS[f.material].mode === 'stroke' ? Math.max(f.speed, landing(t - f.from)) : f.speed;
+  // The touch stays on the thing: a hand that slides off it lets its sound go, softly, and brings
+  // it back on returning (feel.js onSurface). Still held, the press goes on touching it.
+  f.on = onSurface(angleBetween(dir, f.th.dir), f.th.def.r);
+  music.touchMove({ speed, pan: strokePan(rightOfView(dir), 25), on: f.on });
+}
+
+// The option can be switched on only where the recordings have been prepared
+// (tools/prepare-touch.mjs), with the choice between the sets that were made and the credit their
+// licences ask for. Where they have not been, it is shown switched off and says why, so that a
+// facilitator who expected it sees that it is missing instead of a switch that does nothing.
+async function offerFeel() {
+  if (FEEL_PARAM === '0') return; // sessions without it: not offered at all
+  feelAvailable = await feelBank.available();
+  $('feelRow').hidden = false;
+  if (!feelAvailable.length) {
+    $('feel').checked = false;
+    $('feel').disabled = true;
+    $('feelNote').textContent = 'Not on this device: its touch recordings have not been prepared.';
+    $('feelNote').hidden = false;
+    return;
+  }
+  feelOffered = true;
+  const sets = setsAvailable();
+  $('feel').checked = FEEL_PARAM === '1' || FEEL_PARAM in SETS;
+  $('feelSet').replaceChildren(...sets.map((id) => new Option(SETS[id].label, id)));
+  if (sets.includes(FEEL_PARAM)) $('feelSet').value = FEEL_PARAM;
+  const show = () => {
+    const on = wantsFeel();
+    const set = feelSet();
+    const used = new Set(Object.keys(MATERIALS).map((m) => soundOf(m, set)));
+    const credits = [...new Set(feelAvailable.filter((m) => used.has(m.id))
+      .map((m) => `${m.from.by}${/^CC /.test(m.from.licence) ? ` (${m.from.licence})` : ''}`))];
+    $('feelSetRow').hidden = !on || sets.length < 2;
+    $('feelNote').hidden = !on;
+    $('feelNote').textContent = `${SETS[set].hint} Recordings: ${credits.join(', ')}. The owner's experiment: off unless switched on.`;
+    if (on) feelBank.load(soundsOf(state.scene, set));
+  };
+  $('feel').addEventListener('change', show);
+  $('feelSet').addEventListener('change', show);
+  show();
+}
+
 // ---------- the guide's picture ----------
 
 // The guide dips the picture to dark while it turns to something far away, and pushes in very
@@ -1055,6 +1428,7 @@ function joinArrangement(s) {
     planStay(s, s.things, t);
     explorer.plan(s.things, { cues: s.cues, tl: guideTimeline(s), start: t });
   }
+  planTouches(s);
   const times = s.things.map((th) => ({ id: th.id, wakeAt: th.wakeAt }));
   wakeForArrangement(times, s.cues, s.tl);
   s.things.forEach((th, i) => { if (th.state === 'asleep') th.wakeAt = Math.min(th.wakeAt, times[i].wakeAt); });
@@ -1089,6 +1463,7 @@ function coach(s, t) {
     localStorage.setItem(SEEN_KEY, '1');
   } catch { /* private browsing: it is simply shown again next time */ }
   setTimeout(() => { if (!state.session?.tutorial) $('coach').hidden = true; }, 900);
+  setTimeout(() => showKey(s), 2500);
 }
 
 let captionShown = '';
@@ -1237,6 +1612,7 @@ if (params.get('interactive') === '0') $('follow').checked = false;
 renderScenes();
 choose(0);
 loadAmbienceList();
+offerFeel();
 
 // For checking from the browser console or an automated test.
-window.videoRoom = { state, music, instrumentsOf, natureEls, explorer, ready: () => instrumentsOf(wholeOf(state.scene)).every((id) => music.bank.has(id)) };
+window.videoRoom = { state, music, instrumentsOf, natureEls, explorer, feelBank, ready: () => instrumentsOf(wholeOf(state.scene)).every((id) => music.bank.has(id)) };

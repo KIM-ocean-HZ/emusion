@@ -11,3 +11,9 @@ assets/posters/*
 .sample-source/
 assets/ambience/
 .ambience-source/
+# The close-up recordings for "Touch things" (the owner's ASMR experiment): made by
+# tools/prepare-touch.mjs from the Sonniss GDC bundles (which may not be passed on) and from
+# Creative Commons recordings fetched from their maker's upload.
+assets/touch/
+.touch-source/
+.touch-work/

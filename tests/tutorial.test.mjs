@@ -105,3 +105,15 @@ test('a guided session only says that the view moves by itself, briefly', () => 
   assert.equal(run(tut, 0, 9), 'drift');
   assert.equal(run(tut, 9, 13), 'done');
 });
+
+test('with touching switched on, the last step teaches touching instead of playing notes', () => {
+  const tut = new Tutorial({ input: 'mouse', feel: true });
+  tut.step = 'play';
+  const words = tut.caption();
+  assert.match(words.text, /press and hold/i);
+  assert.match(`${words.text} ${words.sub}`, /stroke|move/i);
+  assert.doesNotMatch(`${words.text} ${words.sub}`, /note/i);
+  const plain = new Tutorial({ input: 'mouse' });
+  plain.step = 'play';
+  assert.match(`${plain.caption().text} ${plain.caption().sub}`, /note|play/i);
+});

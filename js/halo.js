@@ -12,8 +12,10 @@
 // and awake (1 once it has woken: the faint ring that marks it).
 //   dwell    seconds of attention the level asks before a thing sings
 //   beacon   the tutorial is pointing the listener to this thing
+//   touched  the thing is being touched (js/feel.js): a clear, steady light under the hand
 //   t        session time, for the breathing
-export function haloLevels(th, { dwell, beacon = false, t = 0 }) {
+export function haloLevels(th, { dwell, beacon = false, touched = false, t = 0 }) {
+  if (touched) return { glow: th.state === 'asleep' ? 0.36 : 0.46, ring: 0, awake: th.state === 'asleep' ? 0 : 1 };
   if (th.state === 'asleep') return { glow: 0.12 * th.att, ring: 0, awake: 0 };
   if (th.state === 'singing') {
     return { glow: 0.58 + 0.08 * Math.sin((t * 2 * Math.PI) / 1.25), ring: 1, awake: 1 };
@@ -86,7 +88,7 @@ export class Halos {
     for (const th of things) {
       const item = this.items.get(th.id);
       if (!item) continue;
-      const want = haloLevels(th, { ...options, beacon: options.beacon === th.id });
+      const want = haloLevels(th, { ...options, beacon: options.beacon === th.id, touched: options.touched === th.id });
       const ease = (tau) => 1 - Math.exp(-dt / tau);
       item.glow += (want.glow - item.glow) * ease(0.25);
       item.awake += (want.awake - item.awake) * ease(1.2);

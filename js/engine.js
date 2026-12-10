@@ -32,6 +32,7 @@ import { phaseAt } from './score.js';
 import { play as synthPlay, ambientPad, SUSTAINED, FALLBACK } from './synth.js';
 import { SampleBank } from './sampler.js';
 import { LEVELS, DEFAULT_LEVEL, simplifyChord, tempoAt } from './levels.js';
+import { TOUCH, strokeGain, strokeTone } from './feel.js';
 import { uvToDirection } from './geometry.js';
 
 const LOOKAHEAD = 0.3; // seconds scheduled in advance
@@ -168,6 +169,29 @@ export class MusicEngine {
     this.nature = c.createGain();
     this.nature.gain.value = 1;
     this.nature.connect(this.master);
+
+    // Touch: a thing's own close-up recording, dry and near (js/feel.js). Nothing else is turned
+    // down for it (the owner's decision), so it is made loud enough to stand above the music, and
+    // held under a ceiling: whatever a recording still has above it is pressed flat at once. It
+    // goes straight out, past the compressor that the music and the place share: through that, a
+    // loud stroke would press them down after all.
+    this.touchBus = c.createGain();
+    this.touchBus.gain.value = TOUCH.level;
+    this.touchLevel = 1; // the session's own setting (?touch=)
+    this.touchShare = 1; // and the listener's share of it (the Sounds panel)
+    this.touchLimit = c.createDynamicsCompressor();
+    this.touchLimit.threshold.value = TOUCH.ceiling;
+    this.touchLimit.knee.value = 0;
+    this.touchLimit.ratio.value = 12;
+    this.touchLimit.attack.value = 0.003;
+    this.touchLimit.release.value = 0.25;
+    // A compressor node also makes everything louder, by 0.6 of what it would take off a
+    // full-scale sound: with no knee, 0.6 × 11 dB here. That is taken off again, so that under
+    // the ceiling the touch is exactly as loud as it is set.
+    this.touchTrim = c.createGain();
+    this.touchTrim.gain.value = 10 ** ((0.6 * TOUCH.ceiling * (1 - 1 / this.touchLimit.ratio.value)) / 20);
+    this.touchBus.connect(this.touchLimit).connect(this.touchTrim).connect(c.destination);
+    this.touch = null;
     this.videoGain = c.createGain();
     this.videoGain.gain.value = 0;
     this.videoGain.connect(this.nature);
@@ -314,7 +338,7 @@ export class MusicEngine {
   // `clock`: seconds since the epoch, read now. When given (the live scene), the tempo stays at BPM
   // and the beat and the chords follow the world clock (see clockGrid in theory.js), so every
   // listener hears the same chord at the same moment. Session time still starts at 0.
-  start(scene, things, tl, { seed = Date.now(), level = LEVELS[DEFAULT_LEVEL], mix = {}, musicLevel = 1, ambienceLevel = 1, clock = null } = {}) {
+  start(scene, things, tl, { seed = Date.now(), level = LEVELS[DEFAULT_LEVEL], mix = {}, musicLevel = 1, ambienceLevel = 1, touchLevel = 1, clock = null } = {}) {
     this.stop();
     const c = this.ctx;
     const now = c.currentTime;
@@ -355,6 +379,9 @@ export class MusicEngine {
     this.master.gain.linearRampToValueAtTime(0.9, now + 5);
     this.music.gain.value = level.music.level * musicLevel;
     this.natureLevel = level.music.nature * ambienceLevel;
+    this.touchLevel = touchLevel;
+    this.touchShare = 1;
+    this.touchBus.gain.value = TOUCH.level * touchLevel;
     this.nature.gain.value = this.natureLevel;
     this.#buildNature(scene, things, mix);
 
@@ -674,6 +701,7 @@ export class MusicEngine {
   stop() {
     clearInterval(this.timer);
     this.timer = 0;
+    this.touchEnd();
     if (this.drone) for (const o of this.drone) try { o.stop(); } catch { /* already stopped */ }
     this.drone = null;
     for (const node of [this.bedOut, this.auto, ...(this.loops || []).map((l) => l.input), this.fragments?.input]) node?.disconnect();
@@ -681,6 +709,70 @@ export class MusicEngine {
     for (const g of this.grooves || []) g.input.disconnect();
     for (const r of this.retired || []) for (const node of r.nodes) node.disconnect();
     this.retired = [];
+  }
+
+  // ---------- touching (the owner's experiment: js/feel.js) ----------
+
+  // A touch begins. `buffer` is the thing's own close-up recording, made to loop: it plays from
+  // somewhere in it, silent until the hand moves (heard softly at once for something held, like
+  // water). The music and the place's sound stay as they are. Returns false if there is nothing
+  // to play.
+  touchStart(buffer, { mode = 'stroke', pan = 0 } = {}) {
+    if (!this.ctx || !this.touchBus || !buffer) return false;
+    if (this.touch) this.#release(this.touch, 0.08);
+    const c = this.ctx;
+    const now = c.currentTime;
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    const tone = c.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.Q.value = 0.5;
+    tone.frequency.value = strokeTone(0);
+    const gain = c.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(strokeGain(0, mode), now, 0.15);
+    // Where the hand is on the thing, between the ears: the recording keeps its own width.
+    const where = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
+    if (where.pan) where.pan.value = pan;
+    src.connect(tone).connect(gain).connect(where).connect(this.touchBus);
+    src.start(now, Math.random() * (buffer.duration || 0));
+    this.touch = { src, tone, gain, pan: where, mode };
+    return true;
+  }
+
+  // The hand moves: `speed` in degrees a second, `pan` where it is on the thing (-1 … 1), and
+  // `on` how much of it is still on the thing (feel.js onSurface): off it, the sound goes, more
+  // slowly than a stroke changes it, and comes back as slowly.
+  touchMove({ speed = 0, pan = 0, on = 1 } = {}) {
+    const t = this.touch;
+    if (!t) return;
+    const now = this.ctx.currentTime;
+    t.gain.gain.setTargetAtTime(on * strokeGain(speed, t.mode), now, on < 1 ? 0.12 : 0.06);
+    t.tone.frequency.setTargetAtTime(strokeTone(speed), now, 0.08);
+    t.pan.pan?.setTargetAtTime(pan, now, 0.1);
+  }
+
+  // The listener's share of the touch's level (the Sounds panel): 1 as it is set, 0 silent, more
+  // for louder. It moves there smoothly, so that nothing jumps, and the ceiling still holds.
+  setTouchShare(share) {
+    if (!this.ctx || !this.touchBus) return;
+    this.touchShare = Math.max(0, share);
+    this.touchBus.gain.setTargetAtTime(TOUCH.level * this.touchLevel * this.touchShare, this.ctx.currentTime, 0.08);
+  }
+
+  // The hand lets go: the sound fades.
+  touchEnd() {
+    if (!this.touch) return;
+    this.#release(this.touch, 0.12);
+    this.touch = null;
+  }
+
+  #release(touch, fade) {
+    const now = this.ctx.currentTime;
+    touch.gain.gain.setTargetAtTime(0, now, fade);
+    try { touch.src.stop(now + 8 * fade); } catch { /* already stopped */ }
+    touch.src.onended = () => touch.pan.disconnect();
   }
 
   // ---------- scheduling ----------

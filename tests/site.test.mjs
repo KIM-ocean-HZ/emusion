@@ -35,3 +35,13 @@ test('only modules the page reaches are shared', () => {
     assert.equal(shared(`js/${name}`), reached.has(`js/${name}`), name);
   }
 });
+
+test('the shared site serves the touch recordings when a copy has them', async () => {
+  const { siteFiles } = await import('../site.mjs');
+  const { fileURLToPath } = await import('node:url');
+  const allowed = siteFiles(fileURLToPath(new URL('..', import.meta.url)));
+  assert.ok(allowed('assets/touch/bark.flac'));
+  assert.ok(allowed('assets/touch/manifest.json'));
+  assert.ok(!allowed('.touch-source/anything.wav'), 'never the recordings they were made from');
+  assert.ok(!allowed('tools/prepare-touch.mjs'));
+});

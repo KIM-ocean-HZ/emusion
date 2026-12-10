@@ -19,6 +19,10 @@ was held; its findings open iteration 7 of the design record. What was built in 
 the picture's two layers and the place to walk through) has **not yet been tried by participants,
 on a phone or in a headset.**
 
+This branch, `asmr-experiment`, adds one thing to the room's branch (`main`): the
+owner's experiment in spatial ASMR, described under
+[Touching things](#touching-things-the-owners-experiment).
+
 ## The experience in one minute
 
 Put on headphones and choose a place. On a first visit the first minute teaches by doing: turn the
@@ -122,6 +126,10 @@ a phone (motion sensors work, because the link is HTTPS) or a headset. Nobody ne
 | `?debug=1` | Rings around the things (grey asleep, white stirring, gold singing, blue remembered) and live values (H hides them) |
 | `?tutorial=1` / `?tutorial=0` | Always or never teach the first minute (by default it is taught once on each device; "More settings" has a switch) |
 | `?layers=0` | The plain picture: no colour layer and no motes of light (the veil under the camera on the walk stays) |
+| `?feel=1` / `?feel=0` | Start with "Touch things" switched on, or do not offer it at all (the owner's ASMR experiment on this branch; off by default). A link only sets where the switch starts: the listener can still change it under "More settings", and what they last chose is what a session plays and logs |
+| `?feel=classic` / `?feel=natural` | Start with it on and that set of recordings chosen: classic ASMR sounds for everything, or the things themselves (again only where the choice starts) |
+| `?touch=1.5` | Make the touch louder (or `0.7`, softer) than it is set |
+| `?marks=0` | Hide the mark on each thing that says what it answers to |
 | `?glow=0` | Hide the light and ring on each thing |
 | `?arrive=10&gap=6` | Shorter arrive part (20–45 s by stress level) and waking gap (11–24 s), for a quick demonstration |
 | `?min=3` | Session length in minutes (default 4; "More settings" also offers 3–5) |
@@ -325,6 +333,239 @@ on. To add a walk, write its spots in `js/walks.js` (each is a score like those 
 `js/scenes.js`, plus `nadir`, `face`, `links` and `arrangement`) and its clips in
 `tools/prepare-videos.mjs`.
 
+## Touching things (the owner's experiment)
+
+This branch (`asmr-experiment`) adds spatial ASMR to the room. It is the owner's own
+experiment: it is kept off the room's branch, and in the page it is off
+unless switched on ("Touch things to hear them up close" under "More settings", or `?feel=1`).
+Only some people respond to such sounds at all (Poerio et al. 2018), which is one reason it is an
+option and not the experience.
+
+What the listener last chose is what a session plays and what its log says: a link (`?feel=1`,
+`?feel=classic`) only sets where the switch and the choice of set start. Where the recordings have
+not been prepared, the switch is shown off, cannot be switched on, and says so ("Not on this
+device"), so that a facilitator who expected it sees that it is missing; `?feel=0` leaves it out.
+
+With it on, a press that stays put on a thing touches it instead of playing its notes
+([`js/feel.js`](js/feel.js)):
+
+| The listener | What is heard |
+| --- | --- |
+| Presses and holds on a thing (0.3 s without moving) | A ring closes round the pointer in that time. Then the thing's own close-up recording, from somewhere in it, round and round. Water is heard softly at once. A surface answers the hand landing on it with a soft breath of its sound (0.8 s, about a third as loud as a full stroke) and is then silent until the hand moves; the ring and the words beside the pointer ask for the stroke meanwhile. A light rests on the thing under the hand. |
+| Moves the hand across it | Louder and brighter as the hand quickens, and no louder than full however quick it is. The sound sits on the side the hand is on, and never goes hard over to one ear. The touch stays on the thing: a hand that slides off it (more than 3° past its edge) lets its sound go over the next 5°, softly, and brings it back on returning. Dragging away is not a way of making it louder. |
+| Meanwhile | Nothing else is turned down. The music and the place's sound stay as they are, what was singing goes on, and nothing new is asked to sing. The touch is loud enough to stand above them (see "How loud a touch is"). |
+| Lets go | The sound fades, and the thing, woken by the touch and still pointed at, sings. |
+| Presses on something that cannot be touched (the sun, the mist, a far valley) | Its notes, as without the option. 50 of the 59 things can be touched. |
+
+**Turning it down or off.** During a session that touches things, the Sounds panel begins with
+the touch ("Up close"): a switch and a slider, found with two taps on a phone. The slider makes
+the touch softer, or louder up to half as loud again, moving there smoothly; the touch's ceiling
+still holds. Switched off (or turned right down), touching stops: a touch in progress fades, a
+press plays notes again, the guide touches nothing more, and the marks say so. The music and the
+place's sounds are not changed. Switched on again, it carries on. The session's log keeps each
+change in its actions (`touch off`, `touch on`, `touch level 50`), the touches, the set and the
+level the session was set to with `?touch=` (`touchLevel`).
+
+With "Guide me" the guide touches for the listener: each thing once, a little into the first
+section it sings in, for seven seconds, with a hand that moves like a slow breath across it. The
+thing goes on singing underneath, softly. The same recording is not played twice running: after
+the falls, the pool beside them is left to the listener.
+
+### Seeing what can be touched
+
+The owner's first try showed that nothing in the picture said what could be pressed: a sleeping
+thing showed nothing, the pointer became the same hand over a thing that plays notes and over one
+that can be touched, and a surface that was held made no sound at all until the hand happened to
+move. So, wherever things show a light (and wherever touching is switched on), each thing now
+carries a small round mark at its middle ([`js/marks.js`](js/marks.js)), and the pointer and a few
+words beside it say the same:
+
+| Mark | The thing | Pointer over it | Words beside the pointer |
+| --- | --- | --- | --- |
+| A point in two rings (blue) | can be touched, and is heard as soon as it is held (water) | the same drawing | "Press and hold to hear it close" |
+| A point with an arrow to each side (blue) | can be touched, and is heard as the hand moves across it (every surface) | a ringed point with the two arrows | "Press and hold, then stroke it" |
+| A note (gold) | plays its notes under a press (what cannot be touched; everything, without "Touch things") | a ringed point with a small note | "Press and hold to play it" |
+| An eye (white, smaller) | cannot be pressed: it sings when looked at, as every woken thing does | the hand that turns the view | "Rest here and it sings" |
+
+- What can be pressed is marked from the start, since a press reaches a thing before it has
+  woken; what only sings is marked once it has woken. While the first minute is being taught,
+  only what has woken is marked. The mark under the pointer stands out.
+- The pointer changes by itself: an open hand over the picture (press and drag turns the view), a
+  closed one while dragging, a pointing finger on a light of the path (a click walks there), and
+  one of the three drawn pointers over a thing that is pressed and held. The drawn ones share a
+  point under a ring ("press here") and shrink while the press lasts.
+- A press that is becoming a touch shows it: a ring closes round the pointer in the 0.3 s it
+  takes, and stays under the hand. When a surface is held, an arrow on each side of the ring
+  moves to and fro and the words say "Now stroke it, to and fro", every time, until the hand
+  moves: a still hand on a surface is silent, and nothing else would say that the touch has begun.
+- The other words are said only until the listener has done what they say once (a touch of
+  0.8 s, two notes, a thing made to sing), counted since the page was opened. Under a finger
+  nothing hovers, so only the words of a hold are shown, above the finger.
+- A key to the marks the place has is shown once, at the foot of the picture, after the note on
+  looking around (or after the first-minute guide).
+- The marks belong to the page, not to the scene: they stay the same size and upright, and
+  there are none in a headset, where nothing can be pressed. `?marks=0` hides them.
+
+### How loud a touch is
+
+At first the music stepped back to about a quarter while a thing was touched, and the place's
+sound to 0.7, because background music weakens the effect for many listeners (Barratt, Spence and
+Davis 2017). The owner tried it on 8 December, found the touch drowned all the same, and decided
+that the music may not be weakened. So nothing is turned down now, and the touch is raised.
+
+Measured in Chrome on four places (the beach, the winter stream, the jungle waterfall, the
+garden; the guide performing, medium level), the music and the place's sound together ran at −27
+to −31 dB (RMS), and the guide's ordinary stroke came out at −39 to −40 dB: 10 to 12 dB under
+them, and no louder than the music even after it had stepped back. The touch is now 5.6 times
+its recording's own level instead of 0.9 (16 dB more). Measured again on three of the places,
+the same stroke comes out at −25 to −26 dB, 2 to 5 dB above the music and the place together,
+and the music measures the same during the touch as before it (within 1 dB either way).
+
+A compressor on the touch alone (12:1 above −12 dB, acting within 3 ms) presses flat whatever a
+recording still has above that, so that the louder level does not bring back what the rule below
+took out; on those three places it took 1 to 3 dB off the stroke. A browser's compressor also
+makes everything louder by a fixed amount (here 6.6 dB), which is taken off again, so that under
+the ceiling the touch is exactly as loud as it is set. From there the touch goes straight out,
+past the compressor that the music and the place share: through that one, a loud stroke would
+have pressed them down after all. `?touch=1.5` makes the touch half as loud again, `?touch=0.7`
+softer, for settling the level by ear.
+
+### What things are made of
+
+A thing is given a material by what it is. Six materials are recordings of the thing itself. The
+other three are classic ASMR sounds that stand in for a thing by what they sound like, as the
+owner asked.
+
+| Material | What is heard | Things | Recording |
+| --- | --- | --- | --- |
+| Water | a small calm stream, recorded close | the sea, the surf and the foam, lakes, pools, the stream, the koi pond, the falls (14 things) | Soundreorganized, *Water Stream Small Calm Close* (Sonniss) |
+| Green leaves | green leaves and twigs brushed by hand in a studio | canopies, the sunlit trees, the maples (5) | Articulated Sounds, *Rustle Tones* (Sonniss) |
+| Dry leaves | a bundle of large dry bamboo leaves, shaken | the palms, fallen leaves, the golden canopy, the yucca (5) | Sonocaine, *The Rustle* (Sonniss) |
+| Grass and moss | grass rustling under a hand | the pines, mossy cliffs and walls, the clearing, the desert flowers (7) | Sonocaine, *The Rustle* (Sonniss) |
+| Worked wood | wood rubbed with sandpaper | the pier, the wooden gate, the bamboo fence (3) | West Wolf, *Carpenter's Tools* (Sonniss) |
+| Snow | snow pressed slowly underfoot | snow on rocks, stones and branches (3) | Alexander Fokshtein, *Snow Steps* (Sonniss) |
+| Bark (classic ASMR) | a hand rubbing and scratching a cardboard box, recorded with binaural microphones: dry, papery and rough, as bark is | old trunks, bare branches, the Joshua tree (6) | freetousesounds.com (Marcel Gnauk), [*ASMR, Foley Cardboard box*](https://archive.org/details/Karton5Bis10WAVE), CC BY-SA 3.0 |
+| Stones (classic ASMR) | dry kidney beans stirred and poured close to the microphones: many small hard things knocking together | rocks, boulders, cliffs, the stepping stones (6) | freetousesounds.com (Marcel Gnauk), [*ASMR Kidney Beans*](https://archive.org/details/ASMRKidneyBeansWAVE), CC BY-SA 3.0 |
+| Sand and earth (classic ASMR) | the same beans running through the fingers, more softly: a finer grain | the rainforest path (1) | the same recording, another stretch |
+
+### The classic set
+
+The owner asked (8 December) for a second version in which every sound is a classic ASMR sound,
+to be chosen against the first. "Touch sounds" under "More settings" (or `?feel=classic`) chooses
+it; the session's log says which set was played. A material keeps the way it is heard (water at
+once, a surface as the hand moves) and the things keep their materials; only the recordings
+change. Bark, stones and sand were classic already and keep theirs.
+
+| Material | Classic sound standing in | Recording (all freetousesounds.com, Marcel Gnauk, CC BY-SA 3.0) |
+| --- | --- | --- |
+| Water | water being poured into tea cups: a soft, steady stretch of it | [*Japanese and Chinese Tea Cup ASMR*](https://archive.org/details/TeaCupSecond10Minutes), 10:58–11:20 |
+| Green leaves | a cardboard box handled softly: the dullest steady stretch of the recording | [*ASMR, Foley Cardboard box*](https://archive.org/details/Karton5Bis10WAVE), "0 bis 5", 1:48–2:10 |
+| Dry leaves | the pages of books, magazines and a newspaper being handled (its pauses taken out, the rumble under 80 Hz removed) | [*The Sound Of Books, Magazines and Newspaper*](https://archive.org/details/BuchSoundWAVE), 1:16–1:38 |
+| Grass and moss | the cardboard box rubbed and scratched: a brighter stretch than bark's | *ASMR, Foley Cardboard box*, "5 bis 10", 3:42–4:04 |
+| Worked wood | the cardboard box knocked and tapped: the stretch where it knocks most often, about twice a second | *ASMR, Foley Cardboard box*, "5 bis 10", 7:52–8:14 |
+| Snow | the beans running softly through the fingers (sand's recording) | *ASMR Kidney Beans* |
+| Bark, stones, sand | as in the first set | |
+
+**How these were chosen, and what that is worth.** Only recordings that can be fetched from their
+maker's own upload under an open licence, and that have no voice in them, were considered. On
+archive.org that left four recordings by one recordist (the tea cups, the books, the cardboard
+box, the beans); Wikimedia Commons has ASMR videos under open licences, but nearly all are
+whispered, and what is in a given minute of them cannot be told without listening. Each of the
+four was looked through in 22-second stretches for those steady enough to pass the rule below,
+and among those one was taken for each material by how its sound is shared between low and high
+and how often it knocks. So half of this set is one cardboard box, snow shares sand's beans, and
+**what each stretch is said to be is read from measurements and from the recording's title, not
+heard**: the times above are there so that each can be listened to at its source. A better
+recording for any material can be tried by putting it in `.touch-source/` as
+`<material>-classic.wav` (`water-classic.wav`…) and running the tool again.
+
+### Nothing may suddenly be loud
+
+The owner listened to fourteen candidate recordings on 7 December and ruled out those that jump:
+a stone dropped in water was the example. [`tools/prepare-touch.mjs`](tools/prepare-touch.mjs)
+turns that into a rule that every recording must pass. The level is read in 50 ms windows, and:
+
+1. the pauses of a performed recording are taken out, leaving its texture;
+2. the stretch of 12 seconds whose level changes least is found, and only that is kept;
+3. it is made to loop without a seam, and softened: whatever comes in faster than 3 dB every 10 ms
+   (a burst out of a pause) is made to come in over about a tenth of a second;
+4. all are set to one loudness (−30 LUFS), and what still stands above a recording's own level is
+   evened out by a compressor;
+5. the result is measured again. A file whose loudest 50 ms still stands more than 9 dB above
+   its own typical level, or whose level rises more than 16 dB from one window to the next, is
+   left out, not used.
+
+| Material | Jump (loudest 50 ms above its typical level) | Attack (largest rise in 50 ms) | Pauses taken out |
+| --- | --- | --- | --- |
+| Water | 2.2 dB | 2.8 dB | no |
+| Green leaves | 7.3 dB | 14.4 dB | yes |
+| Dry leaves | 7.0 dB | 10.9 dB | yes |
+| Grass and moss | 5.0 dB | 7.5 dB | no |
+| Worked wood | 5.6 dB | 13.4 dB | yes |
+| Snow | 4.9 dB | 14.9 dB | yes |
+| Bark | 5.0 dB | 6.9 dB | no |
+| Stones | 6.1 dB | 8.2 dB | no |
+| Sand and earth | 4.4 dB | 5.1 dB | no |
+| Water (classic set) | 6.2 dB | 5.8 dB | no |
+| Green leaves (classic set) | 4.7 dB | 8.8 dB | no |
+| Dry leaves (classic set) | 8.4 dB | 8.3 dB | yes |
+| Grass and moss (classic set) | 5.1 dB | 7.6 dB | no |
+| Worked wood (classic set) | 6.0 dB | 11.0 dB | no |
+
+By the same measure, on the files as the owner heard them: the stones being handled jump 21 dB
+and come in by 42 dB within one window; the tumbling pebbles and the hedge leaves slapped jump
+21 dB, and the small splash 18 dB. The splash, the branch in lake water and the bark being ripped
+are single events of about two seconds, too short to hold a texture at all, and the sliding snow
+still came in too fast after softening. None of those is used. Before softening, the dry leaves
+and the snow that are used each came in by about 30 dB within one window. Of the classic
+recordings looked at, a tea cup being filled and pages being turned were left out for the same
+reason: they are events, not textures.
+
+### Getting the recordings
+
+```sh
+node tools/prepare-touch.mjs --from=/path/to/the/unpacked/Sonniss/bundles
+```
+
+Nothing it makes is committed. The eight classic recordings (three of the first set, five made
+for the classic set) are fetched from their maker's own
+upload on archive.org (only the 22 seconds used of each recording), under Creative Commons
+Attribution-ShareAlike 3.0: the credit above is what that licence asks, and the stretches made
+from them are under the same licence. The six natural ones are in the
+[Sonniss GDC Game Audio Bundles](https://sonniss.com/gameaudiogdc), which are free, need no credit
+and may be used in projects, but whose files may not be passed on: each person downloads the
+bundles from Sonniss and points the tool at the folder. A recording of one's own can be tried for
+any material by putting it in `.touch-source/` under the material's name (`leaves.wav`,
+`bark.flac`…). The option can be switched on only when recordings have been made (without them
+it is shown off and says so), and only the materials that passed can be touched.
+
+**On the computer this was built on**, the six natural recordings were not downloaded from
+Sonniss: they are the first 42 seconds of each file, taken from a third-party copy of the bundles
+on archive.org in order to measure the candidates. Before the experiment is shown to anyone, the
+bundles should be downloaded from Sonniss and the tool run again, so that their licence applies.
+
+### Not checked
+
+- **Nobody has listened to the recordings as prepared.** The measurements say that nothing
+  jumps. They do not say that a sound is pleasant, or that it sounds like the thing it is given
+  to. All eight classic recordings were chosen by measurement alone (the owner auditioned only
+  natural candidates), and the five of the classic set are the least certain: see above.
+- **How far past a thing's edge a stroke may go** before its sound fades (3°, then gone over 5°)
+  was set by reasoning from how far a press may land (also 3°), not by trying it on anyone.
+- **How loud the touch is was set by measurement**, to stand a few decibels above the music and
+  the place on four places. Whether that is right to the ear, and on a place whose own sound is
+  much louder or softer, is for the owner to settle (`?touch=`).
+- The marks, the pointers and the ring were looked at in screenshots and checked in desktop
+  Chrome. Whether the marks are too many on a calm picture is a question of taste that has not
+  been put to anyone.
+- A performed recording keeps its own rhythm (the strokes of the sandpaper, the steps in the
+  snow): the hand makes it louder and brighter but does not set its pace.
+- Checked in desktop Chrome with a mouse (`tools/touch-check.mjs`). Not tried on a phone, where
+  the ring and the words are drawn larger and above the finger. In a headset there is no
+  touching: a press needs a pointer.
+- Whether touching belongs in an experience meant for rest is the question the experiment is
+  for. It has not been put to participants.
+
 ## The music
 
 After listening to how ambient records that sit well with nature sound are made (Brian Eno's
@@ -490,7 +731,7 @@ guide walked there (things are then named with their spot, as in `mouth/falls`).
 ## Checks
 
 ```sh
-npm test                                   # 235 unit tests: geometry, theory, score, guide, touch, sounds, layers, walks, live, shared site
+npm test                                   # 298 unit tests: geometry, theory, score, guide, touch, sounds, layers, walks, feel, marks, live, shared site
 node serve.mjs --http &                    # the browser checks need the server, the videos and Google Chrome
 node tools/browser-check.mjs 0 /tmp/shot.png      # one place end to end (0–9 chooses it)
 node tools/first-minute-check.mjs /tmp            # the first-minute guide and the start screen
@@ -498,6 +739,7 @@ node tools/hand-check.mjs /tmp/hand.png           # pointing and playing by hand
 node tools/guide-check.mjs /tmp                   # 76 s of the guide's performance
 node tools/layers-check.mjs /tmp                  # the colour layer and the motes
 node tools/walk-check.mjs /tmp                    # the walk, by hand and with the guide
+node tools/touch-check.mjs /tmp                   # "Touch things" (needs node tools/prepare-touch.mjs first)
 node tools/controls-check.mjs /tmp                # ending early and the other controls, on a laptop and a phone
 node tools/live-check.mjs --frames /tmp/live.png  # are the six cameras live, and do they look it?
 node tools/live-browser-check.mjs /tmp/live       # the live page in Chrome
@@ -534,6 +776,21 @@ The browser checks open the page in Chrome through Playwright (install it in thi
   fading, not cut; the log says it was ended early, and whether the level was chosen or left as
   preselected.
 
+- **touch-check:** the option is offered and credited; a press that stays put touches (water is
+  heard at once, a surface only when the hand moves); the touch's own sound is measured coming
+  out, louder and brighter with the hand's speed and on the side the hand is on; a hand that
+  slides off the sea into the sky (to about 37° from its middle) is no longer heard, and is heard
+  again on returning; nothing else is
+  turned down meanwhile; the thing wakes and sings afterwards; a thing that cannot be touched
+  plays notes; the guide touches when it planned to; the classic set plays its own recordings;
+  the Sounds panel begins with the touch, whose slider makes it softer and whose switch turns
+  touching off (a press then plays notes, the music and the place unchanged) and on again, each
+  change logged, and on a phone two taps turn it off while the music goes on; what the listener
+  last chose decides, not the link (a link to the classic set, changed to the
+  other set, plays and logs that set; switched off, it touches nothing and logs nothing); without
+  its recordings the option is shown off, cannot be switched on and says why; `?feel=0` leaves it
+  out; without the option a press plays notes as before.
+
 The live browser check opens `live.html` against the real streams and weather and checks that at
 least four of the six streams play, the weather arrives for all six, the music follows the world
 clock, the players are unmuted by Start, every player is at its live edge, the first place sings
@@ -563,10 +820,12 @@ first (a video encode running alongside makes everything stutter, and can fail t
 | `js/attention.js` | Whether the pointer or the middle of the view shows what the listener attends to |
 | `js/touch.js` | A press that stays put is a touch, not a drag; which note a hand plays |
 | `js/halo.js` | The light and ring on each thing |
+| `js/marks.js` | The mark on each thing that says what it answers to (touched, stroked, played, or only sung to), the pointer over it, the words beside the pointer, the key |
 | `js/tutorial.js` | The first-minute guide: its steps and words |
 | `js/sounds.js` | The catalogue of place sounds, and each place's panel |
 | `js/layers.js` | The picture shows the music: the colour layer (and the veil), the motes |
 | `js/waymarks.js` | The lights on the path |
+| `js/feel.js` | "Touch things" (the owner's experiment): the materials, the two sets of recordings, what each thing is made of, how a stroke sounds and how loud, the hand landing, the guide's touches, loading the recordings |
 | `js/explore.js` | Looking around on a screen: the guide's views and the smoothed hand controls |
 | `js/analysis.js`, `js/detect.js` | Reading the picture and the sound; finding waves and bird calls |
 | `js/log.js` | Sessions saved on the device |
@@ -577,8 +836,9 @@ first (a video encode running alongside makes everything stutter, and can fail t
 | `tools/prepare-videos.mjs` | Downloads and encodes the clips (macOS hardware encoder, or x264/x265 elsewhere) |
 | `tools/prepare-ambience.mjs` | Downloads the places' sounds, makes them loop, evens them out and reports on them (BBC, RemArc licence; not committed) |
 | `tools/prepare-samples.mjs` | Downloads and encodes the instrument samples, writes their manifest |
+| `tools/prepare-touch.mjs` | Makes the close-up recordings for "Touch things": finds each one's steadiest stretch, softens and levels it, measures it, leaves out what jumps (not committed) |
 | `assets/samples/` | The instrument samples (CC0) and `manifest.json` |
-| `tools/browser-check.mjs`, `first-minute-check.mjs`, `hand-check.mjs`, `guide-check.mjs`, `layers-check.mjs`, `walk-check.mjs`, `controls-check.mjs` | Automated checks in Chrome (see "Checks") |
+| `tools/browser-check.mjs`, `first-minute-check.mjs`, `hand-check.mjs`, `guide-check.mjs`, `layers-check.mjs`, `walk-check.mjs`, `touch-check.mjs`, `controls-check.mjs` | Automated checks in Chrome (see "Checks") |
 | `tools/perf-check.mjs` | Several minutes in Chrome, measuring what could make it stutter |
 | `vendor/` | A-Frame 1.8.0 (MIT licence) |
 | `live.html`, `live.css`, `js/live.js` | The live page: six windows by longitude, the YouTube players, weather, the shared clock |

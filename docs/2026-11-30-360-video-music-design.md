@@ -493,6 +493,8 @@ sounds work best). Off by default, since only some people respond (Poerio et al.
 | Touch: leaves, bamboo, bark, wood, stone, snow, water | Sonniss GDC bundles (libraries by Articulated Sounds, Sonocaine, Soundrangers, West Wolf, Tatak, Varazuvi, A. Fokshtein, Bluezone) | Free for personal and commercial projects, no attribution; raw files may not be passed on; no AI training (licence 2.0, 27 August 2026) | 24-bit, 96 kHz or more; noise floor −62 to −101 dBFS; no clipping; measured on copies from a third-party mirror, so files for the build must come from Sonniss |
 | Touch: bark | Freesound, JW_Audio, "Fingers scratching tree bark" (two recordings, contact microphone) | CC0 | not measured (download needs an account) |
 
+| Touch: classic ASMR sounds (a cardboard box rubbed and scratched; kidney beans stirred and poured) | freetousesounds.com (Marcel Gnauk), uploaded by their maker to archive.org, recorded with binaural microphones | CC BY-SA 3.0 | 24-bit, 96 kHz; the steady stretches were found by measurement; not auditioned |
+
 The owner auditioned fourteen of these on 7 December and ruled out the ones with sudden loud
 moments.
 
@@ -528,7 +530,42 @@ Where what was built differs from the design above, and what was measured.
   view, with two walks and two or three dips. Not built: a pan to the path before the guide walks
   on; the walk is a cut through dark from wherever the view rests.
 
-**Not checked.** No participant has tried any of this. The recordings were chosen from their
+- **Spatial ASMR (5), on this branch only.** Built as "Touch things", off unless switched on
+  (`js/feel.js`; the README says how it behaves). Three things differ from the design above. The
+  recordings are not cut into strokes set off by the distance the hand moves: each is one steady
+  loop whose loudness and brightness follow the hand's speed, which is simpler and cannot produce
+  a sudden sound, at the cost that a performed recording keeps its own rhythm. The sound is not a
+  point at the pointer's direction: it keeps the recording's own stereo width and moves between
+  the ears with the hand, which suits recordings made close to two microphones. And, as the owner
+  asked, classic ASMR sounds stand in for some materials: a cardboard box for bark, beans for
+  stones and sand. The owner's rule that nothing may suddenly be loud became a measured one in
+  `tools/prepare-touch.mjs`: the steadiest stretch of each recording is kept, softened and
+  levelled, and a file is left out if its loudest 50 ms stands more than 9 dB above its own level
+  or its level rises more than 16 dB from one window to the next. The nine files used measure
+  2.2–7.3 dB and 2.8–14.9 dB. The guide touches each thing once, a little into the first section
+  it sings in, and not the same recording twice running. 50 of the 59 things can be touched.
+  The natural recordings on the computer this was built on are partial copies from a third-party
+  mirror of the Sonniss bundles, taken to measure them: they must be replaced by Sonniss's own
+  downloads before the experiment is shown.
+
+- **After the owner's first try of it (8 December).** Three things were changed and one version
+  added; the README has the detail. *What can be pressed is shown.* Nothing in the picture had
+  said so. Each thing now carries a small mark for what it answers to (touched, stroked, played,
+  or only sung to); the pointer becomes that mark's drawing over it, and a hand elsewhere; a ring
+  closes round the pointer while a press becomes a touch; and a surface that is held answers with
+  a soft breath of its sound and asks for the stroke (`js/marks.js`). *The music is no longer
+  turned down for a touch.* The design had the melody step back (Barratt, Spence and Davis 2017),
+  and it did, to about a quarter. The owner found the touch drowned all the same and ruled that
+  the music may not be weakened. Measured, an ordinary stroke sat about 10 dB under the music and
+  the place together, so the touch was raised by 14 dB instead, under a ceiling of its own. The
+  step-back lost because the fault was in the touch's level, not in the music's: stepping back
+  had hidden only part of it, at the music's cost. *A second set of recordings*, a classic ASMR
+  sound for every material, can be chosen against the first. It was put together by measurement
+  from the four voice-free recordings that could be fetched under an open licence, half of it
+  from one cardboard box: a first cut for the owner's ear, not a finished set.
+
+**Not checked.** No participant has tried any of this. Nobody has listened to the touch
+recordings as prepared, and the classic ones were chosen by measurement alone. The recordings were chosen from their
 descriptions and measured, not auditioned. Nothing was tried on a phone or in a headset, where
 the look that walks on is untested. Whether the dips to dark feel restful, and whether the muted
 opening reads as intended or merely as a duller picture, are questions for the next test.
@@ -543,4 +580,43 @@ opening reads as intended or merely as a duller picture, are questions for the n
 | Each place's own sounds (3) | built; unit tests, `tools/browser-check.mjs`; recordings not auditioned |
 | Looking wakes colour; notes are light (4) | built; unit tests, `tools/layers-check.mjs`; the later layers are not built |
 | One walkable place (1) | built: three spots; unit tests, `tools/walk-check.mjs`; desktop Chrome only |
-| Spatial ASMR (5) | the owner's experiment, on its own branch (`asmr-experiment`), not part of this one |
+| Spatial ASMR (5) | the owner's experiment, built on this branch (`asmr-experiment`) only; unit tests, `tools/touch-check.mjs`; nobody has listened |
+
+## After an acceptance review (9 December)
+
+A review of this branch as it stood after the owner's first try (8 December) ran the unit tests
+and the browser checks and used the page as a listener would, in desktop Chrome and an emulated
+phone. Each of its three findings for before the next trial was reproduced and fixed:
+
+- *The switch did not decide.* Opened with `?feel=classic`, a listener who chose the other set and
+  switched touching off was shown it off, yet touched things with the classic set, and the log
+  said so. Where the recordings were missing, a switch could be ticked that did nothing (the
+  labels' display rule overrode their hidden attribute). Now what the listener last chose is what
+  is played and logged; a link only sets where the choice starts; without recordings the switch
+  is shown off and says why.
+- *Nothing on the screen could stop it.* During a session only Guide and Sounds were on the
+  screen: ending early needed the E key, and the touch could be neither softened nor stopped. The
+  room now has End in a corner on every device (a second press confirms it; this is on the room's
+  branch too), and the Sounds panel begins with the touch: a slider, and a switch that turns
+  touching off without changing the music.
+- *A touch could be dragged anywhere.* A press on the sea (12° in radius) dragged 38° up into the
+  sky still touched the sea, louder as it moved. A touch is now heard only while the hand is on
+  the thing: up to 3° past its edge, then fading over 5°, and back on returning.
+
+All three lived in the page's wiring (`js/app.js`, `style.css`), which no unit test reaches, on
+paths the browser checks did not take; each is now checked (`tools/touch-check.mjs`,
+`tools/controls-check.mjs`). The review also found the level preselected and, on a phone, below
+the eleven places, so that a session started without choosing one looked like an answer: the log
+now says whether it was chosen (`levelChosen`).
+
+**Proposed, not decided.** The review proposed making the waterfall trail the experience: a first
+screen that offers it, a walk that carries a listener who does nothing through a whole piece, and
+the touch offered once, at the mouth of the cavern, as a layer to join and leave. That changes the
+room, not the experiment, and its direction is the owner's to decide. For the sound it proposed
+concentrating on two materials that are told apart at once, water (heard under a still hand) and
+dry leaves (each stroke answered by a sound of its own, which a steady loop cannot do), and
+comparing the two sets on materials whose recordings differ between them, not on bark, stones or
+sand.
+
+**Not checked.** The fixes were checked in desktop Chrome and an emulated phone only. The margin
+at a thing's edge and the confirmation on End have not been tried by anyone.
