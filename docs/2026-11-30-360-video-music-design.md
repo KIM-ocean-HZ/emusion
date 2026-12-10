@@ -530,7 +530,7 @@ Where what was built differs from the design above, and what was measured.
   view, with two walks and two or three dips. Not built: a pan to the path before the guide walks
   on; the walk is a cut through dark from wherever the view rests.
 
-- **Spatial ASMR (5), on this branch only.** Built as "Touch things", off unless switched on
+- **Spatial ASMR (5), on the experiment's branch.** Built as "Touch things", off unless switched on
   (`js/feel.js`; the README says how it behaves). Three things differ from the design above. The
   recordings are not cut into strokes set off by the distance the hand moves: each is one steady
   loop whose loudness and brightness follow the hand's speed, which is simpler and cannot produce
@@ -580,11 +580,11 @@ opening reads as intended or merely as a duller picture, are questions for the n
 | Each place's own sounds (3) | built; unit tests, `tools/browser-check.mjs`; recordings not auditioned |
 | Looking wakes colour; notes are light (4) | built; unit tests, `tools/layers-check.mjs`; the later layers are not built |
 | One walkable place (1) | built: three spots; unit tests, `tools/walk-check.mjs`; desktop Chrome only |
-| Spatial ASMR (5) | the owner's experiment, built on this branch (`asmr-experiment`) only; unit tests, `tools/touch-check.mjs`; nobody has listened |
+| Spatial ASMR (5) | the owner's experiment, built on its own branch (`asmr-experiment`); unit tests, `tools/touch-check.mjs`; nobody has listened. Since 10 December also an add-on layer of the room (Up close, below) |
 
 ## After an acceptance review (9 December)
 
-A review of this branch as it stood after the owner's first try (8 December) ran the unit tests
+A review of the experiment's branch as it stood after the owner's first try (8 December) ran the unit tests
 and the browser checks and used the page as a listener would, in desktop Chrome and an emulated
 phone. Each of its three findings for before the next trial was reproduced and fixed:
 
@@ -620,3 +620,67 @@ sand.
 
 **Not checked.** The fixes were checked in desktop Chrome and an emulated phone only. The margin
 at a thing's edge and the confirmation on End have not been tried by anyone.
+
+## Up close joins the room, and a quieter picture (10 December)
+
+**Owner's choices, 10 December 2026**, in answer to the
+review of 9 December:
+
+1. The room's own branch may carry the spatial ASMR, as an add-on layer that is off unless
+   switched on, provided the layer itself is good; his experiment goes on unchanged on its own
+   branch (`asmr-experiment`), which is not touched.
+2. Hearing a whole piece without doing anything is the guide's work, and the guide is fully
+   automatic, walks included. Without the guide the listener is not prompted to walk.
+3. How the listener feels is asked first on the start screen.
+4. Pressing and holding to hear a thing up close is work. He wants to feel served, not to serve
+   himself, and would like a sway of the view to set it off; dry leaves should still answer each
+   stroke with a sound of their own.
+5. Rings closing and opening on singing things, shown over the scenery all the time, spoil being
+   in the place; something more intuitive was asked for.
+
+### Options considered: how a thing comes close
+
+| | What the listener does | For | Against |
+| --- | --- | --- | --- |
+| A. Press, hold and stroke (the experiment) | presses a thing for 0.3 s, then moves the hand across it | the most control; the hand sets the loudness and the side | work, which the owner felt; a still hand on a surface is silent; nothing to press in a headset |
+| B. A sway sets it off | turns the view (or the pointer) left and right over a thing | the lightest act; a sway carries a sound from ear to ear by itself | still the listener's own work; on a laptop a sway means dragging; turning to look elsewhere would set things off by accident |
+| **C. Served** (chosen) | nothing: rests the eyes on a thing for 2.5 s and it comes close; may sway to be answered | nothing to do, so it reaches the very stressed listener too; a glance does not set it off; the sway of B is kept as the answer | the listener does not choose the moment; how long to rest and how often a thing returns (2.5 s, 30 s) are guesses |
+
+C keeps the sway of B as what the listener may add, and the slow hand of A as what every close
+thing now does by itself, as the guide's touches already did.
+
+### Options considered: what the picture shows
+
+- *Rings and marks on every thing*, as built on 8 December, so that what can be pressed is always
+  visible: lost, because signs on the scenery all the time are what spoiled it.
+- *Nothing at all*, sound only: the most immersive, but nothing would show that pointing matters,
+  and a press to play would never be found.
+- *Chosen:* light where something happens (a thing looked at gathers light as it comes to sing;
+  it glows clearly while it sings and is looked at, faintly when not; nothing on things nobody
+  looks at), the colour and the motes that were already there, and a mark only where the listener
+  looks, until they have done once what it says. The key to the marks went with them.
+
+### Built and checked (10 December)
+
+- **Up close in the room.** Resting the eyes (on a computer, the pointer) on a thing with a sound
+  of its own for 2.5 s brings it close: its close-up recording near the ears, crossing slowly from
+  one ear to the other for 7 s. The same thing returns at most every 30 s, two things at least
+  4 s apart. A sway across it makes it louder and brighter, never above full; on a phone the sound
+  stays where the thing is, so a sway of the view carries it from ear to ear (measured in an
+  emulated phone: pan from -0.27 to 0.22, loudness 0.72 to 1.00 of full). Dry leaves have no
+  steady sound: each crossing of the slow hand and each pass of a sway (2.5° one way, then every
+  12°) sets off a rustle, a short stretch of their recording that swells in over 0.09 s and dies
+  away, never two within 0.25 s. Looking away lets it go and after 1.5 s ends it. A press plays
+  notes, as it does without Up close. The music is never turned down for any of it.
+- **The start screen** asks how the listener feels, then offers Up close, then the places; on a
+  390 × 844 phone all three begin on the first screen.
+- **The picture**: light only, no rings; marks only under the pointer or in the middle of the
+  view, until learned; no prompt to walk without the guide.
+- Checked by unit tests (306) and in desktop Chrome and an emulated phone
+  (`tools/touch-check.mjs`, rewritten; `tools/hand-check.mjs`, extended; the other checks of the
+  room).
+
+**Not checked.** Nobody has listened to it. Whether a rustle per pass sounds like dry leaves
+answering or like a sound switched on and off, and whether 2.5 s, 7 s and 30 s feel right, are for
+the owner's ear and the next test. Whether the quieter picture still lets a first-time listener
+find what pointing does has not been tried with anyone; nor on a real phone or in a headset.
