@@ -4,41 +4,51 @@
 // and the pointer and a few words beside it say the same. But the marks are not laid over the
 // scenery all the time (the owner found, on 10 December, that signs left on things spoil being in
 // the place): a thing shows its mark only while it is pointed at or looked at, and only until the
-// listener has done once what the mark says; a thing being held keeps its own. The kinds:
+// listener has done once what the mark says; a thing being played keeps its own. The kinds:
 //
-//   touch-hold     press and hold: its own close-up sound, heard at once (water)
-//   touch-stroke   press and hold, then stroke: its own close-up sound, heard as the hand moves
-//   play           press and hold: its notes
-//   sing           nothing to press: it sings when looked at (as every woken thing does)
+//   close   Up close is on and the thing has a close-up sound (js/feel.js): moving across it brings
+//           it close to the ears. It can be played as well, by a press, as any thing can
+//   play    press and hold: its notes
+//   sing    nothing to press: it sings when looked at (as every woken thing does)
 //
-// The three that are pressed share a drawing (a point under a ring: press here) and differ in
-// what is added to it; the pointer over a thing is the drawing of its mark. Away from things the
-// pointer is the system's own: a hand to drag the view with, a finger on a light of the path.
+// The two hands of the room look different, because they do different things (the owner, 10
+// December: with one pointer for both he could not tell where Up close was, and tried it on
+// things that only play). A thing that comes close is drawn as a point with sound going out to
+// both sides, to the two ears; one that plays, as a point under a ring, with a note. Away from
+// things the pointer is the system's own: a hand to drag the view with, a finger on a light of
+// the path.
 //
-// A press must stay put for a moment to become a touch (js/touch.js). That moment is shown: a
-// ring closes round the pointer while it lasts, and when a surface is held the words ask for the
-// stroke, because a still hand on a surface makes no sound.
+// A press must stay put for a moment to become a press that plays (js/touch.js). That moment is
+// shown: a ring closes round the pointer while it lasts.
 //
 // The first part of this file decides (no page in it, so it can be tested); Marks draws.
 
-export const KINDS = ['touch-hold', 'touch-stroke', 'play', 'sing'];
+export const KINDS = ['close', 'play', 'sing'];
 
-// What a press on a thing does in this session, or null if it shows no mark.
-//   material   what it is made of, if touching is on and its recording is there (js/feel.js)
-//   mode       'hold' or 'stroke': how that recording is heard
+// What a thing answers to in this session, or null if it shows no mark.
+//   close      Up close is on and the thing's close-up recording is there (js/feel.js)
 //   play       a press plays notes at this level
 //   follows    the music follows what the listener attends to
 //   press      there is something to press with (not in a headset)
-export function kindOf({ material = null, mode = 'stroke', play = false, follows = true, press = true } = {}) {
-  if (press && material) return mode === 'hold' ? 'touch-hold' : 'touch-stroke';
+export function kindOf({ close = false, play = false, follows = true, press = true } = {}) {
+  if (close) return 'close';
   if (press && play && follows) return 'play';
   return follows ? 'sing' : null;
 }
 
+// What a thing's mark (and the words beside the pointer) teaches, given what the listener has
+// done (`learned`): a thing that comes close teaches that first, and then, where a press plays
+// (`play`), the press. A thing being played (`held`) shows the press.
+export function teaches(kind, { learned = new Set(), play = false, held = false } = {}) {
+  if (kind !== 'close') return kind;
+  if (held) return 'play';
+  return learned.has('close') && play ? 'play' : 'close';
+}
+
 // How clearly a thing's mark shows (0 or 1). Only while it is pointed or looked at, and only
 // until what it says has been done once (`learned`: the kinds done since the page was opened). A
-// thing being held always shows its own. What only sings is not marked asleep, since looking at a
-// sleeping thing does not make it sing; while the first minute is being taught, the teaching
+// thing being played always shows its own. What only sings is not marked asleep, since looking
+// at a sleeping thing does not make it sing; while the first minute is being taught, the teaching
 // speaks and nothing is marked.
 export function markLevel(th, kind, { hovered = false, held = false, teaching = false, learned = new Set() } = {}) {
   if (!kind) return 0;
@@ -53,21 +63,19 @@ export function markLevel(th, kind, { hovered = false, held = false, teaching = 
 //   over      what is under it: a kind, 'light' (a light on the path) or null
 //   gesture   what the hand is doing: 'idle', 'waiting' (pressed, not yet decided), 'holding' or
 //             'dragging' (js/touch.js)
-//   held      the kind of the thing being held
+//   held      what the thing being held does: 'play'
 export function cursorFor({ over = null, gesture = 'idle', held = null } = {}) {
   if (gesture === 'dragging') return 'looking';
   if (gesture === 'holding' && held) return `${held}-held`;
   if (over === 'light') return 'walk';
-  if (over === 'touch-hold' || over === 'touch-stroke' || over === 'play') return over;
+  if (over === 'close' || over === 'play') return over;
   return 'look';
 }
 
 const PARTS = {
   // In a box of 24, drawn in the current colour.
-  'touch-hold': '<g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="5.6"/><circle cx="12" cy="12" r="9.6" opacity=".55"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></g>',
-  // (an arrow to each side of the point, with no ring round it: at this size a ring between two
-  // arrowheads reads as an eye, which is the mark of a thing that only sings)
-  'touch-stroke': '<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/><path d="M7.6 12 H2.2 M5.2 8.9 L2 12 L5.2 15.1"/><path d="M16.4 12 H21.8 M18.8 8.9 L22 12 L18.8 15.1"/></g>',
+  // (a point with sound going out from it to either side: to the two ears)
+  close: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/><path d="M7.4 8.6 A5.2 5.2 0 0 0 7.4 15.4"/><path d="M16.6 8.6 A5.2 5.2 0 0 1 16.6 15.4"/><path d="M4.2 6 A9 9 0 0 0 4.2 18" opacity=".6"/><path d="M19.8 6 A9 9 0 0 1 19.8 18" opacity=".6"/></g>',
   play: '<g fill="currentColor"><ellipse cx="9.2" cy="17" rx="3.4" ry="2.6" transform="rotate(-18 9.2 17)"/><path d="M11.7 16.6 V4.6 c3.6 .9 5.6 3 5.4 6.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g>',
   sing: '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.6 12 C6 6.8 18 6.8 21.4 12 C18 17.2 6 17.2 2.6 12 Z"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/></g>',
 };
@@ -78,19 +86,19 @@ export function glyph(kind) {
   return PARTS[kind];
 }
 
-// A pointer, in a box of 32 with its point in the middle: a point under a ring (smaller and
-// fuller while pressed), and what says which kind. Drawn twice, dark under light, so that it
-// shows on snow and on shade alike.
+// A pointer, in a box of 32 with its point in the middle. To play: a point under a ring (smaller
+// and fuller while pressed) with a note beside it. To come close: a point with sound going out to
+// either side, and no ring, since nothing is pressed for it. Drawn twice, dark under light, so
+// that it shows on snow and on shade alike.
 function pointerSvg(kind, pressed) {
   const dot = pressed ? 3.8 : 2.6;
   const ring = pressed ? 5.8 : 7.2;
-  const extra = {
-    'touch-hold': `<circle cx="16" cy="16" r="${pressed ? 10 : 12.2}" opacity=".6"/>`,
-    'touch-stroke': '<path d="M8.4 16 H2.6 M6.2 12.4 L2.6 16 L6.2 19.6"/><path d="M23.6 16 H29.4 M25.8 12.4 L29.4 16 L25.8 19.6"/>',
-    play: '<path d="M27 9.4 V2.6 c2 .4 3 1.6 2.8 3.6"/><ellipse cx="24.9" cy="9.7" rx="2.3" ry="1.8" fill="FILL"/>',
+  const parts = {
+    close: '<path d="M10.4 11.6 A6.2 6.2 0 0 0 10.4 20.4"/><path d="M21.6 11.6 A6.2 6.2 0 0 1 21.6 20.4"/><path d="M6.6 8.4 A10.6 10.6 0 0 0 6.6 23.6"/><path d="M25.4 8.4 A10.6 10.6 0 0 1 25.4 23.6"/>',
+    play: `<circle cx="16" cy="16" r="${ring}"/><path d="M27 9.4 V2.6 c2 .4 3 1.6 2.8 3.6"/><ellipse cx="24.9" cy="9.7" rx="2.3" ry="1.8" fill="FILL"/>`,
   }[kind];
   const layer = (colour, width) => `<g fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">`
-    + `<circle cx="16" cy="16" r="${ring}"/>${extra.replace('FILL', colour)}<circle cx="16" cy="16" r="${dot}" fill="${colour}"/></g>`;
+    + `${parts.replace('FILL', colour)}<circle cx="16" cy="16" r="${dot}" fill="${colour}"/></g>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">${layer('rgba(0,0,0,.6)', 4)}${layer('#fff', 1.8)}</svg>`;
 }
 
@@ -101,43 +109,36 @@ export const CURSORS = {
   look: 'grab',
   looking: 'grabbing',
   walk: 'pointer',
-  'touch-hold': drawn('touch-hold'),
-  'touch-stroke': drawn('touch-stroke'),
+  close: drawn('close'),
   play: drawn('play'),
-  'touch-hold-held': drawn('touch-hold', true),
-  'touch-stroke-held': drawn('touch-stroke', true),
   'play-held': drawn('play', true),
 };
 
 // ---------- the words ----------
 
 const HOVER = {
-  'touch-hold': 'Press and hold to hear it close',
-  'touch-stroke': 'Press and hold, then stroke it',
+  close: 'Move across it: it comes close to your ears',
   play: 'Press and hold to play it',
   sing: 'Rest here and it sings',
 };
 
 // The words beside the pointer (or above a finger), { text } or null.
 //   awake     the thing under the pointer has woken
-//   moved     the hand has moved since the hold began
+//   moved     the hand has moved since the press began to play
 //   learned   the kinds the listener has already done (a Set): each is explained until then
+//   play      a press plays notes in this session (a thing that comes close teaches that next)
 //   input     'mouse' or 'touch' (a finger does not hover)
-// One thing is said every time: a surface that is held asks for the stroke, because a still hand
-// on it is silent and nothing else would say that the touch has begun.
-export function wordsFor({ over = null, awake = true, gesture = 'idle', held = null, moved = false, learned = new Set(), input = 'mouse' } = {}) {
+export function wordsFor({ over = null, awake = true, gesture = 'idle', held = null, moved = false, learned = new Set(), play = true, input = 'mouse' } = {}) {
   if (gesture === 'dragging') return null;
   if (gesture === 'holding') {
-    if (moved) return null;
-    if (held === 'touch-stroke') return { text: 'Now stroke it, to and fro' };
-    if (learned.has(held)) return null;
-    if (held === 'touch-hold') return { text: 'Move your hand: quicker is louder' };
-    if (held === 'play') return { text: 'Higher up is a higher note' };
-    return null;
+    if (moved || learned.has(held)) return null;
+    return held === 'play' ? { text: 'Higher up is a higher note' } : null;
   }
-  if (input === 'touch' || !HOVER[over] || learned.has(over)) return null;
-  if (over === 'sing' && !awake) return null;
-  return { text: HOVER[over] };
+  if (input === 'touch') return null;
+  const kind = teaches(over, { learned, play });
+  if (!HOVER[kind] || learned.has(kind)) return null;
+  if (kind === 'sing' && !awake) return null;
+  return { text: HOVER[kind] };
 }
 
 // ---------- in the page ----------
@@ -166,12 +167,13 @@ export class Marks {
   //   hovered, held  the ids of the thing under the pointer (or the view) and of the one held
   //   teaching       the first-minute guide is running
   //   learned        the kinds the listener has done: their marks are no longer shown
+  //   play           a press plays notes (a thing that comes close teaches that once it has)
   //   hidden         show none (the picture is dark, or a headset is on)
-  update(things, { kindOf, project, hovered = null, held = null, teaching = false, learned = new Set(), hidden = false }) {
+  update(things, { kindOf, project, hovered = null, held = null, teaching = false, learned = new Set(), play = false, hidden = false }) {
     for (const th of things) {
       const item = this.items.get(th.id);
       if (!item) continue;
-      const kind = kindOf(th);
+      const kind = teaches(kindOf(th), { learned, play, held: held === th.id });
       if (kind !== item.kind) {
         item.kind = kind;
         item.el.className = kind ? `mark ${kind}` : 'mark';

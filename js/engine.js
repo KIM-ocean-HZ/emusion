@@ -32,7 +32,7 @@ import { phaseAt } from './score.js';
 import { play as synthPlay, ambientPad, SUSTAINED, FALLBACK } from './synth.js';
 import { SampleBank } from './sampler.js';
 import { LEVELS, DEFAULT_LEVEL, simplifyChord, tempoAt } from './levels.js';
-import { TOUCH, strokeGain, strokeTone } from './feel.js';
+import { TOUCH, strokeGain, strokeTone, earsFor } from './feel.js';
 import { uvToDirection } from './geometry.js';
 
 const LOOKAHEAD = 0.3; // seconds scheduled in advance
@@ -711,7 +711,7 @@ export class MusicEngine {
     this.retired = [];
   }
 
-  // ---------- touching (the owner's experiment: js/feel.js) ----------
+  // ---------- Up close (js/feel.js) ----------
 
   // A thing comes close. `buffer` is its own close-up recording, made to loop: it plays from
   // somewhere in it, silent until the hand moves (heard softly at once for something held, like
@@ -723,12 +723,9 @@ export class MusicEngine {
     if (this.touch) this.#release(this.touch, 0.08);
     const c = this.ctx;
     const now = c.currentTime;
-    // Where it is, between the ears: the recording keeps its own width.
-    const where = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
-    if (where.pan) where.pan.value = pan;
-    where.connect(this.touchBus);
+    const where = this.#near(pan);
     if (rustle) {
-      this.touch = { src: null, tone: null, gain: null, pan: where, mode, rustle: true, buffer, lastRustle: -Infinity };
+      this.touch = { src: null, tone: null, gain: null, pan: where.pan, ears: where, mode, rustle: true, buffer, lastRustle: -Infinity };
       return true;
     }
     const src = c.createBufferSource();
@@ -741,22 +738,72 @@ export class MusicEngine {
     const gain = c.createGain();
     gain.gain.value = 0;
     gain.gain.setTargetAtTime(strokeGain(0, mode), now, 0.15);
-    src.connect(tone).connect(gain).connect(where);
+    src.connect(tone).connect(gain).connect(where.pan);
     src.start(now, Math.random() * (buffer.duration || 0));
-    this.touch = { src, tone, gain, pan: where, mode };
+    this.touch = { src, tone, gain, pan: where.pan, ears: where, mode };
     return true;
   }
 
-  // The hand moves: `speed` in degrees a second, `pan` where it is on the thing (-1 … 1), and
-  // `on` how much of it is still on the thing (feel.js onSurface): off it, the sound goes, more
-  // slowly than a stroke changes it, and comes back as slowly.
+  // Where a close sound is, beside the ears. The recording keeps its own width, and is moved to
+  // one side as a whole (a stereo panner); then each ear hears it as a head would make it: the
+  // ear away from it a little later and duller (feel.js earsFor), so that a sound at one side is
+  // heard at that side, and not only as louder there.
+  #near(pan) {
+    const c = this.ctx;
+    const side = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
+    if (side.pan) side.pan.value = pan;
+    const split = c.createChannelSplitter(2);
+    const merge = c.createChannelMerger(2);
+    const ears = [0, 1].map((ch) => {
+      const delay = c.createDelay(0.01);
+      const dull = c.createBiquadFilter();
+      dull.type = 'lowpass';
+      dull.Q.value = 0.5;
+      split.connect(delay, ch).connect(dull).connect(merge, 0, ch);
+      return { delay, dull };
+    });
+    side.connect(split);
+    merge.connect(this.touchBus);
+    const near = { pan: side, ears, split, merge };
+    this.#hear(near, pan, true);
+    return near;
+  }
+
+  // Moves where it is heard (at once when `now` is set, otherwise smoothly).
+  #hear(near, pan, now = false) {
+    const at = this.ctx.currentTime;
+    const { far, delay, dull } = earsFor(pan);
+    near.ears.forEach((ear, ch) => {
+      const away = (far === 'left') === (ch === 0);
+      const d = away ? delay : 0;
+      const f = away ? dull : 20000;
+      if (now) {
+        ear.delay.delayTime.value = d;
+        ear.dull.frequency.value = f;
+      } else {
+        ear.delay.delayTime.setTargetAtTime(d, at, 0.1);
+        ear.dull.frequency.setTargetAtTime(f, at, 0.1);
+      }
+    });
+    if (now) {
+      if (near.pan.pan) near.pan.pan.value = pan;
+    } else {
+      near.pan.pan?.setTargetAtTime(pan, at, 0.1);
+    }
+  }
+
+  // The hand moves: `speed` in degrees a second, `pan` where it is (-1 … 1), and `on` how much of
+  // it is still on the thing (feel.js onSurface): off it, the sound goes, more slowly than a
+  // stroke changes it, and comes back as slowly. A louder sound swells in over a tenth of a
+  // second at least, so that a quick flick of the hand is never a sudden sound.
   touchMove({ speed = 0, pan = 0, on = 1 } = {}) {
     const t = this.touch;
     if (!t) return;
     const now = this.ctx.currentTime;
-    t.pan.pan?.setTargetAtTime(pan, now, 0.1);
+    this.#hear(t.ears, pan);
     if (!t.gain) return; // (a rustle takes its level when it is set off)
-    t.gain.gain.setTargetAtTime(on * strokeGain(speed, t.mode), now, on < 1 ? 0.12 : 0.06);
+    const want = on * strokeGain(speed, t.mode);
+    t.gain.gain.setTargetAtTime(want, now, on < 1 ? 0.12 : want > t.gain.gain.value ? 0.1 : 0.06);
     t.tone.frequency.setTargetAtTime(strokeTone(speed), now, 0.08);
   }
 
@@ -807,14 +854,18 @@ export class MusicEngine {
 
   #release(touch, fade) {
     const now = this.ctx.currentTime;
+    const done = () => {
+      touch.pan.disconnect();
+      touch.ears.merge.disconnect();
+    };
     if (!touch.src) {
       // Rustles already set off die away by themselves (in about 1.3 s); then the way out goes.
-      setTimeout(() => touch.pan.disconnect(), 1500);
+      setTimeout(done, 1500);
       return;
     }
     touch.gain.gain.setTargetAtTime(0, now, fade);
     try { touch.src.stop(now + 8 * fade); } catch { /* already stopped */ }
-    touch.src.onended = () => touch.pan.disconnect();
+    touch.src.onended = done;
   }
 
   // ---------- scheduling ----------

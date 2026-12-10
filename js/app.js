@@ -18,7 +18,7 @@ import { GROUPS, paletteOf, defaultMix } from './sounds.js';
 import { Colour, Motes } from './layers.js';
 import { WALKS, WALKING, nodeScene, walkAsPlace, linkAt, stayAt, stayCues, walkPicture } from './walks.js';
 import { Waymarks } from './waymarks.js';
-import { MATERIALS, SOUNDS, SETS, DEFAULT_SET, TOUCH, FeelBank, materialOf, soundOf, soundsOf, strokePan, onSurface, guideTouches, guideStroke, comesClose, swayStep, STILL, crossed } from './feel.js';
+import { MATERIALS, SOUNDS, SETS, DEFAULT_SET, TOUCH, FeelBank, materialOf, soundOf, soundsOf, strokePan, onSurface, guideTouches, guideStroke, handBrings, slowHand, swayStep, STILL, crossed } from './feel.js';
 import { Marks, kindOf, cursorFor, CURSORS, wordsFor } from './marks.js';
 import { yawPitchOf } from './explore.js';
 
@@ -445,16 +445,13 @@ async function start(mode) {
     feelOn: wantsFeel(), // things come close to the listener; the listener can switch it off
     feelSet: feelSet(), // with which set of recordings
     touchShare: 1, // the listener's share of the close sound's level (the Sounds panel)
-    feel: null, // the thing that is close, while it is: { th, material, by, from, until, away }
+    feel: null, // the thing that is close, while it is: { th, material, by, from, until, away, still, phase, share }
     felt: [], // the things that came close so far, for the log
     touches: null, // when the guide brings what close
-    rest: { id: null, since: 0 }, // what the eyes (or the pointer) rest on, and since when
-    served: {}, // id → when it last came close by itself
-    lastServed: -Infinity, // when the last close sound went away
-    sway: STILL, // the eyes' sway across things, pass by pass (feel.js swayStep)
-    aimPrev: null, // where the listener attended last frame,
-    aimYaw: 0, // its bearing,
-    aimSpeed: 0, // and how quickly it moves (degrees a second, smoothed)
+    hand: null, // where the listener's hand was last frame: { pointer, x, y, aim }
+    handSpeed: 0, // how quickly it moves across things (degrees a second, smoothed)
+    sway: STILL, // its sway across things, pass by pass (feel.js swayStep)
+    quiet: false, // a press is being made, or was and the hand has not moved on since: nothing comes close
     touch: null, // the thing being played, while a press lasts
     played: 0, // notes the listener has played
     tutorial,
@@ -600,7 +597,7 @@ function frame(dt) {
   }
   showGuide(s, cam);
   if (s.tutorial) coach(s, t);
-  if (s.feelOn) feelFrame(s, t, dt, aim);
+  if (s.feelOn) feelFrame(s, t, dt, cam, p);
   s.halos?.update(s.things, { dwell: s.level.interaction.dwell, t, beacon: s.tutorial?.beacon ? s.things[0].id : null, touched: s.feel?.th.id ?? null }, dt);
   showHand(s, p, cam);
   showMusic(s, t, phase, dt);
@@ -768,10 +765,15 @@ function thingToward(d, margin = 3) {
 // the pointer until then.
 const learned = new Set();
 
-// What a press on a thing does in this session (Up close needs no press: things come close by
-// themselves).
+// What a thing answers to in this session: coming close (Up close is on, and its recording is
+// here), a press that plays it, or only a look.
 function kindOfThing(s, th) {
-  return kindOf({ play: s.level.interaction.play, follows: s.interactive, press: !sceneEl.is('vr-mode') });
+  return kindOf({ close: Boolean(feelOf(s, th)), play: playable(s), follows: s.interactive, press: !sceneEl.is('vr-mode') });
+}
+
+// Whether a press plays a thing in this session.
+function playable(s) {
+  return Boolean(s.interactive && s.level.interaction.play);
 }
 
 // Marks are shown wherever things show a light, and wherever touching is switched on.
@@ -835,7 +837,7 @@ function showHand(s, p, cam) {
 
   // The words: beside a mouse pointer, above a finger. The first-minute guide has its own.
   const words = vr || !free || (s.tutorial && gesture !== 'holding') ? null
-    : wordsFor({ over, awake: under ? under.state !== 'asleep' : true, gesture, held, moved, learned, input: finger ? 'touch' : 'mouse' });
+    : wordsFor({ over, awake: under ? under.state !== 'asleep' : true, gesture, held, moved, learned, play: playable(s), input: finger ? 'touch' : 'mouse' });
   const el = $('handWords');
   const text = words?.text || '';
   if (text !== hand.words) {
@@ -864,9 +866,14 @@ function showHand(s, p, cam) {
       held: s.touch?.th.id ?? null,
       teaching: Boolean(s.tutorial),
       learned,
+      play: playable(s),
       hidden: vr || !free || dark,
     });
   }
+
+  // Where there is no pointer, the middle of the view says the same about a thing that comes close.
+  const centre = dot && free ? thingToward(forward) : null;
+  $('reticle').classList.toggle('close', Boolean(centre && kindOfThing(s, centre) === 'close'));
 }
 
 function hideHand() {
@@ -891,6 +898,10 @@ function touch(kind, at) {
     }
     const th = s.interactive && s.level.interaction.play ? thingAt(at.x, at.y) : null;
     if (!th) return;
+    // A press plays notes, and only notes: what was close goes (Up close), and nothing comes
+    // close until the hand moves on.
+    s.quiet = true;
+    if (s.feel) endFeel(s, t);
     s.touch = { th, last: null, at: 0, played: [] };
     playUnder(s, at, t);
     if (kind === 'tap') endTouch(s, t);
@@ -1186,15 +1197,16 @@ function showMusic(s, t, phase, dt) {
 
 // ---------- Up close: things come close to the listener (js/feel.js) ----------
 
-// With Up close switched on, nothing is pressed for it (the owner's choice of 10 December: he
-// wanted to be served, not to serve himself). A thing the listener rests their eyes on (on a
-// computer, the pointer) comes close after a moment: its own close-up sound near the ears,
-// crossing slowly from one to the other as a hand would, for a few seconds. A sway of the view or
-// of the pointer across it makes it louder and brighter and carries it between the ears; dry
-// leaves answer each pass with a rustle of their own. Looking away lets it go, softly. With the
-// guide on, the guide brings each thing close once. Nothing else is turned down for any of it, and
-// a press still plays notes, as without Up close. Things that have no material (the sun, the mist)
-// never come close.
+// With Up close switched on, the hand that moves brings things close, and the hand that presses
+// plays them (the owner's choices of 10 December: first, to be served rather than to serve
+// himself; then, having tried it, to keep the two apart). Moving across a thing (the pointer on a
+// computer; the view, turned by the listener, on a phone) brings its own close-up sound beside the
+// ears at once, under the hand, louder and brighter as the hand quickens; dry leaves answer each
+// pass with a rustle. Staying on it keeps it, for as long as the listener stays: a slow hand takes
+// over and carries it from ear to ear. Leaving lets it go, softly, and coming back brings it back.
+// A press plays notes: what was close goes, and nothing comes close until the hand moves on. With
+// the guide on, the guide also brings each thing close once while it shows it. Nothing else is
+// turned down for any of it. Things that have no material (the sun, the mist) never come close.
 
 const feelBank = new FeelBank();
 let feelAvailable = [];
@@ -1233,10 +1245,10 @@ function planTouches(s) {
 
 // ---------- the up-close sound during a session (the first row of Sounds) ----------
 
-// In a session that touches things, the Sounds panel begins with the touch: how loud it is, and
-// a switch for it. Switched off (or turned right down), touching stops: a touch in progress fades,
-// a press plays notes again, the guide touches nothing, and the marks say so; the music and the
-// place's sounds are not changed. Switched on again, it carries on. The log keeps each change.
+// In a session with Up close, the Sounds panel begins with it: how loud it is, and a switch for
+// it. Switched off (or turned right down), nothing comes close: what is close fades, the guide
+// brings nothing close, and the marks and the pointer say so; the music and the place's sounds are
+// not changed. Switched on again, it carries on. The log keeps each change.
 function showTouchMix(s) {
   $('touchMix').hidden = !s.feelBegan;
   $('touchOn').checked = s.feelOn;
@@ -1254,7 +1266,7 @@ function applyTouchMix() {
   const t = music.sessionTime();
   if (!on && s.feel) endFeel(s, t);
   s.feelOn = on;
-  s.aimPrev = null; // (how the eyes move is measured afresh)
+  s.hand = null; // (how the hand moves is measured afresh)
   s.actions.push([Math.round(t * 10) / 10, 'touch', on ? 'on' : 'off']);
 }
 
@@ -1278,93 +1290,136 @@ function rightOfView(dir) {
   return (d * 180) / Math.PI;
 }
 
-// `by`: 'look' (the listener's eyes rested on it) or 'guide'. It stays close until `until`.
-function beginFeel(s, th, material, t, by, until) {
+// Degrees of the scene in a pixel of the picture, near its middle.
+function degreesPerPixel(cam) {
+  const h = sceneEl.canvas.getBoundingClientRect().height || window.innerHeight;
+  return (cam.fov || 80) / (cam.zoom || 1) / Math.max(1, h);
+}
+
+// `by`: 'hand' (the listener's) or 'guide' (the guide's, until `until`). `at`: where it is heard
+// from (degrees to the right of the middle of the view).
+function beginFeel(s, th, material, t, by, { until = Infinity, at = rightOfView(th.dir) } = {}) {
   if (s.feel) endFeel(s, t);
   const sound = feelBank.buffers.get(soundOf(material, s.feelSet));
   const { mode, answer } = MATERIALS[material];
-  if (!music.touchStart(sound, { mode, pan: strokePan(rightOfView(th.dir), 25), rustle: answer === 'rustle' })) return;
-  s.feel = { th, material, by, from: t, until, away: 0 };
+  if (!music.touchStart(sound, { mode, pan: strokePan(at), rustle: answer === 'rustle' })) return false;
+  s.feel = { th, material, by, from: t, until, away: 0, still: 0, phase: 0, share: 0 };
   s.actions.push([Math.round(t * 10) / 10, th.id, 'feel', material, by]);
+  return true;
 }
 
 function endFeel(s, t) {
   const f = s.feel;
   s.feel = null;
   music.touchEnd();
-  s.lastServed = t;
-  if (f.by === 'look') s.served[f.th.id] = t;
   s.felt.push([Math.round(f.from), s.walk ? `${s.scene.node}/${f.th.id}` : f.th.id, f.material, Math.round((t - f.from) * 10) / 10, f.by]);
 }
 
-// Every frame while Up close is on. `aim`: where the listener attends, the pointer on a computer
-// or the middle of the view (as for the music).
-function feelFrame(s, t, dt, aim) {
-  // How the eyes (or the pointer) move: how quickly, and how far to the side, pass by pass.
-  const yaw = yawPitchOf(aim).yaw;
+// Every frame while Up close is on. `p`: the mouse pointer (explore.js pointerState).
+function feelFrame(s, t, dt, cam, p) {
+  const guiding = explorer.guiding();
+  // Where the listener's hand is: the pointer, wherever it is over the picture (but not while it
+  // drags the view round); otherwise the middle of the view.
+  const pointer = Boolean(p.has && p.over && !p.steering);
+  const aim = pointer ? directionAt(p.x, p.y, cam) : forward;
+  // How quickly it moves across things (degrees a second), and how far to the side. While the
+  // guide turns the view, that turning is not the listener's: only the pointer's own movement
+  // counts, and without a pointer, nothing.
+  const was = s.hand;
+  let raw = 0;
   let dyaw = 0;
-  if (s.aimPrev && dt > 0) {
-    const raw = angleBetween(aim, s.aimPrev) / dt;
-    s.aimSpeed += (raw - s.aimSpeed) * (1 - Math.exp(-dt / TOUCH.smooth));
-    dyaw = ((((yaw - s.aimYaw) * 180) / Math.PI + 540) % 360) - 180;
+  if (was && was.pointer === pointer && dt > 0) {
+    if (pointer && guiding) {
+      const per = degreesPerPixel(cam);
+      raw = (Math.hypot(p.x - was.x, p.y - was.y) * per) / dt;
+      dyaw = (p.x - was.x) * per;
+    } else if (!guiding) {
+      raw = angleBetween(aim, was.aim) / dt;
+      dyaw = ((((yawPitchOf(was.aim).yaw - yawPitchOf(aim).yaw) * 180) / Math.PI + 540) % 360) - 180;
+    }
   }
-  s.aimPrev = (s.aimPrev || new THREE.Vector3()).copy(aim);
-  s.aimYaw = yaw;
+  s.hand = { pointer, x: p.x, y: p.y, aim: (was?.aim || new THREE.Vector3()).copy(aim) };
+  s.handSpeed += (raw - s.handSpeed) * (1 - Math.exp(-dt / TOUCH.smooth));
+  const speed = s.handSpeed;
   const sway = swayStep(s.sway, dyaw);
   s.sway = sway.state;
 
-  // The guide brings the thing it shows close, a little into the first time it sings.
-  if (!s.feel && s.touches && explorer.guiding() && !s.walking) {
+  // A press plays notes, and only notes: while one is being made (or decided) nothing comes
+  // close, and what was close goes. It is over once the hand moves on.
+  const pressing = Boolean(s.touch) || explorer.gesture.state === 'waiting' || explorer.gesture.state === 'holding';
+  if (pressing) s.quiet = true;
+  else if (s.quiet && speed >= TOUCH.wake) s.quiet = false;
+  if (s.quiet && s.feel) endFeel(s, t);
+
+  // Moving across a thing brings it close, at once.
+  const under = s.walking ? null : thingToward(aim);
+  const material = under ? feelOf(s, under) : null;
+  let f = s.feel;
+  if (handBrings({ can: material, speed, quiet: s.quiet })) {
+    if (f && f.th === under) {
+      f.by = 'hand'; // (one the guide brought, taken over by the listener's hand)
+      f.until = Infinity;
+    } else if (beginFeel(s, under, material, t, 'hand', { at: rightOfView(pointer ? aim : under.dir) })) {
+      f = s.feel;
+      if (MATERIALS[material].answer === 'rustle') music.touchRustle({ speed, on: 1 }); // (the first pass)
+    }
+  }
+  // The guide brings the thing it shows close, once, unless the listener has something close.
+  if (!f && !s.quiet && s.touches && guiding && !s.walking) {
     const due = s.touches.find((x) => !x.done && x.from <= t && t < x.to - 2);
     const th = due && s.things.find((x) => x.id === due.id);
     if (th) {
       due.done = true;
-      if (feelBank.has(soundOf(due.material, s.feelSet))) beginFeel(s, th, due.material, t, 'guide', due.to);
+      if (feelBank.has(soundOf(due.material, s.feelSet)) && beginFeel(s, th, due.material, t, 'guide', { until: due.to })) f = s.feel;
     }
   }
-  // The eyes rest on a thing: after a moment it comes close by itself.
-  const under = !s.walking && !explorer.guiding() ? thingToward(aim) : null;
-  const material = under ? feelOf(s, under) : null;
-  if (!material || s.rest.id !== under.id) s.rest = { id: material ? under.id : null, since: t };
-  if (!s.feel && material && comesClose({ restedFor: t - s.rest.since, sinceThis: t - (s.served[under.id] ?? -Infinity), sinceAny: t - s.lastServed })) {
-    beginFeel(s, under, material, t, 'look', t + TOUCH.guide);
+  if (!f) return;
+  if (s.walking || (f.by === 'guide' && (t >= f.until || !guiding))) {
+    endFeel(s, t);
+    return;
   }
 
-  const f = s.feel;
-  if (!f) return;
-  if (t >= f.until || s.walking || (f.by === 'guide' && !explorer.guiding())) {
-    endFeel(s, t);
-    return;
+  let at;
+  let moving;
+  let on = 1;
+  let rustle = false;
+  if (f.by === 'guide') {
+    // The guide's hand: in softly, across the thing and back, out softly (feel.js).
+    const g = guideStroke(t - f.from, f.until - f.from);
+    rustle = crossed(f.phase, g.phase) && g.speed > 2;
+    f.phase = g.phase;
+    at = rightOfView(f.th.dir) + TOUCH.reach * g.offset;
+    moving = g.speed;
+  } else {
+    // The listener's hand: the sound is under it while it moves (under the pointer, or where the
+    // thing is around the listener when the view is turned); leaving the thing lets it go.
+    on = onSurface(angleBetween(aim, f.th.dir), f.th.def.r);
+    f.away = on > 0 ? 0 : f.away + dt;
+    if (f.away > TOUCH.leave) {
+      endFeel(s, t);
+      return;
+    }
+    // Staying on it: the slow hand takes over, for as long as the listener stays.
+    f.still = speed < TOUCH.wake ? f.still + dt : 0;
+    const before = f.phase;
+    const h = slowHand(f.still, f.phase);
+    f.share += (h.share - f.share) * (1 - Math.exp(-dt / 0.3));
+    f.phase += h.rate * f.share * dt;
+    at = rightOfView(pointer ? aim : f.th.dir) + f.share * TOUCH.reach * Math.sin(f.phase);
+    moving = Math.max(speed, h.speed);
+    rustle = sway.rustle || (f.share > 0.5 && crossed(before, f.phase));
+    if (t - f.from >= TOUCH.learn) learned.add('close');
   }
-  // The slow hand: across the thing and back, in from nothing and out to nothing (feel.js).
-  const x = t - f.from;
-  const g = guideStroke(x);
-  // The listener's own sway adds to it; looking away lets it go, and for long, ends it.
-  const look = f.by === 'look';
-  const speed = Math.max(g.speed, look ? s.aimSpeed : 0);
-  const on = look ? onSurface(angleBetween(aim, f.th.dir), f.th.def.r) : 1;
-  f.away = on > 0 ? 0 : f.away + dt;
-  if (f.away > 1.5) {
-    endFeel(s, t);
-    return;
-  }
-  // It sits where the eyes meet it: under the pointer on a computer, so that moving across the
-  // thing carries it from ear to ear; on a phone or in a headset where the thing is around the
-  // listener, so that a sway of the view does.
-  const at = look && s.source === 'pointer' ? aim : f.th.dir;
-  music.touchMove({ speed, pan: strokePan(rightOfView(at) + g.offset * f.th.def.r, 25), on });
-  // Dry leaves answer each crossing of the slow hand, and each pass of a sway, with a rustle.
-  if (MATERIALS[f.material].answer === 'rustle' && ((crossed(x - dt, x) && g.speed > 2) || (look && sway.rustle))) {
-    music.touchRustle({ speed, on });
-  }
+  music.touchMove({ speed: moving, pan: strokePan(at), on });
+  if (rustle && MATERIALS[f.material].answer === 'rustle') music.touchRustle({ speed: moving, on });
 }
 
 // With Up close on, what it does is said once, at the foot of the picture.
 function showCloseHint(s) {
   if (state.session !== s || state.ending || !s.feelOn || sceneEl.is('vr-mode')) return;
   hint(isPhoneOrTablet() || s.source !== 'pointer'
-    ? 'Up close: rest the view on something and it comes close to your ears. Sway gently and it answers.'
-    : 'Up close: rest the pointer on something and it comes close to your ears. Move across it and it answers.');
+    ? 'Up close: turn slowly across something and it comes close to your ears. Stay on it and it stays.'
+    : 'Up close: move the pointer across something and it comes close to your ears. Stay on it and it stays.');
 }
 
 // The option can be switched on only where the recordings have been prepared

@@ -224,8 +224,10 @@ function make(id, material, src, { work, out }) {
   // 1. The source, as a working file. Only the stretch asked for is read from the network.
   const raw = join(work, `${id}-raw.wav`);
   // (a recording may ask for the rumble under it to be taken out: `highpass`, in Hz, applied
-  // twice for a steeper cut)
-  const clean = material.highpass ? `highpass=f=${material.highpass},highpass=f=${material.highpass}` : 'highpass=f=35';
+  // twice for a steeper cut; and for its highs to be dulled: `lowpass`, likewise)
+  const cuts = [material.highpass ? `highpass=f=${material.highpass},highpass=f=${material.highpass}` : 'highpass=f=35'];
+  if (material.lowpass) cuts.push(`lowpass=f=${material.lowpass},lowpass=f=${material.lowpass}`);
+  const clean = cuts.join(',');
   if (src.kind === 'url') ff(['-ss', String(src.start), '-t', String(src.seconds), '-i', src.url, '-af', clean, ...PCM, raw]);
   else ff(['-i', src.path, '-af', clean, ...PCM, raw]);
 
@@ -254,8 +256,18 @@ function make(id, material, src, { work, out }) {
     + '[tail][head]amix=inputs=2:normalize=0[blend];[body][blend]concat=n=2:v=0:a=1[out]',
     '-map', '[out]', ...PCM, loop]);
 
+  // 4b. A sound that stands for waves (`swell`) rises and falls with them, `waves` times in each
+  //     turn of the loop and by `depth` dB, so that the loop still joins without a seam. Slowly:
+  //     nothing in it comes in faster than the rest of the recording does.
+  let shaped = loop;
+  if (material.swell) {
+    const { waves, depth } = material.swell;
+    shaped = join(work, `${id}-swell.wav`);
+    ff(['-i', loop, '-af', `volume='pow(10,-${depth}*pow(cos(PI*${waves}*t/${duration(loop).toFixed(4)}),2)/20)':eval=frame`, ...PCM, shaped]);
+  }
+
   // 5. Nothing arrives at once: bursts are made to come in (soften).
-  const pcm = execFileSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-i', loop, '-ar', '48000', '-ac', '2', '-f', 'f32le', '-'], { maxBuffer: 1 << 29, stdio: ['ignore', 'pipe', 'pipe'] });
+  const pcm = execFileSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-i', shaped, '-ar', '48000', '-ac', '2', '-f', 'f32le', '-'], { maxBuffer: 1 << 29, stdio: ['ignore', 'pipe', 'pipe'] });
   const both = new Float32Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.byteLength / 4));
   const frames = both.length >> 1;
   const [left, right] = soften([Float32Array.from({ length: frames }, (_, i) => both[2 * i]), Float32Array.from({ length: frames }, (_, i) => both[2 * i + 1])], 48000);

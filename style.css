@@ -119,6 +119,16 @@ code { font-size: 12px; background: #1b222b; padding: 1px 5px; border-radius: 4p
   box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
   pointer-events: none;
 }
+/* On a thing that comes close (Up close), the middle of the view shows the same sign as the
+   pointer does on a computer: sound going out to either side. */
+#reticle::before, #reticle::after {
+  content: ''; position: absolute; top: -6px; width: 12px; height: 22px; box-sizing: border-box;
+  border: 2px solid transparent; border-radius: 50%; opacity: 0; transition: opacity 0.25s ease;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.6));
+}
+#reticle::before { left: -11px; border-left-color: rgba(255, 255, 255, 0.75); }
+#reticle::after { right: -11px; border-right-color: rgba(255, 255, 255, 0.75); }
+#reticle.close::before, #reticle.close::after { opacity: 1; }
 
 #hud {
   position: fixed;
@@ -200,7 +210,7 @@ h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
 .mark svg { display: block; transition: transform 0.25s ease; }
 .mark.on { box-shadow: 0 0 0 3px color-mix(in srgb, var(--mark) 28%, transparent), 0 0 16px 2px color-mix(in srgb, var(--mark) 45%, transparent); }
 .mark.on svg { transform: scale(1.15); }
-.mark.touch-hold, .mark.touch-stroke { --mark: #9fdcff; }
+.mark.close { --mark: #9fdcff; }
 .mark.play { --mark: var(--accent); }
 .mark.sing { --mark: #fff3dc; }
 .mark.sing { width: 28px; height: 28px; margin: -14px 0 0 -14px; border-width: 1px; background: rgba(16, 20, 26, 0.45); }

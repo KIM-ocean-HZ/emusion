@@ -232,3 +232,28 @@ test('ending the session ends a touch', () => {
   assert.equal(music.touch, null);
   assert.ok(src.stoppedAt != null);
 });
+
+test('a close sound is heard beside one ear: the other ear hears it a little later and duller (the owner, 10 December: the sides further apart)', () => {
+  const { music } = session();
+  music.touchStart(recording, { mode: 'hold', pan: 0 });
+  const [left, right] = music.touch.ears.ears;
+  assert.equal(left.delay.delayTime.value, 0);
+  assert.equal(right.delay.delayTime.value, 0);
+  assert.ok(left.dull.frequency.value >= 19999 && right.dull.frequency.value >= 19999, 'straight ahead, both ears hear all of it');
+  music.touchMove({ speed: 10, pan: 0.9 });
+  assert.equal(music.touch.pan.pan.value, 0.9);
+  assert.ok(left.delay.delayTime.value > 0.0003, 'to the right: the left ear hears it later');
+  assert.equal(right.delay.delayTime.value, 0);
+  assert.ok(left.dull.frequency.value < 5000 && right.dull.frequency.value >= 19999, 'and duller');
+  music.touchMove({ speed: 10, pan: -0.9 });
+  assert.ok(right.delay.delayTime.value > 0.0003 && left.delay.delayTime.value === 0, 'and the other way round');
+  assert.ok(left.delay.delayTime.timeConstant >= 0.05, 'moving smoothly, not jumping');
+});
+
+test('a quicker hand makes it louder, but over a tenth of a second at least: a flick is never a sudden sound', () => {
+  const { music } = session();
+  music.touchStart(recording, { mode: 'stroke', pan: 0 });
+  music.touchMove({ speed: 300, pan: 0 });
+  assert.ok(music.touch.gain.gain.value <= 1);
+  assert.ok(music.touch.gain.gain.timeConstant >= 0.1);
+});

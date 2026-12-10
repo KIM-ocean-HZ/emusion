@@ -1,13 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MATERIALS, SOUNDS, SETS, DEFAULT_SET, soundOf, soundsOf, FEEL, TOUCH, materialOf, materialsOf, strokeGain, strokeTone, strokePan, onSurface, guideTouches, guideStroke, comesClose, swayStep, STILL, crossed } from '../js/feel.js';
+import { MATERIALS, SOUNDS, CLASSIC, SETS, DEFAULT_SET, soundOf, soundsOf, FEEL, TOUCH, materialOf, materialsOf, strokeGain, strokeTone, strokePan, earsFor, onSurface, guideTouches, guideStroke, handBrings, slowHand, swayStep, STILL, crossed } from '../js/feel.js';
 import { SCENES } from '../js/scenes.js';
 import { WALKS, nodeScene } from '../js/walks.js';
 
 const everyScene = [...SCENES, ...WALKS.flatMap((w) => w.nodes.map((n) => nodeScene(w, n.id)))];
 
 test('every recording says what it is, where it comes from and under what licence', () => {
-  assert.deepEqual(Object.keys(SOUNDS).slice(0, Object.keys(MATERIALS).length), Object.keys(MATERIALS), 'each material\'s own recording goes by its name');
+  const own = Object.keys(MATERIALS).filter((id) => !MATERIALS[id].same);
+  assert.deepEqual(Object.keys(SOUNDS).slice(0, own.length), own, 'each material\'s own recording goes by its name');
+  for (const [id, m] of Object.entries(MATERIALS)) if (m.same) assert.ok(SOUNDS[m.same] && !MATERIALS[m.same].same, `${id} plays ${m.same}'s`);
   for (const [id, m] of Object.entries(SOUNDS)) {
     assert.match(id, /^[a-z][a-z-]*$/);
     assert.ok(m.label && m.what, id);
@@ -46,7 +48,7 @@ test('things are given a material by what they are; what cannot be touched has n
     assert.ok(materialsOf(scene).every((id) => MATERIALS[id]));
   }
   const beach = SCENES.find((s) => s.id === 'beach');
-  assert.equal(materialOf(beach, 'sea'), 'water');
+  assert.equal(materialOf(beach, 'sea'), 'sea');
   assert.equal(materialOf(beach, 'sun'), null, 'the sun cannot be touched');
   assert.equal(materialOf(beach, 'nothing'), null);
   assert.deepEqual(materialsOf(beach).sort(), [...new Set(Object.values(FEEL.beach))].sort());
@@ -77,11 +79,31 @@ test('a quicker stroke is brighter, as rubbing something faster is', () => {
   assert.ok(strokeTone(400) <= 20000);
 });
 
-test('the sound sits where the hand is on the thing, and never hard to one side', () => {
-  assert.equal(strokePan(0, 12), 0);
-  assert.ok(strokePan(6, 12) > 0 && strokePan(-6, 12) < 0);
-  assert.ok(Math.abs(strokePan(40, 12)) <= TOUCH.pan && Math.abs(strokePan(-400, 12)) <= TOUCH.pan);
-  assert.ok(TOUCH.pan <= 0.7);
+test('the sound sits where it is, between the ears: well apart (the owner, 10 December), never in one ear alone', () => {
+  assert.equal(strokePan(0), 0);
+  assert.ok(strokePan(6) > 0 && strokePan(-6) < 0, 'right is right');
+  assert.ok(Math.abs(strokePan(400)) <= TOUCH.pan && Math.abs(strokePan(-400)) <= TOUCH.pan);
+  assert.ok(TOUCH.pan >= 0.85 && TOUCH.pan < 1, `as far as ${TOUCH.pan}`);
+  assert.ok(strokePan(30) > 0.75, `a thing a third of the way to the edge of a wide picture is beside the ear (${strokePan(30).toFixed(2)})`);
+  assert.ok(strokePan(5) < 0.3, 'and one near the middle is near the middle');
+  let last = -1;
+  for (let a = -90; a <= 90; a += 1) {
+    const x = strokePan(a);
+    assert.ok(x > last, 'it moves smoothly from side to side');
+    last = x;
+  }
+});
+
+test('the ear away from a sound hears it a little later and duller, as a head makes it', () => {
+  const ahead = earsFor(0);
+  assert.equal(ahead.delay, 0);
+  assert.ok(ahead.dull >= 19999, 'straight ahead, both ears hear all of it');
+  const right = earsFor(0.9);
+  assert.equal(right.far, 'left');
+  assert.equal(earsFor(-0.9).far, 'right');
+  assert.ok(right.delay > 0.0003 && right.delay <= 0.0007, `later by ${(right.delay * 1000).toFixed(2)} ms (a head is about 0.6 ms across)`);
+  assert.ok(right.dull < 5000 && right.dull >= TOUCH.shadow, `and dulled to ${right.dull.toFixed(0)} Hz`);
+  assert.ok(earsFor(0.4).dull > earsFor(0.8).dull && earsFor(0.4).delay < earsFor(0.8).delay, 'the further to one side, the more');
 });
 
 // ---- the guide touches for the listener ----
@@ -117,7 +139,8 @@ test('the guide touches each thing once, a little into the first time it sings, 
   assert.deepEqual(touches.map((x) => x.id), ['a', 'b']);
   const [a, b] = touches;
   assert.ok(a.from > 34 + 3 && a.to <= 60 - 1, `within its first section, not at its first note (${a.from}–${a.to})`);
-  assert.ok(Math.abs(a.to - a.from - TOUCH.guide) < 1e-9);
+  assert.ok(a.to - a.from >= 6 && a.to - a.from <= TOUCH.guide + 1e-9, `as long as the section leaves, and no longer than ${TOUCH.guide} s`);
+  assert.ok(TOUCH.guide >= 10, 'long enough to be found (the owner, 10 December: seven seconds went just as he found it)');
   assert.equal(a.material, 'water');
   assert.ok(b.from >= a.to + TOUCH.rest, 'one touch at a time, with a rest between');
 });
@@ -126,15 +149,16 @@ test('a section too short to touch in is left alone', () => {
   assert.deepEqual(guideTouches([{ id: 'a', from: 10, to: 16 }], things, feelOf), []);
 });
 
-test('the guide\'s hand moves like a slow breath: in from nothing, out to nothing, to and fro', () => {
-  assert.equal(guideStroke(0).speed, 0);
-  assert.ok(guideStroke(TOUCH.guide).speed < 0.5);
+test('the guide\'s hand comes in softly, crosses to and fro, and goes out softly', () => {
+  const length = 12;
+  assert.equal(guideStroke(0, length).speed, 0);
+  assert.ok(guideStroke(length, length).speed < 0.5);
   let peak = 0;
   let left = 0;
   let right = 0;
-  let last = guideStroke(0);
-  for (let x = 0.05; x < TOUCH.guide; x += 0.05) {
-    const s = guideStroke(x);
+  let last = guideStroke(0, length);
+  for (let x = 0.05; x < length; x += 0.05) {
+    const s = guideStroke(x, length);
     peak = Math.max(peak, s.speed);
     left = Math.min(left, s.offset);
     right = Math.max(right, s.offset);
@@ -142,7 +166,7 @@ test('the guide\'s hand moves like a slow breath: in from nothing, out to nothin
     last = s;
   }
   assert.ok(peak > 10 && peak < 30, `never quick (${peak.toFixed(1)}°/s at most)`);
-  assert.ok(left < -0.3 && right > 0.3, 'it crosses the thing both ways');
+  assert.ok(left < -0.9 && right > 0.9, 'it crosses from one side to the other');
 });
 
 test('a place that can be walked through needs the materials of all its spots', () => {
@@ -160,17 +184,37 @@ test('the guide does not play the same recording twice running: a second thing o
 
 // ---- the hand lands, and the music goes on ----
 
-// ---- coming close by itself ----
+// ---- the listener's hand ----
 
-test('a thing comes close once the eyes have rested on it a moment, not again for a while, and not right after another', () => {
-  const settled = TOUCH.settle;
-  assert.ok(settled >= 1.5 && settled <= 4, 'a moment: longer than a glance, shorter than a wait');
-  assert.equal(comesClose({ restedFor: settled - 0.1 }), false, 'a glance passing over it is not enough');
-  assert.equal(comesClose({ restedFor: settled }), true);
-  assert.equal(comesClose({ restedFor: 60, sinceThis: TOUCH.again - 1 }), false, 'the same thing does not come close over and over');
-  assert.equal(comesClose({ restedFor: 60, sinceThis: TOUCH.again }), true);
-  assert.equal(comesClose({ restedFor: 60, sinceAny: TOUCH.rest - 0.5 }), false, 'a breath between two things coming close');
-  assert.ok(TOUCH.again >= 15 && TOUCH.again <= 60 && TOUCH.rest >= 2);
+test('moving across a thing brings it close at once; resting is not enough to begin, and a press keeps it away', () => {
+  assert.equal(handBrings({ can: 'water', speed: TOUCH.wake, quiet: false }), true);
+  assert.equal(handBrings({ can: 'water', speed: 40, quiet: false }), true, 'a quick sweep too');
+  assert.equal(handBrings({ can: 'water', speed: TOUCH.wake / 2, quiet: false }), false, 'a hand at rest (or a phone held still) begins nothing');
+  assert.equal(handBrings({ can: null, speed: 40, quiet: false }), false, 'a thing with no close-up sound');
+  assert.equal(handBrings({ can: 'water', speed: 40, quiet: true }), false, 'while a press plays, and until the hand moves on');
+  assert.ok(TOUCH.wake >= 1 && TOUCH.wake <= 5, 'a slow, deliberate movement is enough');
+  assert.ok(TOUCH.leave <= 1, 'leaving lets it go soon');
+});
+
+test('staying on a thing keeps it close: a slow hand takes over softly, carries it from ear to ear, and never stops', () => {
+  assert.equal(slowHand(0, 0).share, 0, 'not while the hand has only just stopped');
+  assert.equal(slowHand(TOUCH.takes, 0).share, 0);
+  assert.equal(slowHand(TOUCH.takes + TOUCH.over, 0).share, 1, 'then all of it, over a second');
+  let last = 0;
+  for (let x = 0; x <= TOUCH.takes + TOUCH.over; x += 0.05) {
+    const { share } = slowHand(x, 0);
+    assert.ok(share >= last && share - last < 0.1, 'softly');
+    last = share;
+  }
+  // Ten minutes on: it is still there, slower and a little softer.
+  const early = slowHand(2, 0);
+  const late = slowHand(600, 0);
+  assert.ok(late.share === 1 && late.speed > 0, 'it does not stop by itself');
+  assert.ok(late.rate < early.rate && late.speed < early.speed, 'it settles');
+  assert.ok(late.speed >= 0.6 * early.speed && late.rate >= 0.6 * early.rate, 'but only a little');
+  assert.ok(slowHand(5, Math.PI / 2).offset > 0.99 && slowHand(5, -Math.PI / 2).offset < -0.99, 'it goes all the way to each side');
+  assert.ok(TOUCH.reach >= 20, `carried ${TOUCH.reach}° to either side: beside one ear, then the other`);
+  assert.ok(strokePan(TOUCH.reach) > 0.7);
 });
 
 test('a sway is followed pass by pass: a pass far enough one way is answered, and again further on', () => {
@@ -195,14 +239,13 @@ test('a sway is followed pass by pass: a pass far enough one way is answered, an
   assert.deepEqual(swayStep(before, 0), { state: before, rustle: false });
 });
 
-test('the slow hand crosses the thing twice a turn, and dry leaves are the material that answers each crossing', () => {
-  const half = TOUCH.turn / 2;
-  assert.equal(crossed(half - 0.05, half + 0.05), true);
-  assert.equal(crossed(half + 0.05, half + 0.1), false);
+test('a slow hand crosses the thing twice a turn, and dry leaves are the material that answers each crossing', () => {
+  assert.equal(crossed(Math.PI - 0.1, Math.PI + 0.1), true);
+  assert.equal(crossed(Math.PI + 0.1, Math.PI + 0.2), false);
   assert.equal(crossed(0.2, 0.3), false);
   let n = 0;
-  for (let x = 0; x < TOUCH.guide; x += 0.02) if (crossed(x, x + 0.02)) n++;
-  assert.equal(n, Math.floor(TOUCH.guide / half), 'a few crossings while a thing is close');
+  for (let p = 0; p < 6 * Math.PI; p += 0.05) if (crossed(p, p + 0.05)) n++;
+  assert.equal(n, 6, 'twice in each of three turns');
   assert.equal(MATERIALS['dry-leaves'].answer, 'rustle');
   assert.deepEqual(Object.keys(MATERIALS).filter((m) => MATERIALS[m].answer), ['dry-leaves'], 'the others keep one steady sound that the movement makes louder');
   const { rise, hold, fall } = TOUCH.rustle;
@@ -219,8 +262,9 @@ test('there are two sets to choose from: the things themselves, and classic ASMR
   assert.notEqual(SETS.natural.label, SETS.classic.label);
 });
 
-test('in the first set every material plays its own recording', () => {
-  for (const id of Object.keys(MATERIALS)) assert.equal(soundOf(id, 'natural'), id);
+test('in the first set every material plays its own recording (the sea, the water\'s)', () => {
+  for (const [id, m] of Object.entries(MATERIALS)) assert.equal(soundOf(id, 'natural'), m.same ?? id);
+  assert.equal(soundOf('sea', 'natural'), 'water');
   assert.equal(soundOf('velvet', 'natural'), null);
   assert.equal(soundOf('water'), 'water', 'the first set is the one played unless another is asked for');
 });
@@ -249,10 +293,25 @@ test('a classic recording made for a material is heard the way that material is:
 
 test('the recordings a place needs depend on the set', () => {
   const beach = SCENES.find((s) => s.id === 'beach');
-  assert.deepEqual(soundsOf(beach, 'natural').sort(), materialsOf(beach).sort());
+  assert.deepEqual(soundsOf(beach, 'natural').sort(), ['dry-leaves', 'stones', 'water']);
   const classic = soundsOf(beach, 'classic');
   assert.ok(classic.length >= 2 && classic.every((id) => SOUNDS[id].kind === 'classic'), classic.join(', '));
   assert.equal(classic.length, new Set(classic).size, 'each once');
   const walk = { id: 'silverfalls', walk: 'silverfalls', nodes: ['trail', 'mouth', 'cavern'] };
   assert.deepEqual(soundsOf(walk, 'natural').sort(), ['grass', 'leaves', 'water']);
+});
+
+test('the sea has a classic sound of its own, not the tea cups (the owner, 10 December: a loud water sound, noisy)', () => {
+  const beach = SCENES.find((x) => x.id === 'beach');
+  const coast = SCENES.find((x) => x.id === 'coast');
+  for (const [scene, id] of [[beach, 'sea'], [coast, 'surf'], [coast, 'foam']]) {
+    assert.equal(materialOf(scene, id), 'sea', `${scene.id}/${id}`);
+  }
+  assert.equal(soundOf('sea', 'classic'), 'sea-classic');
+  assert.notEqual(SOUNDS['sea-classic'].source.url, SOUNDS['water-classic'].source.url);
+  assert.equal(SOUNDS['sea-classic'].mode, 'hold', 'heard at once, as water is');
+  const { lowpass, swell } = CLASSIC.sea;
+  assert.ok(lowpass >= 3000 && lowpass <= 8000, 'its highs dulled');
+  assert.ok(swell.waves >= 1 && Number.isInteger(swell.waves) && swell.depth > 0 && swell.depth <= 9, 'waves that rise and fall a few dB, a whole number of times in the loop, so that it joins');
+  assert.equal(soundOf('water', 'classic'), 'water-classic', 'the other water keeps its own');
 });

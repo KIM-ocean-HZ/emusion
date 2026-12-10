@@ -1,14 +1,16 @@
 #!/usr/bin/env node
-// Opens the page in Google Chrome with Up close on (js/feel.js) and checks that things come close
-// to the listener without anything being pressed: a thing the pointer (or the view) rests on comes
-// close after a moment, its own close-up recording heard softly near the ears and crossing between
-// them, with nothing else turned down; it goes by itself and does not come straight back; a sway
-// across it is answered (louder, and from the side the pointer is on); looking away lets it go;
-// dry leaves answer each pass with a rustle of their own; a thing with no material never comes
-// close; a press still plays notes. Then: the guide brings things close by itself; the classic set
-// plays other recordings; the Sounds panel can turn it down and off (on a phone too); a sway of the
-// view on a phone carries it from ear to ear; what the listener last chose decides, not the link;
-// without its recordings it says so; ?feel=0 leaves it out; without it nothing comes close.
+// Opens the page in Google Chrome with Up close on (js/feel.js) and checks the two hands of the
+// room (the owner's choices of 10 December): moving the pointer across a thing brings it close at
+// once, its own close-up recording beside the ears, under the pointer, with nothing else turned
+// down; staying on it keeps it close for as long as the pointer stays, a slow hand carrying it
+// from ear to ear; leaving lets it go, and coming back brings it back at once; a press plays notes
+// and only notes; dry leaves answer each pass with a rustle of their own; a thing with no material
+// never comes close; the pointer over a thing that comes close is not the pointer over one that
+// only plays. Then: the guide brings things close by itself; the sea's classic sound is the sea's
+// own; the Sounds panel can turn it down and off (on a phone too); turning the view on a phone
+// brings a thing close and carries it from ear to ear; what the listener last chose decides, not
+// the link; without its recordings it says so; ?feel=0 leaves it out; without it nothing comes
+// close.
 //
 //   node serve.mjs --http &              (in this folder)
 //   node tools/touch-check.mjs [folder for screenshots]
@@ -22,6 +24,7 @@ import { join } from 'node:path';
 const require = createRequire(process.env.PLAYWRIGHT_FROM || new URL('../package.json', import.meta.url));
 const { chromium, devices } = require('playwright');
 const { TOUCH, FEEL, MATERIALS, soundsOf } = await import('../js/feel.js');
+const { CURSORS } = await import('../js/marks.js');
 const { SCENES } = await import('../js/scenes.js');
 
 const shots = process.argv[2];
@@ -90,13 +93,35 @@ const screenOf = (page, id) => page.evaluate((id) => {
   const rect = scene.canvas.getBoundingClientRect();
   return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
 }, id);
-// Turns to a thing and rests the pointer on it; returns where it is in the window.
-async function restOn(page, id) {
+// Turns to a thing and moves the pointer across it, from beside it to its middle; returns where
+// it is in the window.
+async function sweepOn(page, id, from = -170) {
   await turnTo(page, id);
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(300);
   const at = await screenOf(page, id);
-  await page.mouse.move(at.x, at.y, { steps: 3 });
+  await page.mouse.move(at.x + from, at.y, { steps: 2 });
+  await page.waitForTimeout(250);
+  await page.mouse.move(at.x, at.y, { steps: 12 });
   return at;
+}
+// Turns to a thing and puts the pointer on it without moving it across anything (it jumps there).
+async function landOn(page, id) {
+  await turnTo(page, id);
+  await page.waitForTimeout(300);
+  const at = await screenOf(page, id);
+  await page.mouse.move(at.x, at.y);
+  return at;
+}
+const cursor = (page) => page.evaluate(() => document.querySelector('a-scene').canvas.style.cursor);
+// The pan of the close sound over a few seconds.
+async function pansOver(page, seconds) {
+  const out = [];
+  const end = (await sessionTime(page)) + seconds;
+  while ((await sessionTime(page)) < end) {
+    out.push((await now(page)).pan);
+    await page.waitForTimeout(120);
+  }
+  return out.filter((x) => x != null);
 }
 // What is going on, read from the page. The close sound's loudness is measured on its own bus.
 const now = (page) => page.evaluate(() => {
@@ -129,7 +154,7 @@ const now = (page) => page.evaluate(() => {
   };
 });
 
-// ---------- coming close by itself ----------
+// ---------- moving across, staying, leaving, pressing ----------
 {
   const { page, errors } = await open('&feel=1');
   const offered = await page.evaluate(() => ({
@@ -139,101 +164,122 @@ const now = (page) => page.evaluate(() => {
   }));
   check(offered.row && offered.on, 'Up close is offered on the start screen where its recordings are prepared, and ?feel=1 switches it on');
   check(/freetousesounds\.com.*CC BY-SA 3\.0/.test(offered.note), `the recordings' makers are credited as their licences ask (“${offered.note}”)`);
-  const needed = [...new Set(Object.values(FEEL.beach))];
+  const needed = soundsOf(SCENES[0], 'natural');
   await page.waitForFunction((ids) => ids.every((id) => window.videoRoom.feelBank.has(id)), needed, { timeout: 30000 });
   await begin(page);
   await page.mouse.move(330, 90);
   await waitUntil(page, ARRIVE + 1);
 
-  // The sea: rest the pointer on it, and nothing else.
-  const sea = await restOn(page, 'sea');
-  const restedAt = await sessionTime(page);
+  // The pointer over the sea says that it comes close. (Then up into the sky, away from it.)
   const before = await now(page);
-  await page.waitForTimeout(1200);
-  const glance = await now(page);
-  check(glance.feel === null, `a glance is not enough: after ${(glance.t - restedAt).toFixed(1)} s nothing has come close`);
-  const close = await waitFor(page, (x) => x.feel, TOUCH.settle + 2);
-  const after = close.t - restedAt;
-  check(close.feel?.thing === 'sea' && close.feel.by === 'look' && after >= TOUCH.settle - 0.2 && after <= TOUCH.settle + 1.2,
-    `the sea, rested on, comes close by itself ${after.toFixed(1)} s later (${JSON.stringify(close.feel)})`);
+  const landed = await landOn(page, 'sea');
   await page.waitForTimeout(400);
+  check((await cursor(page)) === CURSORS.close, 'the pointer over the sea says that it comes close (sound going out to both sides)');
+  await page.mouse.move(landed.x, 60, { steps: 6 });
+  await waitFor(page, (x) => !x.feel, 2);
+
+  // Moving across it brings it close at once.
+  const movedAt = await sessionTime(page);
+  await page.mouse.move(landed.x - 60, landed.y, { steps: 8 });
+  await page.mouse.move(landed.x, landed.y, { steps: 8 });
+  const close = await waitFor(page, (x) => x.feel, 1.5);
+  check(close.feel?.thing === 'sea' && close.feel.by === 'hand' && close.t - movedAt <= 0.6, `moving across the sea brings it close at once (${(close.t - movedAt).toFixed(2)} s; ${JSON.stringify(close.feel)})`);
+  await page.waitForTimeout(300);
   const heard = await now(page);
-  check(heard.rms > 0.002 && heard.gain > 0.2 && heard.gain <= 1, `its water is heard near the ears at once, softly (gain ${heard.gain.toFixed(2)}, sounding at ${heard.rms.toFixed(4)})`);
+  check(heard.rms > 0.002 && heard.gain > 0.2 && heard.gain <= 1, `its sound is heard beside the ears (gain ${heard.gain.toFixed(2)}, sounding at ${heard.rms.toFixed(4)})`);
   check(JSON.stringify(heard.levels) === JSON.stringify(before.levels), `nothing else is turned down for it (music and place ${before.levels.join(', ')} → ${heard.levels.join(', ')})`);
   check(heard.plays === 0, 'and nothing was pressed: no notes were played');
+  check(heard.sound === 'water', `the sea is heard as the calm water among the things themselves (${heard.sound})`);
 
-  // A sway of the pointer across it is answered: louder, and from the side the pointer is on.
+  // Under the pointer, and well apart: on the side the pointer is on.
   let loudest = heard;
   for (let k = 0; k < 6; k++) {
-    await page.mouse.move(sea.x + (k % 2 ? -90 : 90), sea.y + 8, { steps: 8 });
+    await page.mouse.move(landed.x + (k % 2 ? -100 : 100), landed.y + 6, { steps: 8 });
     const x = await now(page);
     if ((x.gain ?? 0) > loudest.gain) loudest = x;
   }
-  check(loudest.gain > heard.gain + 0.2, `a sway across it makes it louder (gain ${heard.gain.toFixed(2)} → ${loudest.gain.toFixed(2)})`);
-  await page.mouse.move(sea.x - 110, sea.y, { steps: 6 });
-  await page.waitForTimeout(400);
+  check(loudest.gain > heard.gain + 0.15, `moving across it more quickly makes it louder (gain ${heard.gain.toFixed(2)} → ${loudest.gain.toFixed(2)})`);
+  await page.mouse.move(landed.x - 110, landed.y, { steps: 6 });
+  await page.waitForTimeout(350);
   const left = (await now(page)).pan;
-  await page.mouse.move(sea.x + 110, sea.y, { steps: 6 });
-  await page.waitForTimeout(400);
+  await page.mouse.move(landed.x + 110, landed.y, { steps: 6 });
+  await page.waitForTimeout(350);
   const right = (await now(page)).pan;
-  check(left < right - 0.15 && Math.abs(left) <= TOUCH.pan && Math.abs(right) <= TOUCH.pan, `and it is heard on the side the pointer is on, never hard over (${left.toFixed(2)} on the left, ${right.toFixed(2)} on the right)`);
-  await page.mouse.move(sea.x, sea.y, { steps: 4 });
+  check(left < -0.3 && right > 0.3 && Math.abs(left) <= TOUCH.pan && Math.abs(right) <= TOUCH.pan, `it is heard on the side the pointer is on, well apart (${left.toFixed(2)} on the left, ${right.toFixed(2)} on the right)`);
+
+  // Staying on it keeps it, longer than it used to last at all, and the slow hand carries it from ear to ear.
+  await page.mouse.move(landed.x, landed.y, { steps: 4 });
+  const stayFrom = await sessionTime(page);
+  const pans = await pansOver(page, 12);
+  const stayed = await now(page);
+  check(stayed.feel?.thing === 'sea' && stayed.t - stayFrom >= 11.5, `staying on it keeps it close (still close after ${(stayed.t - stayFrom).toFixed(0)} s: it used to go after 7)`);
+  check(Math.min(...pans) < -0.5 && Math.max(...pans) > 0.5, `and a slow hand carries it from one ear to the other (pan ${Math.min(...pans).toFixed(2)} to ${Math.max(...pans).toFixed(2)})`);
+  check(stayed.gain > 0.2, `still heard (gain ${stayed.gain.toFixed(2)})`);
   await shot(page, 'close-sea');
 
-  // It goes by itself, and does not come straight back.
-  const gone = await waitFor(page, (x) => !x.feel, TOUCH.guide + 2);
-  const logged = gone.felt[gone.felt.length - 1];
-  check(gone.feel === null && logged?.[1] === 'sea' && logged[4] === 'look' && logged[3] >= TOUCH.guide - 1.5,
-    `it goes by itself after a few seconds, and is in the log (${JSON.stringify(logged)})`);
-  await page.waitForTimeout(TOUCH.rest * 1000 + 500);
-  check((await now(page)).feel === null, `still rested on, it does not come straight back (not for ${TOUCH.again} s)`);
-  check(JSON.stringify((await now(page)).levels) === JSON.stringify(before.levels), 'the music and the place were never turned down');
-
-  // The rocks: a surface, heard as the slow hand crosses it. Looking away lets it go.
-  await restOn(page, 'rocks');
-  const rocks = await waitFor(page, (x) => x.feel?.thing === 'rocks', TOUCH.settle + 2);
-  let rocksPeak = 0;
-  for (let k = 0; k < 14; k++) {
-    await page.waitForTimeout(150);
-    rocksPeak = Math.max(rocksPeak, (await now(page)).gain ?? 0);
-  }
-  check(rocks.feel?.material === 'stones' && rocksPeak > 0.3, `the rocks come close too, and the slow hand crossing them is heard (${MATERIALS.stones.what}; gain up to ${rocksPeak.toFixed(2)})`);
+  // Leaving lets it go; coming back brings it back at once.
   await page.mouse.move(330, 90, { steps: 6 });
   await page.waitForTimeout(900);
   const away = await now(page);
-  check(away.gain !== null && away.gain < 0.03, `looking away lets it go (gain ${away.gain?.toFixed(3)})`);
-  const ended = await waitFor(page, (x) => !x.feel, 3);
-  check(ended.feel === null && ended.t < rocks.t + TOUCH.guide - 1, 'and soon ends it');
+  check(away.feel === null, `leaving it lets it go (${JSON.stringify(away.feel)})`);
+  const logged = away.felt[away.felt.length - 1];
+  check(logged?.[1] === 'sea' && logged[4] === 'hand' && logged[3] >= 12, `and it is in the log, with how long it stayed (${JSON.stringify(logged)})`);
+  const backAt = await sessionTime(page);
+  await sweepOn(page, 'sea');
+  const back = await waitFor(page, (x) => x.feel, 1.5);
+  check(back.feel?.thing === 'sea' && back.t - backAt <= 1.2, `coming back brings it back at once, with no waiting (${(back.t - backAt).toFixed(2)} s)`);
 
-  // The palms: dry leaves, which answer each crossing of the slow hand, and each pass of a sway,
-  // with a rustle of their own.
-  await page.waitForTimeout(TOUCH.rest * 1000);
-  const palms = await restOn(page, 'palms-left');
-  const leaves = await waitFor(page, (x) => x.feel?.thing === 'palms-left', TOUCH.settle + 2);
+  // A press plays notes, and only notes: what was close goes, and nothing comes close until the pointer moves on.
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  const pressing = await now(page);
+  await page.mouse.up();
+  await page.waitForTimeout(1500);
+  const released = await now(page);
+  check(pressing.plays >= 1 && pressing.feel === null && pressing.gain === null, `a press on the sea plays its notes, and the close sound goes (${pressing.plays} note; ${JSON.stringify(pressing.feel)})`);
+  check(released.feel === null, 'after the press, it does not come back by itself');
+  check((await cursor(page)) === CURSORS.close, 'and the pointer goes back to saying that it comes close');
+  const sea = await screenOf(page, 'sea');
+  await page.mouse.move(sea.x + 70, sea.y, { steps: 8 });
+  await page.mouse.move(sea.x, sea.y, { steps: 8 });
+  const again = await waitFor(page, (x) => x.feel, 1.5);
+  check(again.feel?.thing === 'sea', 'it comes back once the pointer moves across it again');
+  check(JSON.stringify((await now(page)).levels) === JSON.stringify(before.levels), 'the music and the place were never turned down');
+
+  // The palms: dry leaves, which answer the first pass, each pass after it, and each crossing of
+  // the slow hand, with a rustle of their own.
+  await page.mouse.move(330, 90, { steps: 4 });
+  await page.waitForTimeout(900);
+  const was = (await now(page)).rustles;
+  const palms = await sweepOn(page, 'palms-left');
+  const leaves = await waitFor(page, (x) => x.feel?.thing === 'palms-left', 1.5);
   check(leaves.feel?.material === 'dry-leaves' && !leaves.steady, 'the palms come close as dry leaves, with no steady sound of their own');
-  await page.waitForTimeout(TOUCH.turn * 1000 + 300);
-  const byHand = (await now(page)).rustles;
-  check(byHand >= 1, `the slow hand crossing them sets off rustles (${byHand})`);
+  check(leaves.rustles > was, `the first pass across them is answered at once (${leaves.rustles - was})`);
+  const passed = (await now(page)).rustles;
   for (let k = 0; k < 4; k++) await page.mouse.move(palms.x + (k % 2 ? -70 : 70), palms.y, { steps: 10 });
   const swayed = await now(page);
-  check(swayed.rustles - byHand >= 3, `and each pass of a sway is answered by one (${swayed.rustles - byHand} for four passes)`);
+  check(swayed.rustles - passed >= 3, `each pass after it is answered too (${swayed.rustles - passed} for four passes)`);
+  await page.mouse.move(palms.x, palms.y, { steps: 4 });
+  await page.waitForTimeout((TOUCH.takes + TOUCH.over + TOUCH.turn) * 1000 + 400);
+  const resting = await now(page);
+  check(resting.feel?.thing === 'palms-left' && resting.rustles > swayed.rustles, `resting on them, the slow hand's crossings rustle (${resting.rustles - swayed.rustles})`);
   const times = await page.evaluate(() => window.rustles);
   const closest = Math.min(...times.slice(1).map((x, i) => x - times[i]));
   check(closest >= TOUCH.gap - 0.02, `never piled on one another (${closest.toFixed(2)} s apart at the closest)`);
-  await page.mouse.move(330, 90, { steps: 4 });
 
-  // The sun has no material: it never comes close. A press on it plays its notes.
-  await waitFor(page, (x) => !x.feel, TOUCH.guide);
-  await page.waitForTimeout(TOUCH.rest * 1000);
-  const sun = await restOn(page, 'sun');
-  await page.waitForTimeout((TOUCH.settle + 1.5) * 1000);
-  const onSun = await now(page);
-  check(onSun.feel === null, 'the sun, rested on, never comes close: it has no sound of its own');
+  // The sun has no material: moving across it brings nothing close, and its pointer says it plays.
+  await page.mouse.move(330, 90, { steps: 4 });
+  await page.waitForTimeout(900);
+  const sun = await sweepOn(page, 'sun');
+  await page.waitForTimeout(600);
+  check((await now(page)).feel === null, 'the sun never comes close: it has no sound of its own');
+  check((await cursor(page)) === CURSORS.play, 'and the pointer over it is the one that plays, not the one that comes close');
   await page.mouse.down();
   await page.waitForTimeout(900);
   await page.mouse.up();
   const pressed = await now(page);
-  check(pressed.plays >= 1 && pressed.feel === null, `a press plays notes, as without Up close (${pressed.plays} note)`);
+  check(pressed.plays >= 2 && pressed.feel === null, `a press on it plays its notes (${pressed.plays} notes so far)`);
+  void sun;
   check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await page.close();
 }
@@ -282,11 +328,11 @@ const now = (page) => page.evaluate(() => {
   await begin(page);
   await page.mouse.move(330, 90);
   await waitUntil(page, 3);
-  await restOn(page, 'sea');
-  const close = await waitFor(page, (x) => x.feel, TOUCH.settle + 2);
+  await sweepOn(page, 'sea');
+  const close = await waitFor(page, (x) => x.feel, 1.5);
   await page.waitForTimeout(500);
   const heard = await now(page);
-  check(close.feel?.material === 'water' && heard.sound === 'water-classic' && heard.rms > 0.002, `the sea is still water, heard as its classic recording (${heard.sound}, sounding at ${heard.rms.toFixed(4)})`);
+  check(close.feel?.material === 'sea' && heard.sound === 'sea-classic' && heard.rms > 0.002, `the sea is heard as a classic sea of its own, not the tea cups (${heard.sound}, sounding at ${heard.rms.toFixed(4)})`);
   check(Math.abs(heard.bus - TOUCH.level * 1.5) < 1e-6, `?touch=1.5 makes it half as loud again (${heard.bus})`);
   check((await page.evaluate(() => window.videoRoom.state.session.feelSet)) === 'classic', 'and the session remembers which set it played, for the log');
   check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
@@ -316,17 +362,18 @@ const now = (page) => page.evaluate(() => {
   await page.locator('#touchOn').uncheck();
   await page.waitForTimeout(300);
   await page.click('#soundsBtn');
-  await restOn(page, 'sea');
-  await page.waitForTimeout((TOUCH.settle + 1.5) * 1000);
+  await sweepOn(page, 'sea');
+  await page.waitForTimeout(1500);
   const off = await now(page);
-  check(off.feel === null && (await page.evaluate(() => window.videoRoom.state.session.feelOn)) === false, 'switched off, the sea rested on does not come close');
+  check(off.feel === null && (await page.evaluate(() => window.videoRoom.state.session.feelOn)) === false, 'switched off, moving across the sea does not bring it close');
+  check((await cursor(page)) === CURSORS.play, 'and the pointer over it is the one that plays');
   check(JSON.stringify(off.levels) === JSON.stringify(before.levels) && off.t > before.t, `the music and the place go on as they were (${before.levels.join(', ')} → ${off.levels.join(', ')})`);
   await page.mouse.move(330, 90);
   await page.click('#soundsBtn');
   await page.locator('#touchOn').check();
   await page.click('#soundsBtn');
-  await restOn(page, 'sea');
-  const again = await waitFor(page, (x) => x.feel, TOUCH.settle + 2);
+  await sweepOn(page, 'sea');
+  const again = await waitFor(page, (x) => x.feel, 1.5);
   check(again.feel?.thing === 'sea' && Math.abs(again.bus - TOUCH.level * 0.5) < 0.05, `switched on again, the sea comes close, at the level it was turned down to (${again.bus.toFixed(2)})`);
   await page.keyboard.press('e');
   await page.waitForTimeout(300);
@@ -344,10 +391,20 @@ const now = (page) => page.evaluate(() => {
   await page.locator('#startLook').tap();
   await page.waitForFunction(() => window.videoRoom.state.session, null, { timeout: 15000 });
   await waitUntil(page, ARRIVE + 1);
-  // The view rests on the sea: it comes close by itself.
-  await turnTo(page, 'sea');
-  const close = await waitFor(page, (x) => x.feel, TOUCH.settle + 2.5);
-  check(close.feel?.thing === 'sea' && close.feel.by === 'look' && close.source === 'view', `on a phone, the sea the view rests on comes close by itself (${JSON.stringify(close.feel)})`);
+  // Turning the view across the sea brings it close; the middle of the view says it will.
+  await turnTo(page, 'sea', -0.5); // (to its right, where nothing is)
+  await page.waitForTimeout(500);
+  check((await now(page)).feel === null, 'on a phone, nothing comes close while the view is elsewhere');
+  for (let k = 0; k <= 16; k++) {
+    await turnTo(page, 'sea', -0.5 * (1 - k / 16));
+    await page.waitForTimeout(40);
+  }
+  const close = await waitFor(page, (x) => x.feel, 1.5);
+  check(close.feel?.thing === 'sea' && close.feel.by === 'hand' && close.source === 'view', `turning the view across the sea brings it close (${JSON.stringify(close.feel)})`);
+  check(await page.evaluate(() => document.getElementById('reticle').classList.contains('close')), 'and the dot in the middle of the view shows sound going out to both sides');
+  // Holding the phone still keeps it, the slow hand carrying it from ear to ear.
+  const still = await pansOver(page, 5);
+  check((await now(page)).feel?.thing === 'sea' && Math.max(...still) - Math.min(...still) > 1, `held still, it stays, carried from ear to ear (pan ${Math.min(...still).toFixed(2)} to ${Math.max(...still).toFixed(2)})`);
   // A sway of the view, left and right: it moves between the ears with it, and is louder.
   const quiet = await now(page);
   const pans = [];
@@ -359,7 +416,7 @@ const now = (page) => page.evaluate(() => {
     pans.push(x.pan);
     loud = Math.max(loud, x.gain ?? 0);
   }
-  check(Math.max(...pans) - Math.min(...pans) > 0.3, `swaying the view carries it from ear to ear (pan ${Math.min(...pans).toFixed(2)} to ${Math.max(...pans).toFixed(2)})`);
+  check(Math.max(...pans) - Math.min(...pans) > 0.7, `swaying the view carries it from ear to ear (pan ${Math.min(...pans).toFixed(2)} to ${Math.max(...pans).toFixed(2)})`);
   check(loud > 0.9 && loud > quiet.gain, `and makes it louder (gain ${quiet.gain.toFixed(2)} → ${loud.toFixed(2)})`);
   // Two taps turn it off, and the music goes on.
   const music = () => page.evaluate(() => ({ level: window.videoRoom.music.music.gain.value, t: window.videoRoom.music.sessionTime(), ending: window.videoRoom.state.ending }));
@@ -392,9 +449,9 @@ const now = (page) => page.evaluate(() => {
   check((await page.evaluate(() => window.videoRoom.state.session.feelOn)) === false, 'a session started then has Up close off, though the link asked for the classic set');
   await page.mouse.move(330, 90);
   await waitUntil(page, ARRIVE + 1);
-  await restOn(page, 'sea');
-  await page.waitForTimeout((TOUCH.settle + 1.5) * 1000);
-  check((await now(page)).feel === null, 'the sea rested on does not come close');
+  await sweepOn(page, 'sea');
+  await page.waitForTimeout(1500);
+  check((await now(page)).feel === null, 'moving across the sea does not bring it close');
   await page.keyboard.press('e');
   await page.waitForTimeout(300);
   const logged = await lastLog(page);
@@ -411,11 +468,11 @@ const now = (page) => page.evaluate(() => {
   await begin(page);
   await page.mouse.move(330, 90);
   await waitUntil(page, ARRIVE + 1);
-  await restOn(page, 'sea');
-  await waitFor(page, (x) => x.feel, TOUCH.settle + 2);
+  await sweepOn(page, 'sea');
+  await waitFor(page, (x) => x.feel, 1.5);
   await page.waitForTimeout(300);
   const heard = await now(page);
-  check(heard.feel?.material === 'water' && heard.sound === 'water', `the set the listener chose is the one played: the sea is heard as ${heard.sound}`);
+  check(heard.feel?.material === 'sea' && heard.sound === 'water', `the set the listener chose is the one played: the sea is heard as ${heard.sound}`);
   await page.keyboard.press('e');
   await page.waitForTimeout(300);
   const logged = await lastLog(page);
@@ -457,9 +514,10 @@ const now = (page) => page.evaluate(() => {
   await begin(page);
   await page.mouse.move(330, 90);
   await waitUntil(page, ARRIVE + 1);
-  await restOn(page, 'sea');
-  await page.waitForTimeout((TOUCH.settle + 1.5) * 1000);
+  await sweepOn(page, 'sea');
+  await page.waitForTimeout(1500);
   const rested = await now(page);
+  check((await cursor(page)) === CURSORS.play, 'the pointer over the sea is the one that plays');
   await page.mouse.down();
   await page.waitForTimeout(900);
   await page.mouse.up();

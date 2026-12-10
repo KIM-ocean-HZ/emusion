@@ -20,7 +20,8 @@ the picture's two layers and the place to walk through) has **not yet been tried
 on a phone or in a headset.**
 
 Since 10 December the room has an add-on layer, off unless switched on: things that come close to
-the listener's ears when looked at ([Up close](#up-close-an-add-on-layer)). It grew out of the
+the listener's ears when the pointer, or the view, moves across them, and stay while it stays
+([Up close](#up-close-an-add-on-layer)). It grew out of the
 owner's experiment in spatial ASMR, which goes on, as it was, on its own branch
 (`asmr-experiment`).
 
@@ -338,48 +339,66 @@ on. To add a walk, write its spots in `js/walks.js` (each is a score like those 
 
 ## Up close (an add-on layer)
 
-Things in the place can come close to the listener: each one's own close-up sound, near the
+Things in the place can come close to the listener: each one's own close-up sound, beside the
 ears. It began as the owner's spatial ASMR experiment, on its own branch (`asmr-experiment`),
 where a press that stays put on a thing touches it and the hand strokes it; that branch goes on
 as it is. On 10 December the owner chose to add it to the room as an add-on layer, and to have
 it come to the listener instead: pressing and holding was
-work, and he wanted to feel served, not to serve himself. It is off unless switched on (on the
-start screen, "Up close: things come close to your ears (ASMR)", or `?feel=1`). Only some people
-respond to such sounds at all (Poerio et al. 2018), which is one reason it is a layer and not the
-experience.
+work, and he wanted to feel served, not to serve himself. Having tried that (a thing came close
+after the eyes had rested on it for 2.5 s, for seven seconds), he asked the same day for the two
+hands of the room to be kept apart: the same pointer stood for playing and for Up close, so he
+could not tell where Up close was and tried it on things that only play; a press sometimes played
+and sometimes brought a thing close; and a thing he had just found went again. Now a press
+plays, and only plays; Up close answers the hand that moves, and stays while the hand stays. It
+is off unless switched on (on the start screen, "Up close: things come close to your ears
+(ASMR)", or `?feel=1`). Only some people respond to such sounds at all (Poerio et al. 2018),
+which is one reason it is a layer and not the experience.
 
 What the listener last chose is what a session plays and what its log says: a link (`?feel=1`,
 `?feel=classic`) only sets where the switch and the choice of set start. Where the recordings have
 not been prepared, the switch is shown off, cannot be switched on, and says so ("not on this
 device"), so that a facilitator who expected it sees that it is missing; `?feel=0` leaves it out.
 
-With it on, nothing is pressed for it ([`js/feel.js`](js/feel.js)):
+With it on ([`js/feel.js`](js/feel.js)):
 
 | The listener | What is heard |
 | --- | --- |
-| Rests the eyes on a thing (on a computer, the pointer) for 2.5 s | It comes close by itself: its own close-up recording, from somewhere in it, near the ears, crossing slowly from one ear to the other and back as a hand would, swelling in and dying away over seven seconds. Water is heard softly from the start, a surface as the slow hand crosses it. A light rests on the thing meanwhile. |
-| Sways the view (or moves the pointer) across it | Louder and brighter as the sway quickens, and no louder than full however quick it is. On a phone or in a headset the sound stays where the thing is around the listener, so a sway of the view carries it from ear to ear; on a computer it sits under the pointer, never hard over to one side. Dry leaves have no steady sound: each crossing of the slow hand, and each pass of a sway (2.5° one way, and every 12° more), is answered by a rustle of their own, never two within a quarter of a second. |
-| Looks away | The sound goes, softly (from 3° past the thing's edge, gone 5° further), and comes back if the eyes return; after 1.5 s away it ends. |
-| Goes on resting on it | It does not come straight back: the same thing comes close at most every 30 s, and two things at least 4 s apart. |
+| Moves across a thing: the pointer on a computer; on a phone or in a headset, the view, turned by the listener | It comes close at once (from 2.5° a second): its own close-up recording, from somewhere in it, beside the ears. On a computer it sits under the pointer, on a phone or in a headset where the thing is around the listener, so that a sway of the view carries it from ear to ear. Louder and brighter as the hand quickens, swelling in over a tenth of a second at least, and no louder than full however quick it is. Water is heard softly from the start. Dry leaves have no steady sound: the first pass, each pass after it (2.5° one way, and every 12° more), and each crossing of the slow hand is answered by a rustle of their own, never two within a quarter of a second. A light rests on the thing meanwhile. |
+| Stays on it | It stays, for as long as the listener does: after a moment (0.6 s) a slow hand takes over, over a second, and carries the sound from one ear to the other and back (24° to either side of the thing or the pointer, a turn in 3.2 s), slowing and softening a little over the next 20 s, as a hand settling into it would. It does not end by itself. |
+| Leaves it | The sound goes, softly (from 3° past the thing's edge, gone 5° further); 0.6 s off the thing it ends. Coming back brings it back at once: there is no waiting and no limit on how often. |
+| Presses on a thing | Its notes, and only its notes: what was close goes at once, and nothing comes close while the press lasts or after it, until the hand moves on. |
 | Meanwhile | Nothing else is turned down. The music and the place's sound stay as they are, and the thing, looked at, sings as it always does. The close sound is loud enough to stand above them (see "How loud a touch is"). |
-| Presses on a thing | Its notes, as without Up close. Things with no sound of their own (the sun, the mist, a far valley) never come close; 50 of the 59 things have one. |
+
+Things with no sound of their own (the sun, the mist, a far valley) never come close; 50 of the 59
+things have one. The two are told apart before anything is tried (see below): over a thing that
+comes close the pointer is a point with sound going out to both sides, over one that only plays
+a point under a ring with a note.
+
+**Between the ears.** The owner asked for the two sides to be further apart. A close sound now
+goes almost all the way to one ear (0.9 of the way, where it was 0.55), two thirds of the way
+for something 20° to the side, and the ear away from it hears it as a head would make it: up to
+0.45 ms later and dulled to about 2.5 kHz, so that it is heard at one side, not only as louder
+there ([`js/engine.js`](js/engine.js)).
 
 When it is on, a note at the foot of the picture says so once, after the note on looking around:
-"Up close: rest the view on something and it comes close to your ears. Sway gently and it
-answers." (with a mouse: "rest the pointer on something … Move across it and it answers").
+"Up close: move the pointer across something and it comes close to your ears. Stay on it and it
+stays." (on a phone: "turn slowly across something …").
 
 **Turning it down or off.** During a session with Up close on, the Sounds panel begins with it: a
 switch and a slider, found with two taps on a phone. The slider makes it softer, or louder up to
 half as loud again, moving there smoothly; its ceiling still holds. Switched off (or turned right
 down), nothing comes close: a close sound fades, and the guide brings nothing more. The music and
 the place's sounds are not changed. Switched on again, it carries on. The session's log keeps each
-change in its actions (`touch off`, `touch on`, `touch level 50`), what came close (by `look` or
-`guide`), the set, and the level the session was set to with `?touch=` (`touchLevel`).
+change in its actions (`touch off`, `touch on`, `touch level 50`), what came close and for how
+long (by `hand` or `guide`), the set, and the level the session was set to with `?touch=`
+(`touchLevel`).
 
 With "Guide me" the guide brings things close for the listener: each thing once, a little into
-the first section it sings in, for seven seconds, with a hand that moves like a slow breath
-across it. The thing goes on singing underneath, softly. The same recording is not played twice
-running: after the falls, the pool beside them is left to the listener.
+the first section it sings in, for as long as the section leaves (14 s at most), with a hand that
+comes in softly, crosses the thing to and fro and goes out softly. The thing goes on singing
+underneath. The same recording is not played twice running: after the falls, the pool beside
+them is left to the listener. The listener's own hand works meanwhile, as without the guide,
+and does not stop it.
 
 ### What the picture shows, and what it does not
 
@@ -397,14 +416,20 @@ in its own terms, and a sign appears only where it is needed, once:
   ([`js/layers.js`](js/layers.js)) say the rest.
 - **A mark only where the listener looks, and only until it is learned.** A thing shows its small
   mark ([`js/marks.js`](js/marks.js)) only while it is under the pointer (or, on a phone, in the
-  middle of the view), and only until the listener has done once what it says: a note (gold)
-  for a thing that a press plays, an eye (white) for one that sings when looked at. The words
-  beside the pointer ("Press and hold to play it", "Rest here and it sings") go the same way. A
-  thing being played keeps its mark while the press lasts. Nothing is marked while the first
-  minute is being taught (the teaching speaks), and there is no key to the marks any more.
-- The pointer still changes over the picture: an open hand (press and drag turns the view), a
-  closed one while dragging, a pointing finger on a light of the path, and the drawn note over a
-  thing a press plays, shrinking while the press lasts. A press that is becoming a hold shows it:
+  middle of the view), and only until the listener has done once what it says: with Up close on,
+  a point with sound going out to both sides (pale blue) for a thing that comes close, and once
+  that has been found, the note for playing it; a note (gold) for a thing that a press only
+  plays; an eye (white) for one that sings when looked at. The words beside the pointer ("Move
+  across it: it comes close to your ears", "Press and hold to play it", "Rest here and it
+  sings") go the same way. A thing being played keeps its mark while the press lasts. Nothing is
+  marked while the first minute is being taught (the teaching speaks), and there is no key to
+  the marks any more.
+- **The pointer says which hand a thing answers.** It changes over the picture: an open hand
+  (press and drag turns the view), a closed one while dragging, a pointing finger on a light of
+  the path; over a thing that comes close, a point with sound going out to both sides and no
+  ring (nothing is pressed for it); over a thing that only plays, a point under a ring with a
+  note, shrinking while a press lasts. On a phone the dot in the middle of the view grows the
+  same two arcs when it is on a thing that comes close. A press that is becoming a hold shows it:
   a ring closes round the pointer in the 0.3 s it takes, and stays under the hand while it plays.
   These belong to the hand, not to the scenery, and go with it.
 - There are none of these in a headset, where nothing can be pressed. `?marks=0` hides the marks,
@@ -436,13 +461,15 @@ softer, for settling the level by ear.
 
 ### What things are made of
 
-A thing is given a material by what it is. Six materials are recordings of the thing itself. The
-other three are classic ASMR sounds that stand in for a thing by what they sound like, as the
-owner asked.
+A thing is given a material by what it is. Six materials are recordings of the thing itself, and
+the sea plays the water's among them: no steady recording of the sea, close, was found (it has a
+material of its own so that its classic sound can be its own). The other three are classic ASMR
+sounds that stand in for a thing by what they sound like, as the owner asked.
 
 | Material | What is heard | Things | Recording |
 | --- | --- | --- | --- |
-| Water | a small calm stream, recorded close | the sea, the surf and the foam, lakes, pools, the stream, the koi pond, the falls (14 things) | Soundreorganized, *Water Stream Small Calm Close* (Sonniss) |
+| Water | a small calm stream, recorded close | lakes, pools, the stream, the koi pond, the falls (11 things) | Soundreorganized, *Water Stream Small Calm Close* (Sonniss) |
+| The sea | the water's recording | the sea, the surf and the foam (3) | as water |
 | Green leaves | green leaves and twigs brushed by hand in a studio | canopies, the sunlit trees, the maples (5) | Articulated Sounds, *Rustle Tones* (Sonniss) |
 | Dry leaves | a bundle of large dry bamboo leaves, shaken | the palms, fallen leaves, the golden canopy, the yucca (5) | Sonocaine, *The Rustle* (Sonniss) |
 | Grass and moss | grass rustling under a hand | the pines, mossy cliffs and walls, the clearing, the desert flowers (7) | Sonocaine, *The Rustle* (Sonniss) |
@@ -462,6 +489,7 @@ change. Bark, stones and sand were classic already and keep theirs.
 
 | Material | Classic sound standing in | Recording (all freetousesounds.com, Marcel Gnauk, CC BY-SA 3.0) |
 | --- | --- | --- |
+| The sea | dry beans running on without a knock, dulled above 5.5 kHz and made to swell and ebb twice in each turn of the loop, by 7 dB: the classic ASMR sea is an ocean drum, small grains rolled across a drum head in waves | [*ASMR Kidney Beans*](https://archive.org/details/ASMRKidneyBeansWAVE), 7:26–7:48 |
 | Water | water being poured into tea cups: a soft, steady stretch of it | [*Japanese and Chinese Tea Cup ASMR*](https://archive.org/details/TeaCupSecond10Minutes), 10:58–11:20 |
 | Green leaves | a cardboard box handled softly: the dullest steady stretch of the recording | [*ASMR, Foley Cardboard box*](https://archive.org/details/Karton5Bis10WAVE), "0 bis 5", 1:48–2:10 |
 | Dry leaves | the pages of books, magazines and a newspaper being handled (its pauses taken out, the rumble under 80 Hz removed) | [*The Sound Of Books, Magazines and Newspaper*](https://archive.org/details/BuchSoundWAVE), 1:16–1:38 |
@@ -469,6 +497,17 @@ change. Bark, stones and sand were classic already and keep theirs.
 | Worked wood | the cardboard box knocked and tapped: the stretch where it knocks most often, about twice a second | *ASMR, Foley Cardboard box*, "5 bis 10", 7:52–8:14 |
 | Snow | the beans running softly through the fingers (sand's recording) | *ASMR Kidney Beans* |
 | Bark, stones, sand | as in the first set | |
+
+**The sea, changed on 10 December.** The sea had the tea cups at first, as all water does. The
+owner found a loud water sound in it, and noisy. Measured, that recording has nearly all of its
+sound under 400 Hz (the cups and the pouring: 0.5 dB below its whole level, against 17 dB for what
+is above 4 kHz) and moments 6 dB above its level, which raised to stand above the music comes out
+heavy. The beans were looked through again, the whole 18 minutes in 12-second steps, for a stretch
+that runs on without knocks, with its sound in the middle and the highs rather than in a rumble,
+and well above the recording's noise floor; 7:26–7:48 was taken, dulled, and given waves. It has
+14 dB less under 400 Hz than above it, and its level rises and falls by about 6.5 dB twice in each
+11-second turn. Like the others, it was chosen by measurement and has not been heard. The other
+water (streams, falls, pools, lakes) keeps the tea cups.
 
 **How these were chosen, and what that is worth.** Only recordings that can be fetched from their
 maker's own upload under an open licence, and that have no voice in them, were considered. On
@@ -510,6 +549,7 @@ turns that into a rule that every recording must pass. The level is read in 50 m
 | Bark | 5.0 dB | 6.9 dB | no |
 | Stones | 6.1 dB | 8.2 dB | no |
 | Sand and earth | 4.4 dB | 5.1 dB | no |
+| The sea (classic set) | 6.8 dB | 7.0 dB | no |
 | Water (classic set) | 6.2 dB | 5.8 dB | no |
 | Green leaves (classic set) | 4.7 dB | 8.8 dB | no |
 | Dry leaves (classic set) | 8.4 dB | 8.3 dB | yes |
@@ -531,7 +571,7 @@ reason: they are events, not textures.
 node tools/prepare-touch.mjs --from=/path/to/the/unpacked/Sonniss/bundles
 ```
 
-Nothing it makes is committed. The eight classic recordings (three of the first set, five made
+Nothing it makes is committed. The nine classic recordings (three of the first set, six made
 for the classic set) are fetched from their maker's own
 upload on archive.org (only the 22 seconds used of each recording), under Creative Commons
 Attribution-ShareAlike 3.0: the credit above is what that licence asks, and the stretches made
@@ -552,8 +592,8 @@ bundles should be downloaded from Sonniss and the tool run again, so that their 
 
 - **Nobody has listened to the recordings as prepared.** The measurements say that nothing
   jumps. They do not say that a sound is pleasant, or that it sounds like the thing it is given
-  to. All eight classic recordings were chosen by measurement alone (the owner auditioned only
-  natural candidates), and the five of the classic set are the least certain: see above.
+  to. All nine classic recordings were chosen by measurement alone (the owner auditioned only
+  natural candidates), and the six of the classic set are the least certain: see above.
 - **How far past a thing's edge a stroke may go** before its sound fades (3°, then gone over 5°)
   was set by reasoning from how far a press may land (also 3°), not by trying it on anyone.
 - **How loud the touch is was set by measurement**, to stand a few decibels above the music and
@@ -566,8 +606,14 @@ bundles should be downloaded from Sonniss and the tool run again, so that their 
   keeps its own rhythm (the strokes of the sandpaper, the steps in the snow): a sway makes it
   louder and brighter but does not set its pace. Whether a rustle per pass sounds like leaves
   answering, or like a sound being switched on and off, has not been heard.
-- When a thing comes close (after 2.5 s), how long it stays (7 s), how often it may come back
-  (30 s) and how a sway is counted were set by reasoning, not tried on anyone.
+- How quickly a moving hand begins it (2.5° a second), how soon it goes after the hand leaves
+  (0.6 s), when and how the slow hand takes over (after 0.6 s, over a second), how far it carries
+  the sound (24° to either side) and how it settles (over 20 s), how a sway is counted, and how
+  far apart the ears are (0.9 of the way; 0.45 ms; 2.5 kHz) were set by reasoning, not tried on
+  anyone. Whether a sound that never ends by itself while the listener stays is restful or too
+  much has not been asked.
+- Whether the two pointers (sound going out to both sides; a ring with a note) are told apart at
+  a glance has been looked at in screenshots only.
 - Checked in desktop Chrome with a mouse and with an emulated phone (`tools/touch-check.mjs`),
   not on a real phone or in a headset, where looking at a thing should bring it close in the same
   way.
@@ -739,7 +785,7 @@ guide walked there (things are then named with their spot, as in `mouth/falls`).
 ## Checks
 
 ```sh
-npm test                                   # 298 unit tests: geometry, theory, score, guide, touch, sounds, layers, walks, feel, marks, live, shared site
+npm test                                   # 313 unit tests: geometry, theory, score, guide, touch, sounds, layers, walks, feel, marks, live, shared site
 node serve.mjs --http &                    # the browser checks need the server, the videos and Google Chrome
 node tools/browser-check.mjs 0 /tmp/shot.png      # one place end to end (0–9 chooses it)
 node tools/first-minute-check.mjs /tmp            # the first-minute guide and the start screen
@@ -787,19 +833,23 @@ The browser checks open the page in Chrome through Playwright (install it in thi
   fading, not cut; the log says it was ended early, and whether the level was chosen or left as
   preselected.
 
-- **touch-check:** Up close is offered on the start screen and credited; the sea, rested on with
-  the pointer, comes close after 2.5 s and not before, heard softly at once with nothing else
-  turned down and nothing pressed; a sway across it makes it louder and is heard on the side the
-  pointer is on; it goes by itself and does not come straight back; the rocks come close and the
-  slow hand on them is heard; looking away lets it go and soon ends it; the palms come close as
-  dry leaves with no steady sound, the slow hand and each pass of a sway setting off rustles never
-  piled on one another; the sun never comes close, and a press plays notes; the guide brings
-  things close when it planned to; the classic set plays its own recordings; the Sounds panel
-  turns it down, off (nothing comes close, the music unchanged) and on again, each change logged;
-  on a phone the view resting on the sea brings it close, a sway of the view carries it from ear
-  to ear and makes it louder, and two taps turn it off while the music goes on; what the listener
-  last chose decides, not the link; without its recordings it says so; `?feel=0` leaves it out;
-  without it nothing comes close.
+- **touch-check:** Up close is offered on the start screen and credited; the pointer over the sea
+  is the one that brings things close; moving across the sea brings it close at once, heard beside
+  the ears with nothing else turned down and nothing pressed; moving more quickly makes it louder,
+  and it is heard on the side the pointer is on, well apart; staying on it keeps it for 12 s and
+  more while a slow hand carries it from one ear to the other; leaving lets it go, logged with how
+  long it stayed, and coming back brings it back at once; a press plays notes and the close sound
+  goes, it does not come back by itself after the press, and does once the pointer moves again;
+  the palms come close as dry leaves with no steady sound, the first pass, each pass after it and
+  the slow hand's crossings setting off rustles never piled on one another; the sun never comes
+  close, its pointer is the one that plays, and a press on it plays notes; the guide brings things
+  close when it planned to; the classic set plays the sea's own classic sound,
+  not the tea cups; the Sounds panel turns it down, off (nothing comes close, the pointer is the
+  one that plays, the music unchanged) and on again, each change logged; on a phone, turning the
+  view across the sea brings it close and the dot in the middle shows it, holding still keeps it
+  while it is carried from ear to ear, a sway of the view carries it and makes it louder, and two
+  taps turn it off while the music goes on; what the listener last chose decides, not the link;
+  without its recordings it says so; `?feel=0` leaves it out; without it nothing comes close.
 
 The live browser check opens `live.html` against the real streams and weather and checks that at
 least four of the six streams play, the weather arrives for all six, the music follows the world
@@ -830,12 +880,12 @@ first (a video encode running alongside makes everything stutter, and can fail t
 | `js/attention.js` | Whether the pointer or the middle of the view shows what the listener attends to |
 | `js/touch.js` | A press that stays put is a touch, not a drag; which note a hand plays |
 | `js/halo.js` | The light and ring on each thing |
-| `js/marks.js` | The mark on each thing that says what it answers to (touched, stroked, played, or only sung to), the pointer over it, the words beside the pointer, the key |
+| `js/marks.js` | What each thing answers to (it comes close, it plays, or it only sings), the mark that says so where the listener looks, the pointer over it, the words beside the pointer |
 | `js/tutorial.js` | The first-minute guide: its steps and words |
 | `js/sounds.js` | The catalogue of place sounds, and each place's panel |
 | `js/layers.js` | The picture shows the music: the colour layer (and the veil), the motes |
 | `js/waymarks.js` | The lights on the path |
-| `js/feel.js` | Up close: the materials, the two sets of recordings, what each thing is made of, when a thing comes close, how it sounds and how loud, sways and rustles, the guide's touches, loading the recordings |
+| `js/feel.js` | Up close: the materials, the two sets of recordings, what each thing is made of, when the hand brings a thing close and how the slow hand keeps it, how it sounds, how loud and where between the ears, sways and rustles, the guide's touches, loading the recordings |
 | `js/explore.js` | Looking around on a screen: the guide's views and the smoothed hand controls |
 | `js/analysis.js`, `js/detect.js` | Reading the picture and the sound; finding waves and bird calls |
 | `js/log.js` | Sessions saved on the device |
